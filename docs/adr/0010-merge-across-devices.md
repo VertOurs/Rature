@@ -368,6 +368,23 @@ return do not change.
 No file watching: notifications do not cross the Flatpak portal (spike of
 31 October 2026, ADR 0009).
 
+Settled at step E6, *to be validated by VertOurs*:
+
+- The 30 seconds live in `App.poll`, not in the timer: the timer only
+  calls it, and the rule is tested in `core/` with an injected clock
+  (`CLAUDE.md` §6). They count from the first read that failed, by this
+  device's clock; a read that succeeds starts them again.
+- A drag in progress skips the tick, and the next tick, 5 seconds later,
+  reads the file. A menu or rename open at the tick reads it when it
+  closes, as on focus return. Focus return itself still waits only for a
+  menu or a rename.
+- A folder that refuses access to the timer is logged once, until a read
+  succeeds again, and shows no banner, as on focus return: no gesture
+  was lost.
+- The timer of the day rollover, every minute, stays as it was. The re-read
+  rolls over too, so it is now redundant; removing it is left for later
+  (journal, "Idées").
+
 ### Conflict copies
 
 Unchanged. The banner stays for Syncthing and pCloud, whose conflict

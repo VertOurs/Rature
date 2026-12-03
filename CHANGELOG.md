@@ -21,6 +21,10 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   last wrote, outside the synced folder, and merges it at startup: a
   change overwritten while Rature was closed comes back too. An archive
   written on both computers is merged rather than overwritten.
+- While its window is open, focused or not, Rature reads the data again
+  every 5 seconds: a change made on another computer shows within seconds
+  of its arrival. A data file the sync tool is still writing gets 30
+  seconds before the error message.
 
 ### Changed
 

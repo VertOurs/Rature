@@ -240,7 +240,10 @@ a folder removes the copy.
 
 When the window regains focus, `App.catch_up` reads the file again, merges
 it, and detects a due rollover, in memory. An unchanged file with no rollover
-rebuilds nothing.
+rebuilds nothing. Every 5 seconds, focused or not, the window's timer calls
+`App.poll`, the same read with 30 seconds of patience for a file the sync
+tool is still writing (ADR 0010, "Automatic re-read"); a drag in progress
+skips the tick.
 While a row's menu or rename is open, the catch-up waits for it to close, and
 so does the timer, so that no row is destroyed under the user's hands (ADR 0007,
 "Withdrawal").

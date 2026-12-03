@@ -959,6 +959,16 @@ relectures avant un geste et au retour du focus ne changent pas. Pas de
 surveillance de fichier : elle ne traverse pas le portail Flatpak
 (ADR 0009).
 
+Précisions de l'étape E5 et E6, *à valider par VertOurs* : les
+30 secondes se comptent à l'horloge de l'appareil depuis la première
+relecture en échec, et repartent de zéro après une relecture réussie.
+Un glisser-déposer en cours fait sauter la relecture : la suivante arrive
+5 secondes plus tard. Un menu ou un renommage ouvert la reporte à sa
+fermeture, comme au retour du focus. Un dossier qui refuse l'accès à la
+relecture automatique est noté une fois au journal, sans bannière, comme
+au retour du focus : aucun geste n'est perdu. La vérification du passage
+du jour, chaque minute, reste en place.
+
 ---
 
 ### 3.2 Vue Jour
