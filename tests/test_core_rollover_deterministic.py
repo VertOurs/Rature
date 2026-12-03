@@ -553,6 +553,31 @@ def test_a_task_moved_to_today_where_a_version_already_is() -> None:
     assert session.day.counter == 3
 
 
+def test_a_version_waiting_in_tomorrow_and_more_recent_is_kept() -> None:
+    # This device's clock is behind the other's: the version already in
+    # Tomorrow is the more recent, and stays.
+    session = Session(Day(date=MONDAY))
+    task = session.add("call the bank", now=MORNING)
+    waiting = session.move_to_tomorrow(task.id, now=EVENING)
+    session.day.tasks.append(Task.from_dict(task.to_dict()))
+    kept = session.move_to_tomorrow(task.id, now=NOON)
+    assert kept is waiting
+    assert session.tomorrow == [waiting]
+
+
+def test_a_version_in_the_day_and_more_recent_is_kept() -> None:
+    session = Session(Day(date=MONDAY))
+    task = session.add("call the bank", now=MORNING)
+    session.move_to_tomorrow(task.id, now=NOON)
+    renamed = Task.from_dict(task.to_dict())
+    renamed.text, renamed.modified = "call the bank again", _utc(EVENING)
+    session.day.tasks.append(renamed)
+    kept = session.move_to_today(task.id, now=NOON + ONE_MICROSECOND)
+    assert kept is renamed
+    assert session.day.tasks == [renamed]
+    assert session.tomorrow == []
+
+
 def test_newest_keeps_the_latest_version_whichever_comes_first() -> None:
     old = ReserveItem(id="r", text="old", created=MONDAY, modified=MORNING)
     new = ReserveItem(id="r", text="new", created=MONDAY, modified=NOON)
