@@ -174,30 +174,49 @@ date it rolls to, nothing else.
   the reserve item it would have become there. Recurring tasks become
   nothing and leave no derived trace.
 - No derived trace when its identifier is already in the reserve with a
-  `modified` at least equal to the trace's `at`: that item was given back
-  by a send-back by hand. The rule reads the data only, never why the
-  task left the day. A task born in the day and sent back by hand thus
-  leaves its trace on the derived identifier, never on the item the
-  send-back created: it prevents a duplicate and removes nothing. A
-  derived trace more recent than an item still in the reserve removes
-  that item at once, as the merge would.
-- A trace of `Day.removed` does not say where its task came from. The
-  rollover takes the source of the task from Tomorrow when the task is
-  there, and otherwise treats it as born in the day.
+  `modified` at least equal to the trace's `at`: that item is back, given
+  back by hand or changed on the other device. The rule reads the data
+  only, never why the task left the day. A task born in the day and sent
+  back by hand thus leaves its trace on the derived identifier, never on
+  the item the send-back created: it prevents a duplicate and removes
+  nothing.
+- *To be validated by VertOurs*: a derived trace more recent than an item
+  still in the reserve removes that item at once, as the merge would;
+  otherwise merging a version with itself would change it. Only a merge
+  leaves such an item.
+- *To be validated by VertOurs*: a trace of `Day.removed` does not say
+  where its task came from. The rollover takes the source of the task
+  from Tomorrow when the task is there, and otherwise treats it as born
+  in the day. A task drawn from the reserve and sent back by hand thus
+  traces an identifier nobody creates, without effect: its item is back
+  in the reserve anyway.
+- An item that comes back to the reserve under an identifier already
+  there (after a merge, the other device changed it since the draw, or
+  drew it too) is one item: the merge's rule keeps one version, in place.
 - What the rollover takes out of Tomorrow leaves a trace with `at` = the
-  item's `modified`. The traces of Tomorrow found before the rollover
-  also become traces of the new day, same identifier, same `at`: a
+  item's `modified`. The traces of Tomorrow set during the ending day or
+  after also become traces of the new day, same identifier, same `at`: a
   prepared task deleted or sent back on one device does not come back
   through the other device's rollover, since a prepared task keeps its
-  identifier when it enters the day.
+  identifier when it enters the day. *To be validated by VertOurs*: which
+  local day a UTC time falls in depends on a time zone the data does not
+  hold, so the rollover hands on every trace of Tomorrow dated at most two
+  days before the ending day, in UTC. The margin covers every time zone,
+  and the day after next of a device that skipped a day, and hands a
+  trace on three times at most; handing on every trace for its 30 days
+  would add a derived reserve trace a day for each.
 - The rollover can run to a given date (the other version's), not only to
   the clock's.
 
 The duplicate check of `SPECIFICATION.md` §2.7.8 still compares against
 each device's own reserve. **Known limits**: a duplicate in the reserve
-remains possible, rarely. A task drawn from the reserve, moved to Tomorrow
-and deleted there leaves no trace on its reserve item: the other device's
-rollover can give that item back (rule 1).
+remains possible, rarely. *To be validated by VertOurs*: a task drawn from
+the reserve, moved to Tomorrow and deleted there leaves no trace on its
+reserve item, and the other device's rollover can give that item back
+(rule 1). A new reserve item is still created on the date of the day that
+opens (`SPECIFICATION.md` §2.5): two devices that rolled over through
+different intermediate dates give it the same identifier but different
+`created` dates, which the merge's tie-break settles the same way on both.
 
 ### Two versions at different dates
 

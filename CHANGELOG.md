@@ -23,8 +23,10 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   device on the same day.
 - The day rollover no longer depends on the moment it runs: two devices
   rolling the same day over create the same tasks and reserve items, under
-  the same identifiers, in preparation for the merge (ADR 0010). Nothing
-  changes on screen.
+  the same identifiers, in preparation for the merge (ADR 0010). A change
+  to a recurring task that another device's rollover drew again is now
+  applied, instead of being refused with "This task changed on another
+  device."
 
 ## [2.3.0] - 2026-11-17
 

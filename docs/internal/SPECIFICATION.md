@@ -328,28 +328,42 @@ mêmes éléments, pour que la fusion (§2.9) les reconnaisse :
   pour une tâche née dans la journée. Sur l'autre appareil, qui ne l'a pas
   vue rayée, cet item disparaît à la fusion. La veille la plus à jour
   l'emporte. Pas de trace quand l'item est déjà dans la réserve avec une
-  date au moins aussi récente : il y a été rendu à la main. La trace
-  d'une tâche retirée de la journée ne dit pas d'où venait la tâche :
-  cette origine est lue dans Demain si la tâche y est, sinon la tâche est
-  traitée comme née dans la journée
+  date au moins aussi récente : il y est revenu, rendu à la main ou
+  modifié sur l'autre appareil. *À valider par VertOurs* : une trace ainsi
+  posée, plus récente qu'un item encore en réserve, le retire aussitôt,
+  comme la fusion le ferait ; seule une fusion laisse un tel item. *À
+  valider* aussi : la trace d'une tâche retirée de la journée ne dit pas
+  d'où venait la tâche ; cette origine est lue dans Demain si la tâche y
+  est, sinon la tâche est traitée comme née dans la journée
+- un item qui revient en réserve sous un identifiant déjà présent (après
+  une fusion) reste un seul item : la règle de la fusion garde une
+  version, à sa place
 - ce que le passage du jour retire de Demain laisse une trace, et les
-  traces de Demain deviennent des traces de la nouvelle journée : une
-  tâche préparée supprimée ou renvoyée sur un appareil ne revient pas par
-  le passage du jour de l'autre
+  traces de Demain posées pendant la journée qui se termine ou après
+  deviennent des traces de la nouvelle journée : une tâche préparée
+  supprimée ou renvoyée sur un appareil ne revient pas par le passage du
+  jour de l'autre. *À valider* : faute de fuseau dans les données, ce
+  sont les traces datées au plus deux jours avant la journée qui se
+  termine, en UTC ; la marge couvre tous les fuseaux
 - le passage peut aller jusqu'à une date donnée, celle de l'autre version,
   et pas seulement celle de l'horloge
 
 Limites acceptées : le dédoublonnage du point 3 (§2.7.8) compare avec la
 réserve de chaque appareil. Un doublon en réserve reste possible,
-rarement. Une tâche tirée de la réserve, passée dans Demain et supprimée
-là ne laisse pas de trace sur son item : le passage du jour de l'autre
-appareil peut le rendre à la réserve.
+rarement. *À valider* : une tâche tirée de la réserve, passée dans Demain
+et supprimée là ne laisse pas de trace sur son item, que le passage du
+jour de l'autre appareil peut rendre à la réserve. Deux appareils passés
+par des dates intermédiaires différentes donnent le même identifiant à un
+item neuf de réserve, mais peuvent différer sur sa date `created`, que la
+fusion départage de la même façon sur les deux.
 
 Aucune donnée n'est perdue lors d'un passage de jour, liste préparée
 comprise. C'est cette garantie
 qui autorise à le déclencher sans demander confirmation. Une tâche supprimée
 fait exception : la suppression est un abandon volontaire, elle ne revient
-donc pas en réserve, y compris si la tâche en était issue.
+donc pas en réserve, y compris si la tâche en était issue. Depuis la
+fusion, une tâche rayée fait de même : sur l'autre appareil, l'item de
+réserve qu'elle serait devenue disparaît (voir ci-dessus, *à valider*).
 
 **Écriture différée.** Ajouté au chantier 10 (ADR 0009). Le passage du jour n'est jamais écrit seul. Il s'applique en mémoire, à l'ouverture comme à la
 vérification périodique, et s'écrit avec le premier geste de l'utilisateur,
@@ -662,9 +676,11 @@ du jour, tâche préparée, item de réserve, récurrente.
   (supprimé, tiré, renvoyé, décalé, passage du jour), Rature garde son
   identifiant, sa liste et la date. À la fusion, un élément ne survit à sa
   trace que s'il a été modifié après. Les traces de la réserve, de Demain
-et des récurrentes sont gardées 30 jours, comptés depuis la date de la
-journée fusionnée ; celles de la journée partent avec son archive. Le journal
-  des suppressions (§2.6, ADR 0005) ne change pas
+  et des récurrentes sont gardées 30 jours, comptés depuis la date de la
+  journée écrite, jamais depuis l'horloge, et purgées à chaque écriture,
+  pas seulement à la fusion (additif A9 de `CADRAGE-FUSION.md`) ; celles
+  de la journée partent avec son archive. Le journal des suppressions
+  (§2.6, ADR 0005) ne change pas
 - **L'ordre** : celui de la version réordonnée le plus récemment ; les
   éléments qu'elle ne connaît pas s'ajoutent à la fin, dans l'ordre de
   l'autre version
