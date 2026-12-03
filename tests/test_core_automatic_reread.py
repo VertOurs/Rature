@@ -14,7 +14,13 @@ from pathlib import Path
 
 import pytest
 
-from rature.core.app import App, DataFileMissingError, DataFileUnreadableError
+from rature.core import storage
+from rature.core.app import (
+    App,
+    DataFileMissingError,
+    DataFileUnreadableError,
+    DataFolderUnreachableError,
+)
 from rature.core.migrations import FutureVersionError
 from rature.core.storage import load
 
@@ -124,6 +130,50 @@ def test_a_file_delivered_in_time_starts_the_wait_again(
 
     clock.wait(1)
     with pytest.raises(DataFileUnreadableError):
+        laptop.poll()
+
+
+def test_any_read_that_succeeds_starts_the_wait_again(
+    laptop: App, data_dir: Path, clock: Clock
+) -> None:
+    # Here the return of focus; a gesture and Try Again read the same way.
+    good = (data_dir / "data.json").read_bytes()
+    _unreadable(data_dir)
+    laptop.poll()
+    clock.wait(20)
+    (data_dir / "data.json").write_bytes(good)
+    laptop.catch_up()
+    _unreadable(data_dir)
+    clock.wait(20)
+
+    laptop.poll()
+    clock.wait(29)
+    laptop.poll()
+
+    clock.wait(1)
+    with pytest.raises(DataFileUnreadableError):
+        laptop.poll()
+
+
+def test_a_folder_out_of_reach_is_not_waited_for(tmp_path: Path, clock: Clock) -> None:
+    folder = tmp_path / "Sync"
+    folder.mkdir()
+    app = App.start_empty(folder, chosen=True, clock=clock)
+    folder.rename(tmp_path / "moved")
+
+    with pytest.raises(DataFolderUnreachableError):
+        app.poll()
+
+
+def test_a_folder_that_refuses_access_is_not_waited_for(
+    laptop: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(**_kwargs: object) -> bytes:
+        raise PermissionError("no access")
+
+    monkeypatch.setattr(storage, "read_main", refuse)
+
+    with pytest.raises(PermissionError):
         laptop.poll()
 
 

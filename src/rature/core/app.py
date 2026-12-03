@@ -663,7 +663,15 @@ class App:
         DataFolderUnreachableError for a chosen folder that is gone. A folder
         that refuses access raises OSError as is: what it means depends on
         the caller (§3.1, §3.6).
+
+        A read that succeeds, whoever asked for it, starts the 30 seconds
+        of poll again.
         """
+        changed = self._read_again()
+        self._read_failing_since = None
+        return changed
+
+    def _read_again(self) -> bool:
         self._look_for_conflict_copies()
         try:
             content = storage.read_main(data_dir=self.data_dir)
@@ -914,7 +922,8 @@ class App:
         As catch_up, except that a file found unreadable or missing is
         ignored for 30 seconds, by this device's clock, the time for the
         sync tool to finish writing it. Past that, the error goes up as
-        from catch_up, at every call, until a read succeeds again.
+        from catch_up, at every call, until a read succeeds again: a poll,
+        a gesture, a return of focus or Try Again (reread).
         """
         try:
             self.catch_up()
@@ -925,7 +934,6 @@ class App:
             if now - self._read_failing_since < _QUIET_READ_FAILURE:
                 return
             raise
-        self._read_failing_since = None
 
     @property
     def has_local_data(self) -> bool:
