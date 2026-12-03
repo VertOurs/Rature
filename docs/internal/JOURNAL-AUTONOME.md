@@ -133,7 +133,16 @@ une autre forme. Conséquences :
   et corriger le motif du garde-fou (`.claude/` est protégé), par exemple
   en ne visant `/merge` qu'en fin de chemin d'URL
 
-### E2. Format v5, `modified`, traces : EN COURS (relecture et CI manquantes)
+### E2. Format v5, `modified`, traces : FAITE
+
+Barrière passée à la deuxième session : contrôles verts (831 réussis, les
+13 échecs `msgfmt` et les 3 lignes sous root de la référence), deux
+relectures traitées (sections « Relecture d'E2 » ci-dessous), CI verte
+sur `2a347d6` (run 47167197940 : lint, test 3.13 et 3.14, meson,
+flatpak, ui). Commits : `f837c65`, `603ea3f`, `f5dd67e`, `25a000c`,
+`63f582f`, `5a3f3e6`, `ef68162`.
+
+Historique de l'étape (première session) :
 
 Commit `f837c65`. Écart de méthode : E2 a été préparée pendant que la
 relecture d'E1 tournait, pour tenir dans la limite de tours ; elle n'a
