@@ -215,7 +215,16 @@ privée), et T2 devient impossible. DÉCISION À VALIDER, deux pistes :
 
 E4 à E6 dépendent d'E3. E7 n'a pas été commencée : plus de tours.
 
-### E7. Issue #235 : EN COURS (relecture et CI en attente)
+### E7. Issue #235 : FAITE
+
+Barrière passée à la deuxième session : contrôles verts sur la branche
+(767 réussis, les 13 échecs `msgfmt` et les 3 lignes sous root de la
+référence), relecture traitée (ci-dessous), CI verte sur `db12d48`
+(run 47168395865 : lint, test 3.13 et 3.14, meson, flatpak, ui),
+description de la PR #239 à jour. Commits : `3ce8bbd`, `a141ee4`,
+`db12d48`.
+
+Historique de l'étape (première session) :
 
 Branche `fix/keep-left-folder-data` depuis `origin/main`, commit unique,
 PR brouillon https://github.com/VertOurs/Rature/pull/239 (sa création est
@@ -230,6 +239,29 @@ Le texte du dialogue (« will be set aside as %s ») ne change pas : il reste
 vrai pour une copie, et aucun catalogue n'est touché. Relecture
 indépendante non lancée et CI non lue : limite de 80 tours atteinte.
 Checklist manuelle dans la PR.
+
+Deuxième session : relecture indépendante faite, aucun bloquant. Traité :
+
+- **à corriger** : le fichier temporaire de `copy_aside`
+  (`.data.json.<date>.bak.<pid>.tmp`) ne correspondait pas au motif que
+  le démarrage nettoie ; un plantage pendant la copie l'aurait laissé
+  pour toujours dans l'ancien dossier, peut-être synchronisé. Motif
+  élargi, nom ajouté aux tests, `copy_aside` ajouté au test espion
+  (`a141ee4`). Test existant modifié :
+  `test_remove_stale_temp_files_matches_what_the_writers_really_use`
+  appelle aussi `copy_aside`, nouvel écrivain de cette étape
+- **à corriger** : spec §3.6 (situation 2) disait encore que le fichier
+  local était mis de côté ; corrigé (`db12d48`)
+- détails traités : `copy_aside` prend le nom libre suivant si un
+  fichier prend le nom daté entre-temps (le nom rendu est toujours celui
+  de la copie) ; tests propres de `copy_aside` (contenu, droits,
+  collision, nom pris entre-temps) ; commentaires périmés dans `App` et
+  `storage` ; README, `ARCHITECTURE.md`, motif du refus du dossier
+  courant (§3.17) ; mise en page de §3.17 ; rappel de version dans la PR
+  (corrective, `2.3.1` si publiée seule)
+- détails non traités : addendum à l'ADR 0009 (« where the local file
+  goes ») laissé à l'ADR 0010, qui reprend D12 ; `STATE.md` et la
+  ROADMAP de `main` à cocher à la fusion de #239
 
 ### Relecture d'E2
 
