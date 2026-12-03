@@ -115,7 +115,10 @@ of an older date is first rolled over to the other's date with
 the caller to archive. `purged` drops the file-level traces older than 30
 days before the day's date. The rules are in
 `docs/adr/0010-merge-across-devices.md`; the tests check symmetry,
-idempotence and convergence on random gestures from fixed seeds.
+idempotence and convergence on random gestures from fixed seeds. For
+`App`'s technical log, `changes` counts what a merge changed, item by item,
+and `latest_time` gives the latest time a version holds, to note a device
+clock set in the future.
 
 ### `core/storage.py`
 XDG paths, reading, atomic writing, archiving. The atomic-write procedure,
@@ -210,7 +213,8 @@ exchange. A merge write that fails keeps the merge in memory, sets
 `write_failed` like a gesture's failed write, and is tried again at the next
 read. Each merge that changes something logs its counts at `INFO`, never a
 text. Writing an archive that already exists merges it first; one that does
-not load is renamed aside, never overwritten. An unchanged file leaves memory
+not load is renamed aside, never overwritten, and one from a newer version
+stops the write like the main file. An unchanged file leaves memory
 alone. A gesture that no longer applies to fresh
 data raises `GestureRefusedError` and leaves memory exactly as read, nothing
 written. On unchanged data, business errors (`LockedError`, `KeyError`,
@@ -234,8 +238,9 @@ belongs to the same folder and is at most 30 days older than the file's day:
 a change the sync tool overwrote while Rature was closed comes back. Joining
 a folder removes the copy.
 
-When the window regains focus, `App.catch_up` reads the file again, merges it,
-and detects a due rollover, in memory. An unchanged file with no rollover rebuilds nothing.
+When the window regains focus, `App.catch_up` reads the file again, merges
+it, and detects a due rollover, in memory. An unchanged file with no rollover
+rebuilds nothing.
 While a row's menu or rename is open, the catch-up waits for it to close, and
 so does the timer, so that no row is destroyed under the user's hands (ADR 0007,
 "Withdrawal").

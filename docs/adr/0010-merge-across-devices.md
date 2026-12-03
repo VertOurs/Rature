@@ -251,11 +251,13 @@ two are merged. The day that ends becomes an archive to write. Writing an
 archive that already exists merges with it, with the rules above, instead
 of overwriting it. An archive written in an older format gets the same
 backup as before a migration (`SPECIFICATION.md` §2.7.10). An archive
-that does not load, unreadable or from a newer version, is renamed aside
-to `YYYY-MM-DD.json.unreadable.bak` (then `-2`, `-3`) and the day is
-written in its place: never overwritten, never a reason to stop the
-write. *To be validated by VertOurs* (step E5); rejected: refusing the
-write, which would block every gesture on one damaged archive.
+that does not load, unreadable or holding another date than its name,
+is renamed aside to `YYYY-MM-DD.json.unreadable.bak` (then `-2`, `-3`)
+and the day is written in its place: never overwritten, never a reason
+to stop the write. *To be validated by VertOurs* (step E5); rejected:
+refusing the write, which would block every gesture on one damaged
+archive. An archive from a newer version stops the write instead, like
+the main file: an older version never writes over a newer format.
 
 **Known limits**: two devices writing the same archive at the same moment,
 without seeing each other, keep only one version: the sync tool keeps
@@ -332,8 +334,9 @@ Settled at step E5, *to be validated by VertOurs*:
 
 - "The next read tries again" holds on an unchanged file too: a merge
   that could not be written is written at the next read whatever the
-  file. A gesture's own failed write is still retried by the next
-  gesture, as before: a read before a gesture never writes twice.
+  file. A gesture's own failed write is retried by the next gesture's
+  write, as before, and not also by the read before it. A merge equal to
+  the file is never written, even after a failure.
 - A merge equal to the file, with no archive left to write, ends the
   failed state in `App`: nothing lives only in memory any more. The
   banner still lifts only with a gesture's write that reached disk
@@ -373,7 +376,8 @@ copies Rature still never reads, merges or deletes. Filen creates none.
 ### Technical log
 
 One `INFO` line per merge that changes something: the numbers of items
-added, removed, replaced and renumbered. Never any task text.
+added, removed, replaced and renumbered. Never any task text. A merge
+that only reorders a list or freezes the day logs zeros.
 
 ### Format version 5
 

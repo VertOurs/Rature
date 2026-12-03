@@ -423,8 +423,9 @@ Limites relevées, non traitées (règle 1 respectée, doublon sans perte) :
 Début de l'étape : `c71bce6`. Commits : `3fb006d` (une archive se
 fusionne avec celle déjà écrite), `47e5dcf` (la relecture fusionne le
 fichier avec la mémoire), `de8a383` (copie privée), `64d4c1a` (textes
-d'A7), `7c96822` (bandeau d'échec après une fusion non écrite), puis les
-documents.
+d'A7), `7c96822` (bandeau d'échec après une fusion non écrite),
+`c4143ab` (documents) ; après relecture `52f048b`, `e885898`, `1e4206e`,
+`5c428a8`, `785eb0c`, `3b0d9fa`, `4406090`, puis les documents.
 
 Fait :
 
@@ -483,10 +484,13 @@ Tests modifiés, justifiés par la fiche :
 
 DÉCISIONS À VALIDER :
 
-- **Archive existante illisible ou d'une version plus récente : mise de
-  côté** en `AAAA-MM-JJ.json.unreadable.bak` (puis `-2`), la journée
-  s'écrit à sa place. Option écartée : refuser l'écriture, qui
-  bloquerait tous les gestes sur une archive abîmée
+- **Archive existante illisible, ou dont le contenu porte une autre
+  date que son nom : mise de côté** en `AAAA-MM-JJ.json.unreadable.bak`
+  (puis `-2`), la journée s'écrit à sa place. Option écartée : refuser
+  l'écriture, qui bloquerait tous les gestes sur une archive abîmée.
+  Une archive d'une version plus récente, elle, arrête l'écriture comme
+  `data.json` (corrigé après relecture ; le message de §3.6 situation 1
+  nomme alors `data.json`, pas l'archive)
 - **Âge de la copie privée compté à la date de la journée du fichier**,
   comme la purge des traces (règle 2). Option écartée : l'horloge, qui
   écarterait aussi une copie récente face à un fichier resté un mois sans
@@ -497,23 +501,64 @@ DÉCISIONS À VALIDER :
   écartée : restaurer depuis la copie seule, un chemin de récupération
   que la fiche ne demande pas
 - **Nouvel essai à la relecture suivante réservé aux fusions non
-  écrites** ; l'échec d'un geste reste retenté par le geste suivant.
-  Option écartée : retenter tout échec à la relecture, qui écrivait deux
-  fois avant chaque geste après un échec (deux tests existants le
-  montraient)
-- **Une fusion égale au fichier, sans archive en attente, lève l'échec
-  dans `App`** ; la bannière ne disparaît qu'à l'écriture réussie d'un
-  geste (garde-fou de §3.6, `test_ui_wiring.py`). Option écartée :
-  garder l'échec alors que le fichier contient tout
+  écrites** ; l'échec d'un geste reste retenté par l'écriture du geste
+  suivant. Option écartée : retenter tout échec à la relecture, qui
+  écrivait deux fois de suite avant chaque geste après un échec (deux
+  tests existants le montraient)
+- **Une fusion égale au fichier n'écrit jamais**, même après un échec ;
+  sans archive en attente, elle lève l'échec dans `App` ; la bannière ne
+  disparaît qu'à l'écriture réussie d'un geste (garde-fou de §3.6,
+  `test_ui_wiring.py`). Option écartée : garder l'échec, ou réécrire,
+  alors que le fichier contient déjà tout
 - **Passage du jour dû au moment de la fusion appliqué après l'écriture
   de la fusion** : la fusion écrit ce qu'elle a fusionné ; le passage
   attend l'écriture suivante, comme avant. D8 dit « peut », les deux
   lectures la respectent. Option écartée : l'écrire avec la fusion
 
+Relecture indépendante d'E5. Traité :
+
+- **bloquant** : l'empreinte d'un fichier changé était prise avant sa
+  lecture ; un fichier illisible ou plus récent passait ensuite pour
+  « inchangé » (Réessayer fermait le message, le geste suivant écrasait
+  le fichier sans mise de côté). Le fichier est lu d'abord ; deux tests
+  (gestes répétés, `try_again`, `save_device_data`) échouaient avant la
+  correction
+- **à corriger** : archive d'une version plus récente mise de côté puis
+  remplacée ; elle arrête désormais l'écriture (`FutureVersionError`)
+- **à corriger** : les quatre nombres de R11 testés un par un ; une
+  fusion qui ne fait que réordonner ou figer laisse aussi sa ligne
+  (avec des zéros)
+- **à corriger** : conditions non testées couvertes (archive en attente
+  qui garde l'échec, passage du jour après relecture, archive de même
+  date fusionnée en attente, ordre des archives, remise à zéro en
+  rejoignant) ; contrôle par mutation : six règles dégradées une à une,
+  chacune fait échouer un test
+- **à corriger** : spec (passage du jour après relecture) et ADR (« ne
+  réécrit jamais deux fois ») remis d'accord avec le code
+- détails traités : docstrings et commentaires qui parlaient encore de
+  remplacer la mémoire ; bandeau aussi après un geste refusé ; archive
+  dont le contenu porte une autre date que son nom (mise de côté, une
+  `ValueError` échappait sinon à la gestion d'erreur) ; un seul décodeur
+  d'archive ; un test devenu vide (avertissement disparu) vérifie
+  désormais la fin de l'échec, un autre est renommé ; documents
+  (ARCHITECTURE, titre « Archives » de §2.7.10, §3.6)
+- détails non traités :
+  - `_copy_into` (rejoindre par copie) écrit sans purger les traces
+    (A9) ; le geste suivant purge, sans conséquence durable
+  - `_join_without_local_data` (interface) n'efface pas la copie
+    privée ; sans effet : elle porte un autre dossier, et la première
+    écriture la remplace
+
 Limites relevées :
 
 - une écriture de fusion réussie au retour du focus après un échec ne
   lève pas la bannière : elle attend le geste suivant (voir ci-dessus)
+- « Start Empty » écrase la copie privée par la journée vide ; avec la
+  décision « copie fusionnée seulement avec un fichier qui se charge »,
+  les derniers changements de cet appareil ne reviennent pas. Rétablir à
+  la main un ancien `data.json` est de même défait par la copie privée
+  et par la mémoire des autres PC (règle 1 : rien ne se perd, mais rien
+  ne s'efface non plus)
 - un fichier temporaire de la copie privée laissé par un plantage n'est
   pas nettoyé au démarrage (rare, hors du dossier synchronisé)
 - dans les tests, les appareils partagent un dossier d'état sauf mention

@@ -599,11 +599,12 @@ est faite avant toute écriture du fichier principal.
   démarrage et suit le traitement de §3.6.
 - **Rien dans l'interface** : ni bannière ni message. La sauvegarde est
   journalisée au niveau `INFO`, avec son chemin et jamais son contenu.
-- **Archives non concernées** : un fichier d'archive est migré en mémoire à
-  la lecture et n'est jamais réécrit ensuite. Il reste sur le disque dans sa version d'origine. Depuis la fusion
-(ADR 0010), une archive qui existe déjà peut être réécrite, fusionnée :
-si elle est d'un format plus ancien, elle reçoit la même sauvegarde
-qu'avant une migration (additif A5 de `CADRAGE-FUSION.md`).
+- **Archives** : un fichier d'archive est migré en mémoire à la lecture.
+  Avant la fusion, il n'était jamais réécrit ensuite et restait sur le
+  disque dans sa version d'origine. Depuis la fusion (ADR 0010), une
+  archive qui existe déjà peut être réécrite, fusionnée : si elle est
+  d'un format plus ancien, elle reçoit d'abord la même sauvegarde
+  qu'avant une migration (additif A5 de `CADRAGE-FUSION.md`).
 
 Motif : une migration ratée détruit des données (`CLAUDE.md` §4 règle 7).
 Jusqu'ici, la sauvegarde avant une mise à jour dépendait de l'utilisateur ;
@@ -659,8 +660,9 @@ chargement.
 
 Une relecture vaut un chargement, avant un geste comme au retour du focus
 (§3.1) : si les données relues portent une date dépassée, le passage du
-jour s'applique en mémoire sur elles (§2.5), et ne s'écrit que si la
-fusion a quelque chose à écrire (ci-dessous). Sans cela,
+jour s'applique en mémoire sur elles (§2.5), après l'écriture éventuelle
+de la fusion (ci-dessous), et s'écrit avec l'écriture suivante : le geste,
+ou une fusion suivante qui a quelque chose à écrire. Sans cela,
 un portable qui a passé le jour à la sortie de veille afficherait la
 journée d'hier dès que l'autre appareil livre son fichier de la veille.
 
@@ -699,8 +701,10 @@ du jour, tâche préparée, item de réserve, récurrente.
   Une archive qui existe déjà se fusionne au lieu d'être écrasée. Une
   archive existante qui ne se lit pas (illisible, ou d'une version plus
   récente) est renommée en `AAAA-MM-JJ.json.unreadable.bak` (puis `-2`,
-  `-3`), jamais écrasée, et la journée s'écrit à sa place. *À valider par
-  VertOurs* (étape E5)
+  `-3`), jamais écrasée, et la journée s'écrit à sa place ; de même pour
+  une archive dont le contenu porte une autre date que son nom. *À valider
+  par VertOurs* (étape E5). Une archive d'une version plus récente arrête
+  l'écriture, comme `data.json` (« Deux versions », ci-dessous)
 
 La fusion ne dépend que des données, jamais de l'appareil ni du moment où
 elle tourne : deux appareils qui fusionnent les mêmes versions obtiennent
@@ -712,7 +716,8 @@ l'écrit tout de suite, sans attendre un geste, démarrage compris, archives
 en attente d'abord. S'il est identique, il n'écrit rien : pas
 d'aller-retour sans fin entre deux appareils ouverts. Une ligne au journal,
 au niveau `INFO`, par fusion qui change quelque chose : nombres d'éléments
-ajoutés, retirés, remplacés, renumérotés, jamais de texte de tâche. Une
+ajoutés, retirés, remplacés, renumérotés, jamais de texte de tâche ; une
+fusion qui ne fait que réordonner ou figer y figure avec des zéros. Une
 date du fichier en avance de plus de 5 minutes sur l'horloge de l'appareil
 ajoute un avertissement au journal.
 
@@ -721,10 +726,11 @@ focus, relecture automatique) relève de la situation 3 de §3.6 : données
 fusionnées gardées en mémoire, bannière d'échec, nouvel essai à la
 relecture suivante, même sur un fichier inchangé. Au démarrage,
 l'application s'ouvre quand même, bannière affichée. Une fusion égale au
-fichier, sans archive en attente, met fin à l'échec côté `App` : plus rien
-n'existe qu'en mémoire ; la bannière, elle, ne disparaît qu'à l'écriture
-réussie d'un geste. Un passage du jour dû au moment même de la fusion
-s'applique après l'écriture de celle-ci et attend l'écriture suivante.
+fichier n'écrit jamais rien, même après un échec ; sans archive en
+attente, elle met fin à l'échec côté `App` : plus rien n'existe qu'en
+mémoire. La bannière, elle, ne disparaît qu'à l'écriture réussie d'un
+geste. Un passage du jour dû au moment même de la fusion s'applique
+après l'écriture de celle-ci et attend l'écriture suivante.
 *À valider par VertOurs* (étape E5).
 
 **Copie privée.** Après chaque écriture réussie, Rature garde une copie de
@@ -1407,8 +1413,9 @@ autres appareils : ils les retrouvent à leur prochaine relecture.
 - fichier disparu : écriture de la mémoire
 
 Après une confirmation qui dit que les changements des autres appareils
-reviendront à leur prochaine synchronisation. Le fichier est relu juste avant : un fichier livré
-entre-temps est chargé, jamais remplacé. L'écriture passe par le chemin de
+reviendront à leur prochaine synchronisation. Le fichier est relu juste
+avant : un fichier livré entre-temps est fusionné, jamais remplacé.
+L'écriture passe par le chemin de
 tout geste (archives en attente, puis `data.json`), et un échec relève de
 la situation 3 : le geste suivant retente l'écriture sans redemander,
 l'utilisateur a déjà choisi d'écrire. Échap vaut « Quitter » au démarrage,
