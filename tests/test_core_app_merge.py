@@ -9,6 +9,7 @@ archives that merge instead of being overwritten.
 
 from __future__ import annotations
 
+import json
 import logging
 import shutil
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -18,6 +19,7 @@ import pytest
 
 from rature.core import storage
 from rature.core.app import App
+from rature.core.migrations import FutureVersionError
 from rature.core.models import Origin, Task, Trace, TraceList
 from rature.core.session import Day
 from rature.core.storage import load, load_archive
@@ -343,6 +345,44 @@ def test_an_archive_that_does_not_load_is_set_aside_not_lost(data_dir: Path) -> 
     assert aside.read_text() == "{ half delivered"
     assert _texts(load_archive(MONDAY, data_dir=data_dir)) == ["from the laptop"]
     assert storage.list_archives(data_dir=data_dir) == [MONDAY]
+
+
+def test_an_archive_holding_another_day_is_set_aside(data_dir: Path) -> None:
+    # Renamed by hand, say: it cannot be merged with Monday.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    storage.archive(Day(date=TUESDAY), data_dir=data_dir)
+    archive_dir = data_dir / "archive"
+    (archive_dir / "2026-08-25.json").rename(archive_dir / "2026-08-24.json")
+    laptop.clock = _on(TUESDAY)
+    laptop.ensure_day()
+
+    laptop.add("first gesture of tuesday")
+
+    assert (archive_dir / "2026-08-24.json.unreadable.bak").exists()
+    assert _texts(load_archive(MONDAY, data_dir=data_dir)) == ["from the laptop"]
+
+
+def test_an_archive_from_a_newer_version_stops_the_write(data_dir: Path) -> None:
+    # SPECIFICATION.md §2.9, "Two versions": never written over, like the
+    # main file.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    _archive_written_elsewhere(data_dir, "from the desktop")
+    path = data_dir / "archive" / "2026-08-24.json"
+    raw = json.loads(path.read_text())
+    raw["version"] += 1
+    path.write_text(json.dumps(raw))
+    archive_before, main_before = path.read_bytes(), _main_bytes(data_dir)
+    laptop.clock = _on(TUESDAY)
+    laptop.ensure_day()
+
+    with pytest.raises(FutureVersionError):
+        laptop.add("never written")
+
+    assert path.read_bytes() == archive_before
+    assert _main_bytes(data_dir) == main_before
+    assert not list((data_dir / "archive").glob("*.bak"))
 
 
 def test_a_second_archive_set_aside_keeps_the_first(data_dir: Path) -> None:

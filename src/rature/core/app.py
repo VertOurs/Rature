@@ -233,11 +233,13 @@ def _write_archive(day: Day, data_dir: Path, *, create_data_dir: bool) -> None:
 
     The other device may have archived the same day. One that does not
     load is renamed out of the way first: it cannot be merged, and is not
-    lost either. Raises OSError for a folder or file it cannot reach.
+    lost either. One from a newer version raises FutureVersionError, like
+    the main file: never written over (SPECIFICATION.md §2.9). Raises
+    OSError for a folder or file it cannot reach.
     """
     try:
         earlier = storage.archived_day(day.date, data_dir=data_dir)
-    except (ValueError, KeyError, TypeError, FutureVersionError):
+    except (ValueError, KeyError, TypeError):
         aside = storage.set_archive_aside(day.date, data_dir=data_dir)
         _logger.warning("set an archive that does not load aside: %s", aside)
         earlier = None

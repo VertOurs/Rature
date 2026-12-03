@@ -569,21 +569,29 @@ def archived_day(day_date: date, *, data_dir: Path | None = None) -> Day | None:
     exists is merged, never overwritten, and one in an older format is
     first backed up like the main file before a migration
     (SPECIFICATION.md §2.7.10), as archive/<date>.json.v<N>.bak. Raises
-    what load_archive raises for an archive that does not load.
+    what load_archive raises for an archive that does not load, and
+    ValueError for one that holds another date than its name.
     """
     path = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR / f"{day_date.isoformat()}.json"
     try:
         original = path.read_bytes()
     except FileNotFoundError:
         return None
+    day, version = _decode_archive(original)
+    if day.date != day_date:
+        raise ValueError(f"{path.name} holds the day of {day.date}")
+    if version < CURRENT_VERSION:
+        _back_up_before_migration(path, original, version)
+    return day
+
+
+def _decode_archive(original: bytes) -> tuple[Day, int]:
+    """The Day in an archive's bytes and the version they were written in."""
     raw = json.loads(original.decode("utf-8"))
     migrated = migrate(raw)
     check.exact_keys(migrated, _ARCHIVE_KEYS)
-    day = Day.from_dict(_day_part(migrated, migrated["removed"]))
     # migrate has validated raw: a dict with an int version.
-    if raw["version"] < CURRENT_VERSION:
-        _back_up_before_migration(path, original, raw["version"])
-    return day
+    return Day.from_dict(_day_part(migrated, migrated["removed"])), raw["version"]
 
 
 def set_archive_aside(day_date: date, *, data_dir: Path | None = None) -> Path:
@@ -617,6 +625,4 @@ def load_archive(day_date: date, *, data_dir: Path | None = None) -> Day:
     """
     directory = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR
     path = directory / f"{day_date.isoformat()}.json"
-    raw = migrate(json.loads(path.read_text(encoding="utf-8")))
-    check.exact_keys(raw, _ARCHIVE_KEYS)
-    return Day.from_dict(_day_part(raw, raw["removed"]))
+    return _decode_archive(path.read_bytes())[0]
