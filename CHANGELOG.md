@@ -21,6 +21,10 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   file migrates it, after the usual backup. Nothing changes on screen,
   and a version 4 build refuses to write a version 5 file: update every
   device on the same day.
+- The day rollover no longer depends on the moment it runs: two devices
+  rolling the same day over create the same tasks and reserve items, under
+  the same identifiers, in preparation for the merge (ADR 0010). Nothing
+  changes on screen.
 
 ## [2.3.0] - 2026-11-17
 

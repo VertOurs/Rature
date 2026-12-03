@@ -93,6 +93,15 @@ put back at the next rollover.
 Reads and writes no file. Takes and returns objects, and every operation
 that needs the time takes `now`/`today` as a parameter.
 
+The rollover reads no time at all (`roll_over_to`, to a given date): the
+items it creates get identifiers derived by `uuid5` from a fixed namespace,
+the date and their source, and the modification time of that source, so
+that two devices rolling the same data over to the same date produce the
+same items for the merge to recognise. What left the ending day (struck,
+deleted, moved) leaves a trace on the reserve item it would have become.
+The rules are in `docs/adr/0010-merge-across-devices.md`, "A deterministic
+day rollover".
+
 ### `core/storage.py`
 XDG paths, reading, atomic writing, archiving. The atomic-write procedure,
 directory `fsync` included, is in

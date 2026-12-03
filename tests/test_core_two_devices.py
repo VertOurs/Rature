@@ -88,9 +88,11 @@ def test_waking_up_before_the_delivery_loses_nothing(data_dir: Path) -> None:
     assert [task.text for task in stored.day.tasks] == ["first gesture of tuesday"]
 
 
-def test_a_gesture_on_a_task_redrawn_by_the_second_rollover_is_refused(
+def test_a_gesture_on_a_task_redrawn_by_the_second_rollover_applies(
     data_dir: Path,
 ) -> None:
+    # docs/adr/0010, "A deterministic day rollover": the second rollover
+    # gives the recurring task the same identifier, so the gesture finds it.
     laptop = _device(data_dir)
     laptop.add_recurring("water the plants", [TUESDAY.weekday()])
     desktop = _device(data_dir)
@@ -98,17 +100,18 @@ def test_a_gesture_on_a_task_redrawn_by_the_second_rollover_is_refused(
     drawn_first = laptop.session.day.tasks[0]
     assert drawn_first.text == "water the plants"
     desktop.add("evening, on the desktop")
-    before = _main_bytes(data_dir)
 
-    with pytest.raises(GestureRefusedError):
-        laptop.strike(drawn_first.id)
+    laptop.strike(drawn_first.id)
 
-    assert _main_bytes(data_dir) == before
     assert laptop.session.day.date == TUESDAY
     redrawn = laptop.session.day.tasks[0]
-    assert redrawn.text == "water the plants"
-    assert redrawn.id != drawn_first.id
-    assert not redrawn.done
+    assert redrawn.id == drawn_first.id
+    assert redrawn.done
+    stored = load(data_dir=data_dir)
+    assert stored.day.tasks[0].id == drawn_first.id
+    assert stored.day.tasks[0].done
+    archived = load_archive(MONDAY, data_dir=data_dir)
+    assert [task.text for task in archived.tasks] == ["evening, on the desktop"]
 
 
 def test_undo_is_refused_once_the_other_device_wrote_the_rollover(

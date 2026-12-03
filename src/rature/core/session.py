@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
+from uuid import UUID, uuid5
 
 from rature.core import validation as check
 from rature.core.models import (
@@ -64,6 +65,36 @@ DAY_KEYS = frozenset(
     }
 )
 _ONE_MICROSECOND = timedelta(microseconds=1)
+
+# docs/adr/0010, "A deterministic day rollover": the root of every
+# identifier the rollover derives. Written once and never changed: another
+# value would make two versions of Rature roll the same day over into
+# different items, which the merge would then keep both.
+_ROLLOVER_NAMESPACE = UUID("8ada4776-5e56-4a74-a129-17dc8a144a57")
+
+
+def _derived_id(day: date, kind: str, source_id: str) -> str:
+    """The identifier the rollover gives an item, the same on every device.
+
+    ``day`` is the date of the day that opens for a recurring task and of
+    the day that ends for a new reserve item (docs/adr/0010): two devices
+    rolling over through different intermediate dates agree on both.
+    """
+    return str(uuid5(_ROLLOVER_NAMESPACE, f"{day.isoformat()}:{kind}:{source_id}"))
+
+
+def _reserve_id_of(task: Task | PreparedTask | Deletion, ending: date) -> str | None:
+    """The reserve item the rollover of ``ending`` would make of ``task``.
+
+    Its source for a task drawn from the reserve, a derived identifier for
+    a task born in the day, None for a recurring task, which the rollover
+    drops.
+    """
+    if task.source is not None:
+        return task.source.id
+    if task.origin == Origin.DAY:
+        return _derived_id(ending, "reserve", task.id)
+    return None
 
 
 def _leave(traces: list[Trace], item_id: str, scope: TraceList, now: datetime) -> None:
@@ -623,15 +654,26 @@ class Session:
         _leave(self.removed, item_id, TraceList.RECURRING, now)
 
     def inject_recurring(self, day: date) -> list[Task]:
+        """Append the templates due on ``day`` to the day, numbered.
+
+        Each task gets the identifier derived from ``day`` and its template,
+        and the template's modification time (docs/adr/0010): two devices
+        injecting the same day make the same tasks.
+        """
         if self.day.locked:
             raise LockedError("the list is frozen")
         created: list[Task] = []
         for template in due_on(day, self.recurring):
+            task_id = _derived_id(day, "recurring", template.id)
             task = Task(
+                id=task_id,
                 num=self.day.counter,
                 text=template.text,
                 origin=Origin.RECURRING,
                 template_id=template.id,
+                modified=_enter(
+                    self.day.removed, task_id, TraceList.DAY, template.modified
+                ),
             )
             self.day.counter += 1
             self.day.tasks.append(task)
@@ -651,15 +693,117 @@ class Session:
         return reference_date(now) > self.day.date
 
     def roll_over(self, now: datetime) -> Day:
-        """Run the SPECIFICATION.md §2.5 rollover, seven steps, return the old day.
+        """Run the SPECIFICATION.md §2.5 rollover to ``now``'s reference date.
 
-        Archiving it and saving the new one is the caller's job: App keeps
-        the old day until the first gesture writes both (§2.5).
+        Returns the old day. Archiving it and saving the new one is the
+        caller's job: App keeps the old day until the first gesture writes
+        both (§2.5).
         """
         if not self.rollover_due(now):
             raise ValueError("no rollover is due")
+        return self.roll_over_to(reference_date(now))
+
+    def roll_over_to(self, new_date: date) -> Day:
+        """Run the seven steps of the §2.5 rollover to ``new_date``.
+
+        Reads no clock: every identifier and time it sets comes from the
+        data, so that two devices rolling the same day over to the same
+        date get the same result (docs/adr/0010, "A deterministic day
+        rollover"). ``new_date`` can be another version's date, not only
+        the clock's. Returns the old day.
+        """
         old = self.day
-        new_date = reference_date(now)
+        if new_date <= old.date:
+            raise ValueError("the rollover only moves forward")
+        self._trace_what_left_the_day(old)
+        self._give_back_to_the_reserve(old, new_date)
+        self.day = Day(date=new_date, removed=self._tomorrow_traces_for_the_day())
+        self.inject_recurring(new_date)
+        # Step 7: the prepared list enters the new day after the recurring
+        # tasks, as if dictated first thing. Numbers are given here (§2.4).
+        for prepared in self.tomorrow:
+            self._enter_day(
+                prepared,
+                _enter(self.day.removed, prepared.id, TraceList.DAY, prepared.modified),
+            )
+            self._trace(prepared.id, TraceList.TOMORROW, prepared.modified)
+        self.tomorrow = []
+        return old
+
+    def _trace_what_left_the_day(self, old: Day) -> None:
+        """The derived reserve traces of docs/adr/0010 for the day ``old``.
+
+        One per struck task, deletion entry and trace of the day, on the
+        reserve item that task would have become: the other device, which
+        may not have seen it struck, deleted or moved, gives that item back
+        at its own rollover, and the merge removes it there. A trace of the
+        day does not say where its task came from: Tomorrow does if the
+        task is there, otherwise it was born in the day.
+        """
+        prepared = {task.id: task for task in self.tomorrow}
+        left: list[tuple[str | None, datetime]] = [
+            (_reserve_id_of(task, old.date), task.modified)
+            for task in old.tasks
+            if task.done
+        ]
+        left += [
+            (_reserve_id_of(entry, old.date), entry.deleted_at)
+            for entry in old.deletions
+        ]
+        left += [
+            (
+                _reserve_id_of(prepared[trace.id], old.date)
+                if trace.id in prepared
+                else _derived_id(old.date, "reserve", trace.id),
+                trace.at,
+            )
+            for trace in old.removed
+        ]
+        for item_id, at in left:
+            if item_id is not None:
+                self._trace_reserve_item(item_id, at)
+
+    def _trace_reserve_item(self, item_id: str, at: datetime) -> None:
+        """Trace ``item_id`` in the reserve at ``at``, unless it is back.
+
+        CADRAGE-FUSION.md A1: no trace when the item is already in the
+        reserve with a time at least as recent, given back by a send-back
+        by hand. An older item is removed at once, as the merge would
+        remove it (docs/adr/0010, "Merging one item").
+        """
+        for item in self.reserve:
+            if item.id == item_id:
+                if item.modified >= utc(at):
+                    return
+                self.reserve.remove(item)
+                break
+        self._trace(item_id, TraceList.RESERVE, at)
+
+    def _trace(self, item_id: str, scope: TraceList, at: datetime) -> None:
+        """Add a file-level trace, one per item and list, the latest kept."""
+        for trace in self.removed:
+            if trace.id == item_id and trace.list == scope:
+                if trace.at >= utc(at):
+                    return
+                self.removed.remove(trace)
+                break
+        self.removed.append(Trace(id=item_id, list=scope, at=at))
+
+    def _tomorrow_traces_for_the_day(self) -> list[Trace]:
+        """The traces of Tomorrow, as traces of the day that opens.
+
+        CADRAGE-FUSION.md A4: a prepared task keeps its identifier when it
+        enters the day, so a task deleted or sent back from Tomorrow here
+        must not come back through the other device's rollover.
+        """
+        return [
+            Trace(id=trace.id, list=TraceList.DAY, at=trace.at)
+            for trace in self.removed
+            if trace.list == TraceList.TOMORROW
+        ]
+
+    def _give_back_to_the_reserve(self, old: Day, new_date: date) -> None:
+        """Steps 2 and 3 of the §2.5 rollover, with derived identifiers."""
         for task in old.tasks:
             if not task.done and task.source is not None:
                 # docs/adr/0010, the return rule: the item comes back dated
@@ -689,21 +833,24 @@ class Session:
                 key = _norm(task.text)
                 if key in seen:
                     if task.priority:
-                        seen[key].priority = True
+                        # CADRAGE-FUSION.md A3: dated by the later of the
+                        # two, never by the clock.
+                        kept = seen[key]
+                        kept.priority = True
+                        kept.modified = max(kept.modified, task.modified)
                     continue
+                item_id = _derived_id(old.date, "reserve", task.id)
                 item = ReserveItem(
-                    text=task.text, created=new_date, priority=task.priority
+                    id=item_id,
+                    text=task.text,
+                    created=new_date,
+                    priority=task.priority,
+                    modified=_enter(
+                        self.removed, item_id, TraceList.RESERVE, task.modified
+                    ),
                 )
                 self.reserve.append(item)
                 seen[key] = item
-        self.day = Day(date=new_date)
-        self.inject_recurring(new_date)
-        # Step 7: the prepared list enters the new day after the recurring
-        # tasks, as if dictated first thing. Numbers are given here (§2.4).
-        for prepared in self.tomorrow:
-            self._enter_day(prepared, prepared.modified)
-        self.tomorrow = []
-        return old
 
 
 def _returning_item(task: Task | PreparedTask, today: date) -> ReserveItem:
