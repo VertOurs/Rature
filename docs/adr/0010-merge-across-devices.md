@@ -52,7 +52,9 @@ microsecond, serialised in ISO 8601 with its offset. Every gesture that
 changes an item sets it: each `Session` method that creates or changes an
 item takes `now` and sets `modified = now`. Reordering a list sets the
 list's own time (`order_modified`), never the items'. Freezing or
-unfreezing sets the day's `locked_modified`.
+unfreezing sets the day's `locked_modified`. Both list times change only
+when the order or the lock really changes: a drag dropped back where it
+started must not win over a real reorder made on the other device.
 
 **Known limit**: everything rests on the devices' clocks, usually set
 automatically. Rature writes a line in its technical log when it meets a
@@ -67,13 +69,24 @@ the same identifier legitimately moves between lists and comes back: a day
 task moves to Tomorrow and back with the same identifier (`move_to_tomorrow`,
 `_enter_day`), and a reserve item returns under its `source_id`.
 
-- the day's traces live in the day: `Day.removed`
-- the traces of the reserve, Tomorrow and the recurring templates live at
-  file level, in `removed`, each `{id, list, at}` with `list` among
-  `reserve`, `tomorrow`, `recurring`
+- each trace is `{id, list, at}`, with `list` among `day`, `reserve`,
+  `tomorrow`, `recurring`
+- in memory, the day's traces live in the day (`Day.removed`), the others
+  at file level (`Session.removed`). On disk, the day's keys sit at the
+  top level of the main file, next to the reserve and the other lists:
+  the main file therefore holds a single `removed` list, where each trace
+  names its list. An archive holds the day's traces only
+- a task deleted from the day leaves no trace in `Day.removed`: its entry
+  in the deletion journal, dated `deleted_at`, is its trace. A deletion
+  entry carries no `modified`: undoing it dates the restored task after
+  the deletion, whatever the clock says
 - an item that comes back to a list where it has a trace takes a
   `modified` strictly later than that trace (the trace plus one
-  microsecond if needed); otherwise its own trace would remove it
+  microsecond if needed); otherwise its own trace would remove it. The
+  trace has no use left and goes. This return rule also holds for the
+  reserve item the day rollover gives back under its `source_id`: it
+  takes the returning task's `modified`, and at least its draw trace plus
+  one microsecond
 - file-level traces are kept 30 days, measured from the date of the merged
   day, never from the clock (rule 2)
 
@@ -227,10 +240,13 @@ added, removed, replaced and renumbered. Never any task text.
 
 ### Format version 5
 
-- `modified` on `Task`, `PreparedTask`, `ReserveItem` and `RecurringItem`
+- `modified` on `Task`, `PreparedTask`, `ReserveItem` and `RecurringItem`,
+  not on deletion entries
 - on `Day`: `removed`, `order_modified`, `locked_modified`
-- at file level: `removed`, `reserve_order_modified`,
-  `tomorrow_order_modified`
+- at file level: `reserve_order_modified`, `tomorrow_order_modified`, and
+  the traces of the reserve, Tomorrow and the templates, which share the
+  main file's single `removed` list with the day's own traces (see
+  "Removals leave a trace")
 
 The migration from version 4 gives every item and every list time the
 date 1 January 1970, UTC, and empty traces. Two devices migrating the same

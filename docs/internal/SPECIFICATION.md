@@ -253,11 +253,19 @@ ADR 0010). Chaque élément porte sa date de dernière modification,
 jour, tâche préparée, item de réserve, récurrente. La journée porte ses
 traces de retrait (`removed`), la date de son dernier réordonnancement
 (`order_modified`) et celle du dernier « figer / défiger »
-(`locked_modified`). Le fichier principal porte les traces de la réserve,
-de Demain et des récurrentes (`removed`, chaque trace `{id, list, at}`),
-et les dates de réordonnancement de la réserve et de Demain
-(`reserve_order_modified`, `tomorrow_order_modified`). Un fichier
-d'archive porte les mêmes champs de journée. La migration 4 → 5 donne à
+(`locked_modified`). Le fichier principal porte aussi les traces de la
+réserve, de Demain et des récurrentes, et les dates de réordonnancement
+de la réserve et de Demain (`reserve_order_modified`,
+`tomorrow_order_modified`). Les clés de la journée étant au premier niveau
+du fichier principal, celui-ci n'a qu'une liste `removed` : chaque trace
+`{id, list, at}` nomme sa liste, parmi `day`, `reserve`, `tomorrow`,
+`recurring`. Un fichier d'archive porte les mêmes champs de journée, avec
+les seules traces `day`. Une tâche supprimée du jour ne laisse pas de
+trace dans `removed` : son entrée du journal de suppressions, datée
+`deleted_at`, en tient lieu, et ne porte pas de `modified`. Les dates
+d'ordre et de « figer » ne changent que si l'ordre ou l'état change
+vraiment. Validé par VertOurs le 3 décembre 2026 (additif A8 de
+`CADRAGE-FUSION.md`). La migration 4 → 5 donne à
 chaque élément et à chaque date de liste le 1er janvier 1970 (UTC) et des
 traces vides : deux appareils qui migrent le même fichier obtiennent
 exactement le même résultat, et toute vraie modification l'emporte.

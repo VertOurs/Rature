@@ -122,9 +122,16 @@ real data, is far riskier. Version 2 adds `every_other_week_from` to each
 recurring template, `null` for all of them on migration. Version 3 adds
 `priority` to each task, deletion entry and reserve item, `false` for all of
 them. Version 4 adds the `tomorrow` list to the main file, empty on
-migration. Archive files go through the same chain; they carry no
-`recurring`, `reserve` or `tomorrow` key, so only their tasks and deletion
-entries change, and version 4 only bumps their number.
+migration. Version 5 adds what the merge across devices needs
+(`docs/adr/0010-merge-across-devices.md`): `modified` on every task,
+prepared task, reserve item and template, the day's `removed`,
+`order_modified` and `locked_modified`, and in the main file
+`reserve_order_modified` and `tomorrow_order_modified`. Every time it adds
+is 1 January 1970, UTC, written as fixed text, and every trace list is
+empty: two devices migrating the same file get the same bytes. Archive
+files go through the same chain; they carry no `recurring`, `reserve` or
+`tomorrow` key, so only their tasks and deletion entries change, version 4
+only bumps their number, and version 5 adds the day's fields alone.
 
 ### `core/app.py`
 `App` coordinates a `Session` with `storage` behind a single injectable
