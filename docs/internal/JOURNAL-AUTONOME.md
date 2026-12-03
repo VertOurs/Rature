@@ -207,8 +207,46 @@ Checklist manuelle dans la PR.
 
 ### Relecture d'E2
 
-Lancée après E1, toujours en cours à la limite de tours : à relancer
-(prompt de la section 8, `git diff a6506dd f837c65`).
+Reçue après la limite de tours, **non traitée**. Rien de bloquant. Les
+tests existants ont été comparés par AST, sans `now=` : aucune assertion
+n'a changé. La migration est jugée déterministe et sans perte. À traiter
+avant de déclarer E2 FAITE :
+
+- **À corriger** :
+  - `Store.from_dict` accepte `reserve_order_modified` ou
+    `tomorrow_order_modified` sans décalage horaire. Le `ValueError` part
+    de `into_session()`, hors du `try` de `_parse` (`app.py` : ouverture,
+    relecture, jonction) : plantage au lieu du message « fichier
+    illisible ». Correctif : `utc()` dans `Store.from_dict`, plus un test
+  - champs v5 non testés à la lecture : `SAMPLES` et `WRONG_TYPES` de
+    `tests/test_core_validation.py` partent du fichier v4, que la
+    migration complète. Ajouter des cas sur `modified`, `removed`, `at`,
+    `list` et les dates d'ordre, et un aller-retour avec deux dates d'ordre
+    distinctes
+  - `roll_over` rend l'item de réserve (par `source_id`) avec
+    `modified = 1970`, alors que la trace de son tirage reste dans
+    `removed`, plus récente que lui : E4 le retirerait, même avec
+    `merge(a, a)`. Recommandé : appliquer `_enter` dès E2, avec le
+    `modified` de la tâche, et le tester. Défaut distinct de celui qui
+    bloque E3
+  - le format réel (un seul `removed`, valeur `day`, suppression du jour
+    tracée par le seul journal) n'est écrit ni dans l'ADR 0010 ni dans la
+    spec §2.5 : l'y écrire, marqué à valider. Question de méthode : R1 à la
+    lettre était impossible, `MODE-AUTONOME.md` §5 aurait voulu BLOQUÉE
+    plutôt qu'un choix de l'agent
+  - `docs/ARCHITECTURE.md`, section `core/migrations.py` : la version 5
+    manque
+- **Détails** :
+  - deux lectures d'horloge par geste dans `App` (`today` puis `now`),
+    qui peuvent encadrer 04:00
+  - les gestes de priorité et `edit_recurring` datent l'élément même sans
+    changement (limite de D1 à noter)
+  - le CHANGELOG dit que « chaque retrait laisse une trace », ce qui est
+    inexact pour la suppression du jour et le passage du jour
+  - aucun test `App` ne vérifie que `modified` vient de l'horloge d'`App`
+  - la migration écrase en silence une clé v5 déjà présente dans un
+    fichier v4 invalide
+  - rien ne purge encore les traces : ne rien publier avant E5
 
 ## Idées
 
