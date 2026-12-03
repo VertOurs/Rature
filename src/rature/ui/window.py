@@ -42,6 +42,10 @@ _logger = logging.getLogger(__name__)
 # SPECIFICATION.md §3.1: the day may roll over while the app stays open.
 _ENSURE_DAY_INTERVAL_SECONDS = 60
 
+# docs/adr/0010, "Automatic re-read": what another device wrote shows within
+# seconds, focused or not, with no file watching (ADR 0009).
+_REREAD_INTERVAL_SECONDS = 5
+
 
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/window.ui")
 class RatureWindow(Adw.ApplicationWindow):
@@ -164,6 +168,11 @@ class RatureWindow(Adw.ApplicationWindow):
         self._timer_id = GLib.timeout_add_seconds(
             _ENSURE_DAY_INTERVAL_SECONDS, self._on_ensure_day_tick
         )
+        # A permission error on every tick is logged once, not every 5 s.
+        self._reread_failing = False
+        self._reread_id = GLib.timeout_add_seconds(
+            _REREAD_INTERVAL_SECONDS, self._on_reread_tick
+        )
 
     def _install_shortcuts(self) -> None:
         # SPECIFICATION.md §3.11. AdwShortcutsDialog, not GtkShortcutsWindow
@@ -223,6 +232,7 @@ class RatureWindow(Adw.ApplicationWindow):
 
     def _on_destroy(self, _window: Gtk.Window) -> None:
         GLib.source_remove(self._timer_id)
+        GLib.source_remove(self._reread_id)
         if self._refresh_source_id:
             GLib.source_remove(self._refresh_source_id)
         if self._catch_up_source_id:
@@ -283,6 +293,30 @@ class RatureWindow(Adw.ApplicationWindow):
         # on the minute, and a rebuild would destroy a row mid-drag.
         self._perform(self.app.ensure_day, clear_banner_on_success=False)
         return GLib.SOURCE_CONTINUE
+
+    def _on_reread_tick(self) -> bool:
+        # docs/adr/0010, "Automatic re-read": as on return of focus, and
+        # never under an open menu or rename, nor during a drag, which a
+        # rebuild would cut short. A menu or rename catches up on closing;
+        # a drag waits for the next tick.
+        if self._row_editor_open():
+            self._catch_up_waiting = True
+            return GLib.SOURCE_CONTINUE
+        if any(row.dragged() is not None for row in (TaskRow, ReserveRow, PreparedRow)):
+            return GLib.SOURCE_CONTINUE
+        self._perform(self._poll, clear_banner_on_success=False)
+        return GLib.SOURCE_CONTINUE
+
+    def _poll(self) -> None:
+        try:
+            self.app.poll()
+        except OSError:
+            # As on return of focus: no gesture was lost, no banner.
+            if not self._reread_failing:
+                _logger.warning("could not read the data file again", exc_info=True)
+            self._reread_failing = True
+        else:
+            self._reread_failing = False
 
     def _refresh_archive_windows(self, archived_date: date) -> None:
         # SPECIFICATION.md §3.5 and §3.14: a day was just archived, the only
