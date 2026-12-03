@@ -85,7 +85,8 @@ class GestureRefusedError(Exception):
     """A gesture no longer applies to data that changed elsewhere (§2.9).
 
     Expected, not a bug: not a LockedError, KeyError or ValueError, which the
-    interface treats as one (§3.6). Nothing was written.
+    interface treats as one (§3.6). The gesture was not written; the merge
+    of the fresh data may have been (docs/adr/0010).
     """
 
 
@@ -297,7 +298,7 @@ class App:
         # The failed write was a merge's, outside a gesture: the next read
         # tries it again (docs/adr/0010, "When the merge writes").
         self._merge_unsaved = False
-        # Fresh data replaced memory since take_reloaded last ran.
+        # Fresh data was merged into memory since take_reloaded last ran.
         self._reloaded = False
         # Identifiers of this device's deletions since launch, most recent
         # last (SPECIFICATION.md §3.2, ADR 0009). Here rather than in Session
@@ -323,9 +324,10 @@ class App:
 
         Returns an App whose day already matches the current reference
         date (SPECIFICATION.md §2.5): the caller never has to know a
-        rollover happened, let alone run it itself. Creates nothing and
-        never replaces a file (§2.9): a first launch starts on an empty day
-        in memory, born on disk with the first gesture. Raises
+        rollover happened, let alone run it itself. Never replaces a file
+        (§2.9): a first launch starts on an empty day in memory, born on
+        disk with the first gesture, and a loaded file is written only to
+        merge the private copy into it (docs/adr/0010). Raises
         DataFileMissingError or DataFileUnreadableError for start_empty to
         settle once the user has decided, FutureVersionError for a newer
         file, and OSError for a folder or file it cannot reach (§3.6).
@@ -357,8 +359,8 @@ class App:
         """The user's confirmed way out of a missing or unreadable file (§3.6).
 
         Reads again first: a file delivered while the confirmation was open
-        is loaded, never replaced. Otherwise an unreadable file is set aside
-        and the empty day is written at once: the confirmation is the
+        is opened as at startup, never replaced. Otherwise an unreadable file
+        is set aside and the empty day is written at once: the confirmation is the
         gesture. A failed write of that day leaves write_failed set, for the
         banner of §3.6 situation 3. A failed set-aside raises OSError,
         situation 4.
@@ -380,7 +382,7 @@ class App:
         Memory holds the last successful read, reserve and recurring tasks
         included, so that is what gets written, never an empty day. Reads
         again first: a file delivered while the confirmation was open is
-        loaded, never replaced. Otherwise an unreadable file is set aside and
+        merged, never replaced. Otherwise an unreadable file is set aside and
         memory is written at once. After a failed write, the next gesture
         writes without asking: the user has already chosen. A failed set-aside
         raises OSError, situation 4.
@@ -916,7 +918,7 @@ class App:
         return self._write_failed
 
     def take_reloaded(self) -> bool:
-        """Whether fresh data replaced memory since the last call."""
+        """Whether fresh data was merged into memory since the last call."""
         reloaded, self._reloaded = self._reloaded, False
         return reloaded
 
@@ -924,7 +926,8 @@ class App:
         """One gesture (§2.9): read again, apply once, write.
 
         Refused on data that changed, the gesture raises GestureRefusedError
-        and memory is exactly the data as read: nothing is written. On data
+        and memory is exactly the data as merged: the gesture is not written,
+        the merge was if it differed from the file (docs/adr/0010). On data
         that did not change, a refusal stays the bug it always was, and
         raises as is. A failed write leaves the change in memory, see the
         class docstring.
