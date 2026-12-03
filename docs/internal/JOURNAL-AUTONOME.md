@@ -10,8 +10,8 @@ ROADMAP.
   autonome lancée le 3 décembre 2026 à 18 h 40.
 - E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
   E3 FAITE (CI verte sur `2ea7495`).
-- E4 (fusion pure) écrite et testée, relecture et CI à faire. Puis E5
-  (branchement dans `App`).
+- E4 FAITE (CI verte sur `ce901df`). E5 (branchement dans `App`) en
+  cours ; notes pour E5 à la fin de la section E4.
 
 ## Étapes
 
@@ -284,12 +284,14 @@ R7). Traité :
 - à porter en E5 : A6 et A7 dans la spec §3.6 et §3.8, et les chaînes
   d'A7
 
-### E4. Fusion pure : EN COURS (relecture et CI)
+### E4. Fusion pure : FAITE
 
 Début de l'étape : `aa7a5ac`. Commits : `9975304` (traces et journal des
 suppressions écrits dans un ordre fixe), `4fbc4d2` (une seule tâche par
 identifiant quand elle entre dans la journée ou Demain), `95d28ca`
-(module `core/merge.py` et ses tests).
+(module `core/merge.py` et ses tests), `0a78591` (documents) ; après
+relecture `eaeaf53`, `2f39309`, `796e420`, `ce901df`. CI verte sur
+`ce901df` (run 47180185613, sept jobs verts).
 
 Fait : `merge(first, second)` pour le fichier principal, `merge_days`
 pour une journée (courante ou archive), `purged` pour les traces de
