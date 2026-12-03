@@ -319,16 +319,23 @@ DÉCISIONS À VALIDER :
   perdre contre le résultat lui-même : la fusion suivante inverse l'ordre,
   T2 échoue (contre-exemple dans
   `test_an_order_tie_compares_the_items_kept_not_those_removed`)
-- **Égalité de date pour une tâche du jour : JSON canonique sans le
-  numéro, puis le plus grand numéro.** La renumérotation (D5, R5) ne
-  change pas `modified` ; avec le numéro dans le JSON, la tâche renumérotée
-  reprend son ancien numéro à la fusion suivante avec la version d'avant,
-  puis en reçoit un troisième : T2 échoue (22 tests aléatoires sur 180 en
-  échec quand on retire cette règle). Option écartée : dater la
-  renumérotation, contraire à R5
-- **Figer à date égale** : « non figée » (A3) lu comme « en cas de
-  désaccord » ; deux versions figées à la même date restent figées,
-  sinon `merge(a, a) != a` pour une journée figée
+- **AMENDE LA LETTRE DE R3 (annexe). Égalité de date pour une tâche du
+  jour : JSON canonique sans le numéro, puis le plus grand numéro.** R3
+  (départage par le JSON canonique entier), R5 (la renumérotation ne
+  change pas `modified`) et T2 (idempotence) ne tiennent pas ensemble :
+  avec le numéro dans le JSON, la tâche renumérotée reprend son ancien
+  numéro à la fusion suivante avec la version d'avant, puis en reçoit un
+  troisième (22 tests aléatoires sur 180 en échec quand on retire cette
+  règle). D2 (« un départage fixe, le même sur les deux PC ») reste
+  respectée. Pas marquée BLOQUÉE : c'est le seul départage qui tienne les
+  décisions D2, D5 et le test T2 de la fiche ; **à corriger dans la fiche
+  par VertOurs** s'il valide. Option écartée : dater la renumérotation,
+  contraire à R5
+- **AMENDE LA LETTRE D'A3. Figer à date égale** : « non figée » lu comme
+  « en cas de désaccord » ; deux versions figées à la même date restent
+  figées. À la lettre, une journée figée fusionnée avec sa propre copie
+  (ou migrée sur les deux PC, toutes deux au 1er janvier 1970) serait
+  défigée : 54 tests échouent selon la relecture
 - **Une seule version par identifiant en entrant dans la journée ou
   Demain** (`move_to_today`, `move_to_tomorrow`, étape 7 du passage du
   jour), par la règle de R3, comme la réserve depuis E3. Relevé par la
@@ -342,6 +349,62 @@ DÉCISIONS À VALIDER :
   trier qu'à la fusion (un fichier fraîchement écrit différerait de sa
   propre fusion)
 
+Relecture indépendante d'E4 : aucun bloquant. Traité :
+
+- **à corriger** : une tâche supprimée sur les deux PC à des heures
+  différentes garde deux entrées au journal (R5 : union par
+  `(id, deleted_at)`) ; l'annulation prenait la plus ancienne et laissait
+  l'autre. Désormais l'annulation restaure la plus récente et retire
+  toutes les entrées de la tâche
+- **à corriger** : l'annulation, troisième chemin d'entrée dans la
+  journée, ne suivait ni la règle du retour sur `Day.removed` ni « une
+  version par identifiant ». Règle du retour appliquée à toute entrée
+  dans la journée (`Session._back_in_the_day` : annulation, Demain vers
+  aujourd'hui, étape 7, récurrentes), le journal des suppressions comptant
+  comme trace : une tâche supprimée ici, décalée à Demain là-bas avant, et
+  ramenée dans la journée retire son entrée, comme la fusion le ferait.
+  Une annulation dont le numéro est pris par une tâche de l'autre PC
+  prend le compteur, comme la fusion le lui donnerait (la limite 2
+  ci-dessous disparaît)
+- **à corriger** : T2 vérifié aussi sur les états que des gestes font de
+  données fusionnées, dans la boucle de T3. Balayage hors dépôt sur 400
+  graines et six allers-retours : aucun échec
+- **à corriger** : décisions 2 et 3 présentées ci-dessus comme amendant la
+  fiche, pas comme des cas imprévus
+- **à corriger** : mentions « à valider » ajoutées dans l'ADR et la spec
+  pour figer à égalité, une version par identifiant, l'ordre d'écriture
+- détails traités : le test des entrées en double dit laquelle est
+  gardée (la seule mutation qui passait sur 15) ; le générateur ne laisse
+  passer que les refus connus ; doublons de code retirés
+  (`models.canonical_json`, `models.Dated`) ; cas « la version présente
+  gagne » testé pour Demain et la journée
+- détails non traités :
+  - `merge(a, a) != a` si `a` porte des traces de plus de 30 jours :
+    l'écriture les purge (A9), donc aucun fichier écrit n'en porte, **à
+    brancher en E5**
+  - la fusion n'est pas associative (90 triplets sur 400 selon la
+    relecture : ordre, numéros, dédoublonnage du passage du jour), ce que
+    la fiche n'exige pas, sans perte trouvée. **À garder en tête en E5**,
+    qui fusionne copie privée, fichier et mémoire : toujours dans le même
+    ordre
+
+DÉCISIONS À VALIDER ajoutées par la relecture :
+
+- **Deux entrées au journal pour une tâche supprimée sur les deux PC** :
+  R5 le dit (union par `(id, deleted_at)`), mais les statistiques
+  (§2.6) la comptent deux fois en attendant une annulation. Option
+  possible, non prise car contraire à la lettre de R5 : unir par `id`
+  seul, en gardant la plus récente
+- **Le journal des suppressions est une trace de la journée pour la
+  règle du retour** (ci-dessus) ; une suppression ainsi « consommée » ne
+  s'annule plus (rien à restaurer, la tâche est là). Option écartée :
+  laisser l'entrée, la fusion suivante la retirait de toute façon et
+  `merge(s, s) != s`
+- note pour E5 : `App` ne filtre sa pile d'annulation qu'à la relecture ;
+  une entrée retirée par un retour dans la journée y resterait jusqu'à la
+  relecture suivante (clic suivi du toast du rejeu refusé). À filtrer
+  après chaque geste
+
 Limites relevées, non traitées (règle 1 respectée, doublon sans perte) :
 
 - rattrapage sur plusieurs jours : une tâche préparée plus de deux jours
@@ -350,10 +413,8 @@ Limites relevées, non traitées (règle 1 respectée, doublon sans perte) :
   retrouver dans sa journée et, renvoyée en réserve sur l'autre, dans la
   réserve. Le cas récent est testé
   (`test_a_rollover_on_both_devices_and_a_catch_up_agree`)
-- la renumérotation ne regarde que les tâches présentes, pas le journal
-  des suppressions : une suppression annulée plus tard peut redonner un
-  numéro déjà pris par une tâche de l'autre PC (rare : deux ajouts au même
-  numéro, dont l'un supprimé puis rétabli)
+- ~~la renumérotation ne regarde que les tâches présentes~~ : traitée,
+  l'annulation prend le compteur si son numéro est pris
 
 ### E7. Issue #235 : FAITE
 

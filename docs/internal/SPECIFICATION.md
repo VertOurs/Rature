@@ -683,7 +683,7 @@ du jour, tâche préparée, item de réserve, récurrente.
   (§2.6, ADR 0005) ne change pas. Limite : un élément modifié sur un
   appareil pendant qu'il est déplacé sur l'autre peut se retrouver aux
   deux endroits ; le déplacer ensuite là où est l'autre version n'en garde
-  qu'une, la plus récente
+  qu'une, la plus récente. *À valider par VertOurs* (étape E4)
 - **L'ordre** : celui de la version réordonnée le plus récemment ; les
   éléments qu'elle ne connaît pas s'ajoutent à la fin, dans l'ordre de
   l'autre version
@@ -692,7 +692,8 @@ du jour, tâche préparée, item de réserve, récurrente.
   garde, l'autre prend le suivant libre. Un numéro n'est jamais réutilisé
   (§2.4)
 - **Figer** : l'état figé ou non le plus récent gagne ; à égalité, non
-  figée, sauf si les deux versions le sont
+  figée, sauf si les deux versions le sont. *À valider par VertOurs*
+  (étape E4)
 - **Deux dates différentes** : la version la plus ancienne passe d'abord
   le jour jusqu'à la date de l'autre (§2.5), puis les deux fusionnent.
   Une archive qui existe déjà se fusionne au lieu d'être écrasée
@@ -981,7 +982,13 @@ contrôle de ligne : la ligne a disparu. Il restaure une entrée du journal
 - la tâche réapparaît à sa position d'origine (`index` du journal), avec son
   numéro d'origine, rayée si elle l'était, non rayée sinon
 - l'entrée de journal est ensuite retirée. Le journal doit rester juste,
-  sinon le comptage de §2.6 dérive
+  sinon le comptage de §2.6 dérive. Depuis la fusion (§2.9) : une tâche
+  supprimée sur les deux appareils garde une entrée par appareil (comptée
+  deux fois en attendant) ; l'annulation restaure la plus récente et les
+  retire toutes. Une tâche revenue dans la journée par un autre chemin
+  (Demain) retire aussi ses entrées. Si son numéro est pris par une tâche
+  de l'autre appareil, la tâche restaurée prend le suivant libre. *À
+  valider par VertOurs* (étape E4)
 - une seule entrée à la fois, et seulement la journée en cours : le journal
   part avec l'archive au passage du jour, il n'y a plus rien à annuler après
 - l'annulation est un geste (§2.9) : relecture avant l'écriture, rejeu sur

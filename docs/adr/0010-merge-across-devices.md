@@ -86,7 +86,11 @@ task moves to Tomorrow and back with the same identifier (`move_to_tomorrow`,
   trace has no use left and goes. This return rule also holds for the
   reserve item the day rollover gives back under its `source_id`: it
   takes the returning task's `modified`, and at least its draw trace plus
-  one microsecond
+  one microsecond. In the day, the deletion journal is a trace too: a task
+  that comes back into the day (from Tomorrow, by the rollover or by an
+  undo) is dated after its entries, and they leave the journal, as the
+  merge drops the entry of a task present and changed since. *To be
+  validated by VertOurs* (step E4)
 - file-level traces are kept 30 days, measured from the date of the day
   being written, never from the clock (rule 2). They are purged at every
   write, not only at a merge: otherwise a single device, which never
@@ -99,7 +103,7 @@ statistics and undo.
 other can end up in both places (rule 1). A gesture or a rollover that
 then moves one of them into the list that holds the other keeps a single
 version there, by the rule below: the same item, never two with one
-identifier.
+identifier. *To be validated by VertOurs* (step E4).
 
 ### Merging one item
 
@@ -148,9 +152,17 @@ recent reorder.
   does not change `modified`.
 - `locked`: the one with the greater `locked_modified`; on a tie, not
   frozen, unless both versions are (two identical copies stay frozen).
+  *To be validated by VertOurs* (step E4): taken word for word, A3 would
+  unfreeze a frozen day merged with its own copy.
 - Deletion journal: the union by `(id, deleted_at)`, minus the entries
   whose task is present with `modified > deleted_at` (the deletion was
-  undone elsewhere), sorted by `(deleted_at, id)`.
+  undone elsewhere), sorted by `(deleted_at, id)`. A task deleted on both
+  devices at different times keeps one entry per device: the statistics
+  count it twice, and undoing it restores the latest entry and removes
+  them all. *To be validated by VertOurs* (step E4).
+- A task restored by an undo whose number another task now holds (two
+  tasks added at the same time on both devices, one of them deleted)
+  takes the counter, as the merge would give it.
 
 **Known limit**: a task can change its number, once, right after a merge.
 
@@ -273,7 +285,8 @@ first as today. If it is identical, nothing is written: two devices left
 open never bounce writes between them. "Differs" compares the data
 (`Store.to_dict`), not the bytes. The traces and the deletion journal are
 written in a fixed order, by time, whatever their order in memory: two
-versions holding the same ones are the same data.
+versions holding the same ones are the same data. *To be validated by
+VertOurs* (step E4).
 
 A gesture keeps its shape: read again (hence merge), apply, write. The
 refused replay and its toast stay (ADR 0009): the target may have been
