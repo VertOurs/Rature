@@ -191,29 +191,58 @@ manuelle : sauvegarder `data.json` et `archive/` des deux PC ; ouvrir la
 nouvelle version sur une copie ; vérifier que `data.json.v4.bak` existe
 et que rien ne manque à l'écran ; mettre à jour les deux PC le même jour.
 
-### E3. Passage du jour déterministe : BLOQUÉE
+### E3. Passage du jour déterministe : EN COURS (relecture et CI)
 
-Raison : la fiche, appliquée telle quelle, perd une donnée sans bruit
-(règle 1), défaut relevé par la relecture d'E1 et vérifié sur le code
-d'E2. Scénario :
+Débloquée par l'additif A1 à A10 de la fiche (soir du 3 décembre 2026).
+Début de l'étape : `b9e10fb`. Commits : `8814c27` (ADR 0010 : A1 à A10
+intégrés, « Open questions » remplacée par « Questions settled after the
+first review » ; spec §2.5 et deux renvois de la spec aux questions
+ouvertes, A5), `407399d` (code).
 
-1. La tâche X est tirée de l'item S à T0, ce qui crée la trace
-   (réserve, S, T0).
-2. X est renvoyée en réserve à T : la journée reçoit la trace (X, T), et
-   S revient avec `modified = T` (R2).
-3. Au passage du jour, R6 dérive la trace (réserve, S, T) depuis la trace
-   (X, T) de la journée, puisque S est l'item que X « aurait créé ».
-4. R3 retire S, puisque `at >= modified`.
+Fait : `Session.roll_over_to(date)`, sans horloge ; `roll_over(now)` le
+garde pour `App`. Identifiants `uuid5` d'un espace de noms fixe
+(`_ROLLOVER_NAMESPACE`), date de la journée qui s'ouvre pour les
+récurrentes, de celle qui se termine pour la réserve (A2). `modified` de
+la source avec la règle du retour. Traces dérivées (R6, A1) pour les
+tâches rayées, le journal des suppressions et `Day.removed`. Dates sans
+source (A3). Traces de Demain en traces de la journée (A4). Tests :
+`tests/test_core_rollover_deterministic.py` (T5 à trois moments et deux
+fuseaux, T12 autour de 04:00 et aux deux changements d'heure, partie
+passage du jour de T6, A1 à A4, espace de noms figé).
 
-La perte arrive dès la première fusion, même sur un seul PC (copie
-privée), et T2 devient impossible. DÉCISION À VALIDER, deux pistes :
+Test existant modifié, parce que D6 change le comportement qu'il
+vérifie : `test_a_gesture_on_a_task_redrawn_by_the_second_rollover_is_refused`
+devient `..._applies`. Le second passage du jour redonne à la récurrente
+le même identifiant : le geste la trouve et s'applique, au lieu d'être
+refusé.
 
-- **Recommandée** : pas de trace dérivée pour une tâche qui a quitté la
-  journée par un renvoi en réserve (l'item est déjà dans la réserve)
-- Écartée pour l'instant : dater l'item renvoyé strictement après la
-  trace qu'il laisse dans la journée (plus fragile)
+DÉCISIONS À VALIDER :
 
-E4 à E6 dépendent d'E3. E7 n'a pas été commencée : plus de tours.
+- **A4 sur toutes les traces de Demain**, pas seulement celles « posées
+  pendant la journée qui se termine, ou après ». La journée d'une heure UTC
+  dépend du fuseau du PC (règle 2), et une trace plus ancienne ne retire
+  qu'une tâche préparée plus ancienne qu'elle, que la fusion retirerait de
+  Demain de toute façon. Option écartée : comparer la date de référence
+  locale de chaque trace
+- **Origine d'une trace de `Day.removed`.** La trace `{id, list, at}` ne
+  dit pas d'où venait la tâche. Le passage du jour lit l'origine dans
+  Demain si la tâche y est, sinon la traite comme née dans la journée.
+  Conséquence : une tâche tirée de la réserve puis renvoyée à la main
+  pose sa trace dérivée sur un identifiant jamais créé (sans effet), et
+  le cas qui bloquait E3 disparaît de lui-même ; A1 reste appliquée.
+  Limite écrite dans l'ADR et la spec : une tâche tirée de la réserve,
+  passée dans Demain puis supprimée là ne laisse pas de trace sur son
+  item, que le passage du jour de l'autre PC peut rendre (règle 1).
+  Option écartée : écrire l'origine dans la trace (change le format R1)
+- **Une trace dérivée plus récente qu'un item encore en réserve le
+  retire aussitôt**, comme la fusion le ferait (R3) : sinon
+  `merge(a, a) != a` (T2). Ce cas ne naît que d'une fusion
+- **`created` d'un item neuf de réserve** reste la date de la journée qui
+  s'ouvre (§2.5, point 3) : deux PC passés par des dates intermédiaires
+  différentes ont les mêmes identifiants (A2) mais peuvent différer sur
+  ce champ ; le départage de R3 tranche, à l'identique sur les deux PC
+- **Traces dérivées dédoublonnées** à leur création (une par élément et
+  par liste, la plus récente gardée, comme R3 le ferait)
 
 ### E7. Issue #235 : FAITE
 
@@ -354,7 +383,7 @@ CHANGELOG, `STATE.md`. Détails non traités :
   `Store.to_dict` appelle `utc()` en double de `__post_init__` : sans
   effet
 - la priorité transmise par un doublon au passage du jour ne date pas
-  l'item (A3) : **à faire en E3**
+  l'item (A3) : fait en E3
 - deux lectures d'horloge par geste dans `App`, aucun test `App` sur
   l'horloge de `modified` : à revoir en E5
 

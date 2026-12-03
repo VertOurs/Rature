@@ -16,8 +16,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   (`docs/adr/0010-merge-across-devices.md`) remplace la partie « pas de
   moteur de fusion » de l'ADR 0009 ; spécification à jour (§2.5, §2.9,
   §3.1, §3.17). Format de données version 5 et migration 4 → 5 faits
-  (étape E2, relue et passée en CI le 3 décembre 2026), aucune fusion
-  encore. Avancement détaillé dans
+  (étape E2, relue et passée en CI le 3 décembre 2026). Passage du jour
+  déterministe écrit (étape E3), aucune fusion encore. Avancement détaillé dans
   `docs/internal/JOURNAL-AUTONOME.md`, sur la branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
