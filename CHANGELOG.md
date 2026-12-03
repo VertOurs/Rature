@@ -31,7 +31,6 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 - "Start Empty" and "Save This Device's Data" no longer warn that the data
   of the other synced devices will be replaced: with the merge, their
   changes come back at their next sync.
-
 - The data format moves to version 5, in preparation for merging the data
   across devices (ADR 0010): every task, prepared task, reserve item and
   recurring task now records when it last changed, and an item that

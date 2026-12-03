@@ -373,17 +373,30 @@ Settled at step E6, *to be validated by VertOurs*:
 - The 30 seconds live in `App.poll`, not in the timer: the timer only
   calls it, and the rule is tested in `core/` with an injected clock
   (`CLAUDE.md` §6). They count from the first read that failed, by this
-  device's clock; a read that succeeds starts them again.
-- A drag in progress skips the tick, and the next tick, 5 seconds later,
-  reads the file. A menu or rename open at the tick reads it when it
-  closes, as on focus return. Focus return itself still waits only for a
-  menu or a rename.
-- A folder that refuses access to the timer is logged once, until a read
-  succeeds again, and shows no banner, as on focus return: no gesture
-  was lost.
+  device's clock. Any read that succeeds starts them again: the timer's,
+  a gesture's, the one on focus return or Try Again.
+- A menu, a rename or a drag in progress skips the tick, and the next
+  tick, at most 5 seconds after it ends, reads the file with those 30
+  seconds; a catch-up when a menu closes would have none. Focus return
+  still waits only for a menu or a rename, and catches up when it closes,
+  as before.
+- No tick reads while a message of §3.6 about a failed read is open: as
+  before the automatic re-read, nothing reads behind it, and the message
+  reads again on its own terms (Try Again).
+- A folder that refuses access to the timer shows no banner, as on focus
+  return: no gesture was lost. The window logs it once, until a read
+  succeeds again. The lines of `core/` about an unreadable or missing
+  file, or a folder whose listing fails, still come at each read, every
+  5 seconds while it lasts (journal, "Idées").
+- A window closed while Rature keeps running, when another folder is
+  chosen (`SPECIFICATION.md` §3.17), ends both its timers at their next
+  tick. GTK lets go of a closed window, but their callbacks still hold
+  it, so its "destroy" handler never runs: without this, it would go on
+  reading the folder it showed.
 - The timer of the day rollover, every minute, stays as it was. The re-read
-  rolls over too, so it is now redundant; removing it is left for later
-  (journal, "Idées").
+  rolls over too, so it is mostly redundant: it still rolls over when a
+  read fails or during a drag. Removing it is left for later (journal,
+  "Idées").
 
 ### Conflict copies
 

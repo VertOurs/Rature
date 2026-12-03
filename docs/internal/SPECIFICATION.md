@@ -959,15 +959,22 @@ relectures avant un geste et au retour du focus ne changent pas. Pas de
 surveillance de fichier : elle ne traverse pas le portail Flatpak
 (ADR 0009).
 
-Précisions de l'étape E5 et E6, *à valider par VertOurs* : les
-30 secondes se comptent à l'horloge de l'appareil depuis la première
-relecture en échec, et repartent de zéro après une relecture réussie.
-Un glisser-déposer en cours fait sauter la relecture : la suivante arrive
-5 secondes plus tard. Un menu ou un renommage ouvert la reporte à sa
-fermeture, comme au retour du focus. Un dossier qui refuse l'accès à la
-relecture automatique est noté une fois au journal, sans bannière, comme
-au retour du focus : aucun geste n'est perdu. La vérification du passage
-du jour, chaque minute, reste en place.
+Précisions de l'étape E6, *à valider par VertOurs* : les 30 secondes se
+comptent à l'horloge de l'appareil depuis la première relecture en échec,
+et repartent de zéro après toute lecture réussie (relecture automatique,
+geste, retour du focus, Réessayer). Un menu, un renommage ou un
+glisser-déposer en cours fait sauter la relecture : la suivante arrive au
+plus 5 secondes après leur fin, avec les 30 secondes. Le retour du focus,
+lui, se rattrape toujours à la fermeture d'un menu ou d'un renommage.
+Aucune relecture automatique pendant un message de §3.6 sur une lecture
+en échec : rien ne lit derrière lui, comme avant. Un dossier qui refuse
+l'accès à la relecture automatique ne montre pas de bannière, comme au
+retour du focus : aucun geste n'est perdu ; la fenêtre le note une fois
+au journal, mais les lignes de `core/` sur un fichier illisible ou absent
+reviennent à chaque relecture. Une fenêtre fermée alors que Rature
+continue (choix d'un autre dossier, §3.17) arrête ses minuteries à leur
+tick suivant. La vérification du passage du jour, chaque minute, reste en
+place.
 
 ---
 
