@@ -662,12 +662,20 @@ class Session:
         new_date = reference_date(now)
         for task in old.tasks:
             if not task.done and task.source is not None:
+                # docs/adr/0010, the return rule: the item comes back dated
+                # by the task, strictly after the trace its draw left.
                 self.reserve.append(
                     ReserveItem(
                         id=task.source.id,
                         text=task.text,
                         created=task.source.created,
                         priority=task.priority,
+                        modified=_enter(
+                            self.removed,
+                            task.source.id,
+                            TraceList.RESERVE,
+                            task.modified,
+                        ),
                     )
                 )
         # The first item per normalised text: the one a duplicate is

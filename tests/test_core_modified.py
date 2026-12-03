@@ -195,6 +195,35 @@ def test_a_day_task_sent_back_becomes_a_dated_new_item() -> None:
     assert session.day.removed == [_trace(task.id, TraceList.DAY)]
 
 
+# The rollover gives a drawn item back with the same return rule
+# (CADRAGE-FUSION.md, A10): otherwise its draw trace would remove it at
+# the next merge, even between two identical copies.
+
+NEXT_MORNING = datetime(2026, 12, 4, 8, 0, tzinfo=PARIS)
+
+
+def test_the_rollover_returns_a_drawn_item_after_its_draw_trace() -> None:
+    session = _session()
+    item = session.add_to_reserve("fix the bike", today=TODAY, now=BEFORE)
+    session.draw_from_reserve(item.id, now=NOW)
+    session.roll_over(NEXT_MORNING)
+    [returned] = session.reserve
+    assert returned.id == item.id
+    assert returned.modified == NOW_UTC + ONE_MICROSECOND
+    assert session.removed == []
+
+
+def test_the_rollover_returns_a_drawn_item_dated_by_its_task() -> None:
+    session = _session()
+    item = session.add_to_reserve("fix the bike", today=TODAY, now=BEFORE)
+    task = session.draw_from_reserve(item.id, now=BEFORE)
+    session.rename(task.id, "fix the bike brakes", now=NOW)
+    session.roll_over(NEXT_MORNING)
+    [returned] = session.reserve
+    assert returned.modified == NOW_UTC
+    assert session.removed == []
+
+
 # Tomorrow.
 
 
