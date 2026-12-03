@@ -9,8 +9,8 @@ ROADMAP.
 - Branche `feat/merge-like-keepass`, PR brouillon #240. Deuxième session
   autonome lancée le 3 décembre 2026 à 18 h 40.
 - E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
-  E3 : relecture traitée, CI à lire, puis la marquer FAITE.
-- Ensuite E4 (fusion pure), avec les points d'attention notés à la fin
+  E3 FAITE (CI verte sur `2ea7495`).
+- E4 (fusion pure) en cours, avec les points d'attention notés à la fin
   de la section E3.
 
 ## Étapes
@@ -182,13 +182,14 @@ manuelle : sauvegarder `data.json` et `archive/` des deux PC ; ouvrir la
 nouvelle version sur une copie ; vérifier que `data.json.v4.bak` existe
 et que rien ne manque à l'écran ; mettre à jour les deux PC le même jour.
 
-### E3. Passage du jour déterministe : EN COURS (relecture et CI)
+### E3. Passage du jour déterministe : FAITE
 
 Débloquée par l'additif A1 à A10 de la fiche (soir du 3 décembre 2026).
 Début de l'étape : `b9e10fb`. Commits : `8814c27` (ADR 0010 : A1 à A10
 intégrés, « Open questions » remplacée par « Questions settled after the
 first review » ; spec §2.5 et deux renvois de la spec aux questions
-ouvertes, A5), `407399d` (code).
+ouvertes, A5), `407399d` (code), `6ed5f64` et `efda2d7` (relecture).
+CI verte sur `2ea7495` (run 47173778005, sept jobs verts).
 
 Fait : `Session.roll_over_to(date)`, sans horloge ; `roll_over(now)` le
 garde pour `App`. Identifiants `uuid5` d'un espace de noms fixe
