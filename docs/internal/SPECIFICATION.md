@@ -307,25 +307,43 @@ puis la liste préparée, une seule fois, dans la journée qui s'ouvre.
 appareils qui passent le même jour sur les mêmes données produisent les
 mêmes éléments, pour que la fusion (§2.9) les reconnaisse :
 
+- le passage ne lit aucune horloge : son résultat ne dépend que des
+  données et de la date vers laquelle il passe
 - une tâche issue d'une récurrente reçoit un identifiant calculé à partir
-  de la date et du modèle ; une tâche du jour qui part en réserve comme
-  item neuf (point 3), un identifiant calculé à partir de la date et de la
-  tâche. Les tâches issues de la réserve y retournent déjà sous leur
-  `source_id`, les tâches préparées entrent dans la journée sous leur
-  propre identifiant
+  de la date de la journée qui s'ouvre et du modèle ; une tâche du jour
+  qui part en réserve comme item neuf (point 3), un identifiant calculé à
+  partir de la date de la journée qui se termine et de la tâche. Deux
+  appareils qui passent par des dates intermédiaires différentes
+  obtiennent donc les mêmes identifiants. Les tâches issues de la réserve
+  y retournent déjà sous leur `source_id`, les tâches préparées entrent
+  dans la journée sous leur propre identifiant
 - chaque élément ainsi créé ou déplacé prend la date de modification de sa
-  source (modèle, tâche renvoyée, tâche préparée)
+  source (modèle, tâche renvoyée, tâche préparée), avec la règle du retour
+  (§2.9). La nouvelle journée a ses dates d'ordre et de « figer » au
+  1er janvier 1970. Un item de réserve qui reçoit la priorité d'un doublon
+  (§2.7.8) prend la plus récente des deux dates
 - une tâche rayée, supprimée ou retirée de la journée qui se termine laisse
-  dans la réserve la trace de l'item qu'elle aurait créé : sur l'autre
-  appareil, qui ne l'a pas vue rayée, cet item disparaît à la fusion. La
-  veille la plus à jour l'emporte
-- ce que le passage du jour retire de Demain laisse une trace
+  dans la réserve la trace de l'item qu'elle aurait créé : son
+  `source_id` pour une tâche tirée de la réserve, l'identifiant calculé
+  pour une tâche née dans la journée. Sur l'autre appareil, qui ne l'a pas
+  vue rayée, cet item disparaît à la fusion. La veille la plus à jour
+  l'emporte. Pas de trace quand l'item est déjà dans la réserve avec une
+  date au moins aussi récente : il y a été rendu à la main. La trace
+  d'une tâche retirée de la journée ne dit pas d'où venait la tâche :
+  cette origine est lue dans Demain si la tâche y est, sinon la tâche est
+  traitée comme née dans la journée
+- ce que le passage du jour retire de Demain laisse une trace, et les
+  traces de Demain deviennent des traces de la nouvelle journée : une
+  tâche préparée supprimée ou renvoyée sur un appareil ne revient pas par
+  le passage du jour de l'autre
 - le passage peut aller jusqu'à une date donnée, celle de l'autre version,
   et pas seulement celle de l'horloge
 
-Limite acceptée : le dédoublonnage du point 3 (§2.7.8) compare avec la
+Limites acceptées : le dédoublonnage du point 3 (§2.7.8) compare avec la
 réserve de chaque appareil. Un doublon en réserve reste possible,
-rarement.
+rarement. Une tâche tirée de la réserve, passée dans Demain et supprimée
+là ne laisse pas de trace sur son item : le passage du jour de l'autre
+appareil peut le rendre à la réserve.
 
 Aucune donnée n'est perdue lors d'un passage de jour, liste préparée
 comprise. C'est cette garantie
@@ -570,7 +588,8 @@ est faite avant toute écriture du fichier principal.
 - **Archives non concernées** : un fichier d'archive est migré en mémoire à
   la lecture et n'est jamais réécrit ensuite. Il reste sur le disque dans sa version d'origine. Depuis la fusion
 (ADR 0010), une archive qui existe déjà peut être réécrite, fusionnée :
-sa sauvegarde avant migration est une question ouverte de l'ADR 0010.
+si elle est d'un format plus ancien, elle reçoit la même sauvegarde
+qu'avant une migration (additif A5 de `CADRAGE-FUSION.md`).
 
 Motif : une migration ratée détruit des données (`CLAUDE.md` §4 règle 7).
 Jusqu'ici, la sauvegarde avant une mise à jour dépendait de l'utilisateur ;
@@ -1786,8 +1805,9 @@ récente) : la nouvelle ligne apparaît en tête et
 la ligne de total suit. Une fenêtre qui affichait `No archived days.`
 passe au tableau. Avant la fusion, c'était le seul événement qui changeait les archives
 pendant que l'application tourne ; depuis l'ADR 0010, une archive qui
-existe déjà peut aussi changer en se fusionnant (question ouverte de
-l'ADR 0010 pour le rafraîchissement). Par ailleurs, rayer, dérayer, ajouter ou supprimer une tâche
+existe déjà peut aussi changer en se fusionnant : la fenêtre n'est pas
+rafraîchie, le changement se voit à sa prochaine ouverture (limite
+acceptée, additif A5 de `CADRAGE-FUSION.md`). Par ailleurs, rayer, dérayer, ajouter ou supprimer une tâche
 ne touche que la journée en cours, que la fenêtre ne montre pas (§2.6).
 Rien n'attire l'attention sur le changement : ni mise en évidence de la
 nouvelle ligne, ni animation, ni retour en haut du défilement, ni

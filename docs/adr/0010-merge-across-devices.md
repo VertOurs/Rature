@@ -87,8 +87,10 @@ task moves to Tomorrow and back with the same identifier (`move_to_tomorrow`,
   reserve item the day rollover gives back under its `source_id`: it
   takes the returning task's `modified`, and at least its draw trace plus
   one microsecond
-- file-level traces are kept 30 days, measured from the date of the merged
-  day, never from the clock (rule 2)
+- file-level traces are kept 30 days, measured from the date of the day
+  being written, never from the clock (rule 2). They are purged at every
+  write, not only at a merge: otherwise a single device, which never
+  merges, would keep them for ever
 
 The deletion journal (ADR 0005) does not change: it still feeds the
 statistics and undo.
@@ -130,7 +132,8 @@ recent reorder.
   the others, in that order, take `counter`, which is then incremented. A
   number is still never reused (`SPECIFICATION.md` §2.4), and renumbering
   does not change `modified`.
-- `locked`: the one with the greater `locked_modified`.
+- `locked`: the one with the greater `locked_modified`; on a tie, not
+  frozen.
 - Deletion journal: the union by `(id, deleted_at)`, minus the entries
   whose task is present with `modified > deleted_at` (the deletion was
   undone elsewhere), sorted by `(deleted_at, id)`.
@@ -143,40 +146,72 @@ The items the rollover creates get identifiers derived from the date and
 their source, so that two devices rolling the same day over produce the
 same items, and the more up-to-date previous day wins.
 
+The rollover reads no clock: its result depends on the data and on the
+date it rolls to, nothing else.
+
 - Identifiers: `uuid5` with a fixed namespace, written once in the code
   and never changed, over `"<date>:recurring:<template id>"` for the day's
-  recurring tasks and `"<date>:reserve:<task id>"` for a day task that
-  becomes a new reserve item. Reserve-origin tasks already return under
-  their `source_id`, and prepared tasks enter the day under their own
+  recurring tasks, with the date of the day that opens, and
+  `"<date>:reserve:<task id>"` for a day task that becomes a new reserve
+  item, with the date of the day that ends. Two devices that roll over
+  through different intermediate dates therefore get the same
+  identifiers. Reserve-origin tasks already return under their
+  `source_id`, and prepared tasks enter the day under their own
   identifier.
 - `modified`: that of the source (the template, the returning task, the
   prepared task entering the day), with the return rule above.
-- Derived traces, in the reserve's scope, for the new date: one per struck
-  task (`at` = the task's `modified`), per entry of the deletion journal
-  (`at` = `deleted_at`) and per trace of `Day.removed` (same `at`) of the
-  ending day, each under the identifier of the reserve item that task
-  would have created. A task struck, deleted or moved on the previous day
-  therefore removes, on the other device, the reserve item it would have
-  become there.
+- Times with no source: the new day's `order_modified` and
+  `locked_modified` are 1 January 1970, UTC, as after the migration. A
+  duplicate that hands its priority to an existing reserve item
+  (`SPECIFICATION.md` §2.7.8) gives it the greater of the two `modified`.
+- Derived traces, in the reserve's scope: one per struck task (`at` = the
+  task's `modified`), per entry of the deletion journal (`at` =
+  `deleted_at`) and per trace of `Day.removed` (same `at`) of the ending
+  day. Each is set on the identifier the rollover would have created for
+  that task: its `source_id` for a task drawn from the reserve, the
+  derived identifier for a task born in the day. A task struck, deleted
+  or moved on the previous day therefore removes, on the other device,
+  the reserve item it would have become there. Recurring tasks become
+  nothing and leave no derived trace.
+- No derived trace when its identifier is already in the reserve with a
+  `modified` at least equal to the trace's `at`: that item was given back
+  by a send-back by hand. The rule reads the data only, never why the
+  task left the day. A task born in the day and sent back by hand thus
+  leaves its trace on the derived identifier, never on the item the
+  send-back created: it prevents a duplicate and removes nothing. A
+  derived trace more recent than an item still in the reserve removes
+  that item at once, as the merge would.
+- A trace of `Day.removed` does not say where its task came from. The
+  rollover takes the source of the task from Tomorrow when the task is
+  there, and otherwise treats it as born in the day.
 - What the rollover takes out of Tomorrow leaves a trace with `at` = the
-  item's `modified`.
+  item's `modified`. The traces of Tomorrow found before the rollover
+  also become traces of the new day, same identifier, same `at`: a
+  prepared task deleted or sent back on one device does not come back
+  through the other device's rollover, since a prepared task keeps its
+  identifier when it enters the day.
 - The rollover can run to a given date (the other version's), not only to
   the clock's.
 
 The duplicate check of `SPECIFICATION.md` §2.7.8 still compares against
-each device's own reserve. **Known limit**: a duplicate in the reserve
-remains possible, rarely.
+each device's own reserve. **Known limits**: a duplicate in the reserve
+remains possible, rarely. A task drawn from the reserve, moved to Tomorrow
+and deleted there leaves no trace on its reserve item: the other device's
+rollover can give that item back (rule 1).
 
 ### Two versions at different dates
 
 The older version is rolled over first, up to the other's date, then the
 two are merged. The day that ends becomes an archive to write. Writing an
 archive that already exists merges with it, with the rules above, instead
-of overwriting it.
+of overwriting it. An archive written in an older format gets the same
+backup as before a migration (`SPECIFICATION.md` §2.7.10).
 
-**Known limit**: two devices writing the same archive at the same moment,
+**Known limits**: two devices writing the same archive at the same moment,
 without seeing each other, keep only one version: the sync tool keeps
-one, and archives have no private copy.
+one, and archives have no private copy. An open Archives or Statistics
+window is not refreshed when a merge rewrites an archive: the change shows
+the next time it opens.
 
 ### A private copy on each device
 
@@ -212,6 +247,17 @@ deleted elsewhere.
 Consequence: the day rollover can be written with the first merge that
 has something to write, before any gesture. This is safe because the
 rollover is deterministic.
+
+A merge write that fails outside a gesture (startup, focus return,
+automatic re-read) is handled like a gesture's failed write today
+(`SPECIFICATION.md` §3.6): the merged data stays in memory, the failure
+banner shows, and the next read tries again. At startup too: the
+application does not quit.
+
+"Start Empty" and "Save This Device's Data" (`SPECIFICATION.md` §3.6,
+§3.8) no longer promise to replace the data of the other devices: their
+texts say that the other devices' changes come back at their next sync
+(rule 1).
 
 ### Automatic re-read
 
@@ -270,41 +316,15 @@ data, without merging: merging while joining is out of scope.
 - `FutureVersionError`: an older version never writes a newer format
 - Undo by identifier, limited to the deletions made on this device
 
-## Open questions
+## Questions settled after the first review
 
-Found by the independent review of the documents (step E1), on
-3 December 2026. Not settled here: they reach beyond the framing, and
-VertOurs decides. Step E3 is blocked on the first one.
-
-- **A reserve item sent back by hand is removed by its own rollover
-  trace.** A task drawn from item S is sent back at T: the day records
-  the trace (X, T) and S returns dated T. At the rollover, the derived
-  trace (reserve, S, T) is at least as recent as S, so the merge removes
-  S, silently, even on one device (private copy). Two ways out: no
-  derived trace for a task that left the day by a send-back, or the
-  returned item dated strictly after the trace it leaves in the day
-- **The date in `"<date>:reserve:<task id>"`.** After several days
-  without opening, the date that ends and the date that opens differ;
-  only the first gives the same identifier on two devices that rolled
-  over through different intermediate dates
-- **Times the rollover sets without a source**: `order_modified` and
-  `locked_modified` of the new day, and the priority a duplicate hands to
-  an existing reserve item (`SPECIFICATION.md` §2.7.8). The clock would
-  break rule 2. Nor is there a tie-break for `locked` at equal
-  `locked_modified`
-- **Tomorrow into the day.** A prepared task deleted or sent back from
-  Tomorrow on one device can come back into the next day through the
-  other device's rollover: no derived trace covers it. No loss, but the
-  "more up-to-date previous day wins" promise does not hold there
-- **An archive rewritten by a merge** has no backup before migration
-  (`SPECIFICATION.md` §2.7.10), and an open Archives or Statistics window
-  is not refreshed when an existing date changes (§3.5, §3.14)
-- **A merge write that fails outside a gesture** (startup, focus return,
-  automatic re-read): `SPECIFICATION.md` §3.6 has no case for it, and at
-  startup any `OSError` out of `App.open` quits today
-- **"Start Empty" and "Save This Device's Data"** (§3.6, §3.8) promise to
-  replace the data of the other devices, which their memory and private
-  copy now merge back
+The independent review of the documents (step E1) found seven questions
+this ADR left open. VertOurs settled them on 3 December 2026, in the
+addendum A1 to A10 of `docs/internal/CADRAGE-FUSION.md`. Their answers
+are in the sections above: the derived traces and the dates of the
+rollover ("A deterministic day rollover"), an archive rewritten by a merge
+("Two versions at different dates"), a failed merge write and the two
+texts of `SPECIFICATION.md` §3.6 ("When the merge writes").
 
 ## Alternatives rejected
 
