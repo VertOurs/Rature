@@ -8,11 +8,19 @@ ROADMAP.
 
 - Branche `feat/merge-like-keepass`, créée depuis `origin/main` (`52f6384`)
   le 3 décembre 2026.
-- E1 et E2 commitées et poussées, E3 BLOQUÉE (fiche à trancher) ; aucune n'a
-  passé toute la barrière (relecture d'E1 sans retour avant la limite de
-  80 tours, relecture d'E2 non lancée, aucune CI faute de PR).
-- Reprendre par : créer la PR (voir E1), relancer la relecture d'E1 puis
-  d'E2 (prompt de la section 8), traiter, puis E3.
+- Mis à jour le 3 décembre 2026 au soir, depuis une session de revue avec
+  VertOurs. PR brouillon #240 ouverte, CI verte sur `603ea3f` (E1 et E2).
+  Garde-fou corrigé et `main` intégrée (PR #241). E3 débloquée : l'additif
+  A1 à A10 de la fiche répond aux questions ouvertes de l'ADR 0010 et
+  valide les décisions d'E2 (A8).
+- Reprendre dans cet ordre :
+  1. E2 : traiter les « à corriger » restants de sa relecture (section
+     « Relecture d'E2 » ci-dessous), A10 compris, puis la marquer FAITE
+     si la barrière passe.
+  2. E7 : lancer sa relecture indépendante (PR #239, CI verte), traiter.
+  3. ADR 0010 : intégrer A1 à A10 et retirer de « Open questions » ce
+     qu'ils tranchent.
+  4. E3, puis la suite de la file.
 
 ## Étapes
 
