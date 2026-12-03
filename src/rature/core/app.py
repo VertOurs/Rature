@@ -109,7 +109,7 @@ class FolderPreview:
     has_data: bool
     has_archive: bool
     other_files: bool
-    # Where the local data.json will go, None when nothing is set aside.
+    # Where the local data.json will be copied, None when nothing is set aside.
     set_aside_as: Path | None
     # The previous folder, when local archives will stay there.
     archives_stay_in: Path | None

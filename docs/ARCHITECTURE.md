@@ -198,14 +198,15 @@ or deletes them.
 Joining a folder goes through two steps, so that the dialog says what will
 happen before anything is written. `App.examine(folder)` writes nothing and
 returns a `FolderPreview`: what the folder holds, the name the local
-`data.json` will be set aside under, and where local archives will stay; a
+`data.json` will be copied under, and where local archives will stay; a
 folder that cannot be joined raises `JoinRefusedError` with its reason,
 the current folder included (`os.path.samefile`, since the portal hands out its
 own path). `App.join(preview)` reads the previous folder again, like a
 gesture, then examines the folder once more at the moment of the preview:
 anything different raises `FolderChangedError` with the new preview or the
 refusal, nothing written. A folder with a `data.json` is loaded from the
-bytes just examined, and the local file is set aside; a folder without one
+bytes just examined, and the local file is copied aside, never renamed:
+the previous folder may be synchronised too (issue #235); a folder without one
 receives memory, and the archives if it has no `archive/`. `has_local_data`
 tells a first launch before any gesture apart, where the dialog offers an
 empty day rather than a copy. With no `App` at all, a chosen folder out of

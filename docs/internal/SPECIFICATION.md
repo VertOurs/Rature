@@ -1169,9 +1169,9 @@ sans rien écrire, et une porte de sortie explicite :
 - dossier inaccessible : choisir un dossier (§3.17). Jamais de retour
   silencieux au dossier par défaut : après avoir rejoint un dossier sans
   `data.json`, l'ancien `data.json` y est resté et y revenir ferait
-  repartir sur les données d'avant la synchronisation ; après avoir rejoint
-  un dossier qui avait déjà un `data.json`, le fichier local a été mis de
-  côté et l'on retomberait sur un fichier disparu
+  repartir sur les données d'avant la synchronisation. Il en va de même
+  après avoir rejoint un dossier qui avait déjà un `data.json` : le
+  fichier local n'a été que copié (issue #235)
 
 Repartir d'une journée vide demande une confirmation, qui dit que cette
 journée vide partira aussi sur les autres appareils synchronisés. Rien
@@ -1780,13 +1780,13 @@ ignorant les entrées propres à Syncthing (`.stfolder`, `.stignore`,
 `.stversions`), sans quoi aucun dossier Syncthing ne serait jamais vide.
 
 - **Le dossier contient un `data.json` lisible** : `Use the data in this
-  folder?`. Ce fichier est pris tel quel ; le fichier local est copié sous un nom
-  daté, `data.json.<AAAAMMJJ-HHMMSS>.bak`, dans l'ancien dossier, et le
-  dialogue donne ce nom. Une copie, jamais un renommage : `data.json`
-  reste dans l'ancien dossier, qui peut être synchronisé avec d'autres
-  appareils (issue #235). Pas de fusion. Les archives
-  locales restent dans l'ancien dossier, et le dialogue l'affiche avec la
-  ligne `Archives stay in the previous folder: %s`
+  folder?`. Ce fichier est pris tel quel ; le fichier local est copié
+  sous un nom daté, `data.json.<AAAAMMJJ-HHMMSS>.bak`, dans l'ancien
+  dossier, et le dialogue donne ce nom. Une copie, jamais un renommage :
+  `data.json` reste dans l'ancien dossier, qui peut être synchronisé avec
+  d'autres appareils (issue #235). Pas de fusion. Les archives locales
+  restent dans l'ancien dossier, et le dialogue l'affiche avec la ligne
+  `Archives stay in the previous folder: %s`
 - **Le dossier ne contient pas de `data.json`** : `Copy your data to
   this folder?`. Le dialogue demande d'attendre la fin de la première
   synchronisation avant de copier, sinon les données locales partiraient
@@ -1808,7 +1808,8 @@ ignorant les entrées propres à Syncthing (`.stfolder`, `.stignore`,
   récente** : le dossier est refusé, avec le motif, et rien ne change
 - **Le dossier est le dossier de données courant**, quel que soit le
   chemin rendu par le portail : refusé, avec le motif, et rien ne change.
-  Le rejoindre mettrait de côté le fichier même qu'on s'apprête à prendre
+  Le rejoindre ne changerait rien : on prendrait le fichier même qu'on
+  quitte, en le copiant à côté de lui
 
 L'examen n'écrit rien dans le dossier, pas même la sauvegarde avant
 migration de §2.7.10 : elle se fait au chargement qui suit la jonction.
