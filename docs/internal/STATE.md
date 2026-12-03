@@ -6,6 +6,14 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
+  Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
+  Filen ne crée aucune copie de conflit, la synchro de l'ADR 0009 y perd
+  des changements. Cadrage dans `docs/internal/CADRAGE-FUSION.md`, travail
+  en sessions autonomes selon `docs/internal/MODE-AUTONOME.md`, sur la
+  branche `feat/merge-like-keepass`. La séance `SEANCE-SYNC.md` avec
+  pCloud est abandonnée. L'ADR 0010 (étape E1) remplacera la partie
+  « pas de moteur de fusion » de l'ADR 0009.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation
