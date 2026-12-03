@@ -350,6 +350,38 @@ def test_traces_and_times_survive_the_main_file(tmp_path) -> None:
     assert loaded.reserve[0].modified == BEFORE.astimezone(UTC)
 
 
+def test_traces_are_written_by_time_whatever_their_order_in_memory() -> None:
+    # docs/adr/0010, "When the merge writes": two versions holding the same
+    # traces are the same data, whatever gestures put them there.
+    later = Trace(id="a", list=TraceList.DAY, at=NOW_UTC)
+    earlier = Trace(id="b", list=TraceList.DAY, at=NOW_UTC - ONE_MICROSECOND)
+    reserve = Trace(id="c", list=TraceList.RESERVE, at=NOW_UTC - ONE_MICROSECOND)
+    same_time = Trace(id="d", list=TraceList.DAY, at=NOW_UTC)
+    session = Session(
+        Day(date=TODAY, removed=[same_time, later, earlier]), removed=[reserve]
+    )
+    written = Store.from_session(session).to_dict()["removed"]
+    # By time, then list ("day" before "reserve"), then identifier.
+    assert [trace["id"] for trace in written] == ["b", "c", "a", "d"]
+    assert [trace["id"] for trace in session.day.to_dict()["removed"]] == [
+        "b",
+        "a",
+        "d",
+    ]
+
+
+def test_the_deletion_journal_is_written_by_time_then_identifier() -> None:
+    session = _session()
+    for text in ("one", "two", "three"):
+        session.add(text, now=BEFORE)
+    first, second, third = session.day.tasks
+    session.delete(third.id, now=NOW)
+    session.delete(first.id, now=BEFORE)
+    session.delete(second.id, now=NOW)
+    written = [entry["id"] for entry in session.day.to_dict()["deletions"]]
+    assert written == [first.id, *sorted([second.id, third.id])]
+
+
 def test_an_archive_keeps_the_days_traces(tmp_path) -> None:
     session = _session()
     task = session.add("call the bank", now=BEFORE)

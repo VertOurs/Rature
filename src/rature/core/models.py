@@ -94,6 +94,16 @@ class Trace:
         )
 
 
+def trace_order(trace: Trace) -> tuple[datetime, str, str]:
+    """The order traces are written in: by time, then list, then id.
+
+    Their order in memory follows the gestures, which differ between
+    devices: written in a fixed order, two versions holding the same
+    traces are the same data (docs/adr/0010, "When the merge writes").
+    """
+    return (trace.at, trace.list.value, trace.id)
+
+
 @dataclass(frozen=True, kw_only=True)
 class ReserveSource:
     """The reserve item a task was drawn from, SPECIFICATION.md §2.5.

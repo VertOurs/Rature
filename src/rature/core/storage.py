@@ -24,6 +24,7 @@ from rature.core.models import (
     ReserveItem,
     Trace,
     TraceList,
+    trace_order,
     utc,
 )
 from rature.core.session import DAY_KEYS, Day, Session
@@ -90,7 +91,10 @@ class Store:
         return {
             "version": FILE_VERSION,
             **self.day.to_dict(),
-            "removed": [trace.to_dict() for trace in self.day.removed + self.removed],
+            "removed": [
+                trace.to_dict()
+                for trace in sorted(self.day.removed + self.removed, key=trace_order)
+            ],
             "reserve": [item.to_dict() for item in self.reserve],
             "tomorrow": [task.to_dict() for task in self.tomorrow],
             "recurring": [item.to_dict() for item in self.recurring],

@@ -23,6 +23,7 @@ from rature.core.models import (
     Trace,
     TraceList,
     newest,
+    trace_order,
     utc,
 )
 from rature.core.recurrence import Cadence, due_on, start_monday
@@ -99,6 +100,15 @@ def _reserve_id_of(task: Task | PreparedTask | Deletion, ending: date) -> str | 
     return None
 
 
+def deletion_order(entry: Deletion) -> tuple[datetime, str]:
+    """The order of the deletion journal on disk and after a merge.
+
+    By time, then id (docs/adr/0010, "The day"). Undo names its entry by
+    identifier, so the order in memory never matters.
+    """
+    return (entry.deleted_at, entry.id)
+
+
 def _leave(traces: list[Trace], item_id: str, scope: TraceList, now: datetime) -> None:
     """Record that ``item_id`` left ``scope`` at ``now`` (docs/adr/0010)."""
     traces.append(Trace(id=item_id, list=scope, at=now))
@@ -149,8 +159,13 @@ class Day:
             "counter": self.counter,
             "locked": self.locked,
             "tasks": [task.to_dict() for task in self.tasks],
-            "deletions": [entry.to_dict() for entry in self.deletions],
-            "removed": [trace.to_dict() for trace in self.removed],
+            # Written in a fixed order, like the traces (models.trace_order).
+            "deletions": [
+                entry.to_dict() for entry in sorted(self.deletions, key=deletion_order)
+            ],
+            "removed": [
+                trace.to_dict() for trace in sorted(self.removed, key=trace_order)
+            ],
             "order_modified": self.order_modified.isoformat(),
             "locked_modified": self.locked_modified.isoformat(),
         }
