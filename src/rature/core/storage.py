@@ -385,6 +385,20 @@ def set_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
     return dest
 
 
+def copy_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
+    """Copy the main file to set_aside_path's name; return the copy's path.
+
+    Joining another folder (SPECIFICATION.md §3.17): the main file stays
+    where it is, untouched. In a synchronised folder, a rename would reach
+    every other device, which would lose its data file (issue #235). The
+    copy never overwrites a file, like the backup before migration.
+    """
+    dest = set_aside_path(now, data_dir=data_dir)
+    _write_new(dest, main_file_path(data_dir=data_dir).read_bytes())
+    _fsync_dir(dest.parent)
+    return dest
+
+
 def copy_archives(*, source: Path, target: Path) -> bool:
     """Copy source's archives into target, if target has no archive/ (§2.9).
 

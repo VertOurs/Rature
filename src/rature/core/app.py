@@ -712,8 +712,10 @@ class App:
     ) -> JoinOutcome:
         aside = None
         if preview.set_aside_as is not None:
-            aside = storage.set_aside(preview.examined_at, data_dir=self.data_dir)
-            _logger.info("set the local data file aside: %s", aside)
+            # A copy, never a rename: the previous folder may be synchronised,
+            # and its data.json must stay for the other devices (#235).
+            aside = storage.copy_aside(preview.examined_at, data_dir=self.data_dir)
+            _logger.info("kept a copy of the local data file: %s", aside)
         if self._write_failed:
             # SPECIFICATION.md §2.9, known limits.
             _logger.warning("joined data replaced a change that could not be saved")

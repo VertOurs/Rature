@@ -11,6 +11,13 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- Leaving a synced folder for one that already holds data no longer
+  renames the previous folder's `data.json`: Rature now keeps a dated copy
+  beside it. The rename reached every other device syncing that folder,
+  which then lost its data file (#235).
+
 ## [2.3.0] - 2026-11-17
 
 pCloud joins Syncthing as a tested sync tool. No change to the data format.

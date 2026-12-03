@@ -208,7 +208,8 @@ def test_a_folder_with_data_is_taken_and_ours_set_aside(
     assert _texts(app) == ["other device"]
     assert app.data_dir == folder
     assert outcome.set_aside == local / "data.json.20260824-100000.bak"
-    assert _listing(local) == {"data.json.20260824-100000.bak"}
+    # A copy, not a rename (issue #235): data.json stays in the old folder.
+    assert _listing(local) == {"data.json", "data.json.20260824-100000.bak"}
     assert app.take_reloaded()
     assert not app.reread()
 
@@ -293,7 +294,7 @@ def test_a_failed_set_aside_stops_everything(
     def refuse(*_args: object, **_kwargs: object) -> Path:
         raise PermissionError("read-only")
 
-    monkeypatch.setattr(storage, "set_aside", refuse)
+    monkeypatch.setattr(storage, "copy_aside", refuse)
 
     with pytest.raises(PermissionError):
         _join(app, folder)
@@ -702,3 +703,20 @@ def test_a_folder_that_became_unreadable_is_refused_on_confirming(
 
     assert changed.value.preview is None
     assert changed.value.refusal is JoinRefusal.UNREADABLE
+
+
+def test_leaving_a_synced_folder_never_touches_its_data_file(
+    local: Path, folder: Path
+) -> None:
+    # Issue #235: the previous folder may be synchronised. Renaming its
+    # data.json would remove it from every other device.
+    _with_data(folder)
+    app = App.open(local, clock=_on(MONDAY))
+    before = (local / "data.json").read_bytes()
+
+    outcome = _join(app, folder)
+
+    assert outcome.set_aside is not None
+    assert (local / "data.json").read_bytes() == before
+    assert outcome.set_aside.read_bytes() == before
+    assert outcome.set_aside.stat().st_mode & 0o777 == 0o600

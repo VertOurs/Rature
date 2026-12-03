@@ -638,8 +638,10 @@ Restaurer retire du journal `deletions` la seule entrée restaurée, comme
 aujourd'hui ; le journal n'est jamais vidé (§2.6, ADR 0005).
 
 **Rejoindre un dossier.** Si le dossier choisi contient déjà un
-`data.json`, ce fichier est pris tel quel et le fichier local est mis de
-côté en sauvegarde, sans fusion ; les archives locales restent dans
+`data.json`, ce fichier est pris tel quel et le fichier local est copié en
+sauvegarde, sans fusion. Le fichier local lui-même n'est jamais touché :
+l'ancien dossier peut être synchronisé, et le renommer le retirerait des
+autres appareils (issue #235) ; les archives locales restent dans
 l'ancien dossier. Si le dossier n'a pas de `data.json`, les données locales
 y sont copiées, archives comprises si le dossier n'a pas encore de
 `archive/`, sinon les archives locales restent dans l'ancien dossier : une
@@ -1778,9 +1780,11 @@ ignorant les entrées propres à Syncthing (`.stfolder`, `.stignore`,
 `.stversions`), sans quoi aucun dossier Syncthing ne serait jamais vide.
 
 - **Le dossier contient un `data.json` lisible** : `Use the data in this
-  folder?`. Ce fichier est pris tel quel ; le fichier local est mis de côté
-  sous un nom daté, `data.json.<AAAAMMJJ-HHMMSS>.bak`, dans l'ancien
-  dossier, et le dialogue donne ce nom. Pas de fusion. Les archives
+  folder?`. Ce fichier est pris tel quel ; le fichier local est copié sous un nom
+  daté, `data.json.<AAAAMMJJ-HHMMSS>.bak`, dans l'ancien dossier, et le
+  dialogue donne ce nom. Une copie, jamais un renommage : `data.json`
+  reste dans l'ancien dossier, qui peut être synchronisé avec d'autres
+  appareils (issue #235). Pas de fusion. Les archives
   locales restent dans l'ancien dossier, et le dialogue l'affiche avec la
   ligne `Archives stay in the previous folder: %s`
 - **Le dossier ne contient pas de `data.json`** : `Copy your data to
