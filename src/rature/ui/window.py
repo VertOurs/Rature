@@ -424,8 +424,9 @@ class RatureWindow(Adw.ApplicationWindow):
         # disabling the control; per §3.6's "Refus métier" they are a bug,
         # logged and swallowed, never shown.
         #
-        # clear_banner_on_success=False is for the timer tick, which writes
-        # nothing: §3.6 only lifts the banner on a write that reached disk.
+        # clear_banner_on_success=False is for the timer tick and the return
+        # of focus, which write no gesture: §3.6 only lifts the banner on a
+        # gesture's write that reached disk.
         try:
             action()
         except OSError:
@@ -452,11 +453,12 @@ class RatureWindow(Adw.ApplicationWindow):
         else:
             if clear_banner_on_success:
                 self._write_failure_active = False
-            elif self.app.write_failed:
-                # docs/adr/0010, A6: a merge written outside a gesture, at a
-                # catch-up, failed as a gesture's write would have.
-                self._write_failure_active = True
             success = True
+        if self.app.write_failed:
+            # docs/adr/0010, A6: a merge written outside the gesture itself,
+            # on return of focus or before a refused gesture, failed as a
+            # gesture's write would have.
+            self._write_failure_active = True
         # SPECIFICATION.md §3.5: the gesture that writes the rollover, even
         # if the main file then failed: the archive is on disk.
         for archived_date in self.app.take_written_archives():
