@@ -412,18 +412,15 @@ def test_an_unsaved_gesture_is_merged_with_fresh_data(
 
 
 def test_an_unsaved_gesture_survives_on_an_unchanged_file(
-    data_dir: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     laptop = _device(data_dir)
     laptop.add("from the laptop")
     _fail_next_save(laptop, monkeypatch, "kept in memory")
 
-    with caplog.at_level(logging.WARNING, logger="rature.core.app"):
-        laptop.add("written with it")
+    laptop.add("written with it")
 
-    assert "could not be saved" not in caplog.text
+    assert not laptop.write_failed
     assert [task.text for task in load(data_dir=data_dir).day.tasks] == [
         "from the laptop",
         "kept in memory",
@@ -431,7 +428,7 @@ def test_an_unsaved_gesture_survives_on_an_unchanged_file(
     ]
 
 
-def test_a_pending_archive_merges_with_the_one_written_elsewhere(
+def test_a_pending_archive_already_written_elsewhere_stays_one_archive(
     data_dir: Path,
 ) -> None:
     laptop = _device(data_dir)

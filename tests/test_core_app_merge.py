@@ -471,6 +471,34 @@ def test_a_day_the_merge_ends_joins_the_archives_waiting(data_dir: Path) -> None
     ]
 
 
+def test_a_failed_write_with_an_archive_waiting_stays_failed(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The file holds all the day, but Monday's archive lives only in memory.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    laptop.clock = _on(TUESDAY)
+    laptop.ensure_day()
+
+    def disk_full(*_args: object, **_kwargs: object) -> None:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "archive", disk_full)
+        with pytest.raises(OSError, match="disk full"):
+            laptop.lock()
+    desktop = App.open(data_dir, clock=_on(TUESDAY, 11))
+    desktop.lock()
+    laptop.clock = _on(TUESDAY, 12)
+
+    laptop.catch_up()
+
+    assert laptop.write_failed
+    laptop.add_to_reserve("next gesture")
+    assert not laptop.write_failed
+    assert laptop.take_written_archives() == [MONDAY]
+
+
 def test_a_merge_the_other_device_wrote_first_ends_the_failure(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -495,6 +523,87 @@ def test_a_merge_the_other_device_wrote_first_ends_the_failure(
     writes = _count_writes(monkeypatch)
 
     laptop.catch_up()
+    laptop.catch_up()
+
+    assert writes == []
+    assert not laptop.write_failed
+
+
+def test_a_changed_file_at_a_past_date_rolls_over_before_the_gesture(
+    data_dir: Path,
+) -> None:
+    # SPECIFICATION.md §2.9: data read again at a past date rolls over first.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    _device(data_dir).add("from the desktop")
+    laptop.clock = _on(TUESDAY)
+
+    laptop.add("first gesture of tuesday")
+
+    stored = load(data_dir=data_dir)
+    assert stored.day.date == TUESDAY
+    assert "first gesture of tuesday" in _texts(stored.day)
+    assert _texts(load_archive(MONDAY, data_dir=data_dir)) == [
+        "from the desktop",
+        "from the laptop",
+    ]
+
+
+def test_a_day_the_merge_ends_merges_with_the_one_waiting(data_dir: Path) -> None:
+    # Both devices ended Monday: one archive to write, holding both.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    desktop = _device(data_dir)
+    laptop.clock = _on(TUESDAY)
+    laptop.ensure_day()
+    desktop.clock = _on(MONDAY, 11)
+    desktop.add("evening, on the desktop")
+
+    laptop.catch_up()
+
+    assert laptop.take_written_archives() == [MONDAY]
+    assert _texts(load_archive(MONDAY, data_dir=data_dir)) == [
+        "evening, on the desktop",
+        "from the laptop",
+    ]
+
+
+def test_the_archives_waiting_are_written_oldest_first(data_dir: Path) -> None:
+    # The sync tool delivers Monday's file again after Tuesday's: the day it
+    # ends is older than the one already waiting.
+    laptop = _device(data_dir)
+    laptop.add("monday")
+    monday_file = _main_bytes(data_dir)
+    laptop.clock = _on(TUESDAY)
+    laptop.ensure_day()
+    laptop.add("tuesday")
+    laptop.clock = _on(TUESDAY + timedelta(days=1))
+    laptop.ensure_day()
+    assert laptop.take_written_archives() == [MONDAY]
+    (data_dir / "data.json").write_bytes(monday_file)
+
+    laptop.catch_up()
+
+    assert laptop.take_written_archives() == [MONDAY, TUESDAY]
+
+
+def test_joining_a_folder_drops_a_merge_left_unwritten(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    local, chosen = tmp_path / "local", tmp_path / "Sync" / "rature"
+    laptop = _overwritten(local)
+    chosen.mkdir(parents=True)
+    storage.save(load(data_dir=local), data_dir=chosen)
+
+    def disk_full(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", disk_full)
+        laptop.catch_up()
+        laptop.join(laptop.examine(chosen))
+    writes = _count_writes(monkeypatch)
+
     laptop.catch_up()
 
     assert writes == []
