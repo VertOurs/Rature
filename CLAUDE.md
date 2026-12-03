@@ -155,6 +155,13 @@ négociables.
    `~/.var/app/` ou `~/.local/share/` sans demande explicite.
 6. **Tenir `docs/internal/STATE.md` à jour** en fin de session.
 
+**Session autonome** (session cloud lancée sans VertOurs, typiquement la
+nuit) : le point 2 ci-dessus est remplacé par
+`docs/internal/MODE-AUTONOME.md`, qui dit ce que l'agent peut commiter et
+pousser seul, et ce qui reste interdit. Le reste de ce fichier s'applique.
+Le garde-fou `.claude/hooks/autonomous-guard.sh` n'agit que dans les
+sessions cloud.
+
 ---
 
 ## 6. Ce que Claude peut vérifier, et ce qu'il ne peut pas
