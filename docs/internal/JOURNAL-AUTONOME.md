@@ -30,13 +30,24 @@ Outils installés dans un venv (le pip Debian du conteneur ne connaît pas
   root (« root ignores permissions »). Le conteneur tourne en root ; la CI
   couvre ces lignes. Les deux écarts sont donc propres à l'environnement
 
-### E1. Documents : EN COURS (relecture et CI manquantes)
+### E1. Documents : FAITE (CI en échec analysé)
 
-Commit `cc04017`. Contrôles verts (identiques à la référence). CI :
-aucune, voir ci-dessous. Relecture indépendante reçue au tout dernier
-tour, **non traitée faute de tours**. D1 à D12, D14 et R1 à R11 sont
-jugées fidèlement transcrites ; D13 est partielle. Remarques à traiter
-dans l'ordre :
+Commits `cc04017` et la correction après relecture. Contrôles verts
+(identiques à la référence). CI : aucune, faute de PR (voir plus bas),
+échec analysé : la CI ne se déclenche que sur une PR. Relecture
+indépendante reçue puis traitée : D1 à D12, D14 et R1 à R11 jugées
+fidèles, D13 complétée. Traitement :
+
+- incohérences de la spec corrigées (« Écriture différée », relecture qui
+  vaut chargement, §3.1, rejeu refusé, durée des traces, journal fusionné,
+  attente d'un glisser-déposer, §2.7.10 et §3.14 signalés), renvoi de
+  l'ADR 0009, mentions pCloud de la ROADMAP et de `STATE.md`, D13 (PR
+  brouillon, script Filen, « depuis `main` »)
+- les trous de la fiche relevés (points 1 à 4, 8 à 11 ci-dessous) ne
+  sont pas tranchés : ils sont écrits dans l'ADR 0010, section « Open
+  questions », chacun DÉCISION À VALIDER
+
+Remarques de la relecture, pour mémoire :
 
 - **Bloquant**, défaut de la fiche, pas de la transcription : voir E3
 - **À corriger** :

@@ -769,7 +769,7 @@ après le test sur deux PC. Sortie prévue en `2.4.0`.
       fusionnées, copie privée, journal technique
 - [ ] E6. Relecture automatique dans `ui/`, toutes les 5 secondes
 - [ ] E7. Issue #235, sur sa propre branche `fix/keep-left-folder-data`,
-      PR séparée
+      depuis `origin/main`, PR séparée
 - [ ] Test sur deux PC avec Filen, par VertOurs, avant la fusion dans
       `main`
 
@@ -789,8 +789,7 @@ Syncthing et pCloud.
       `rature.core` (Python pur, sans `gi`) plus une interface légère, pas
       une deuxième base
 - [ ] À revoir dans l'ADR 0011 : ce chantier supposait Syncthing sur
-      Android (cadrage du chantier 10, point 1). La semaine d'usage réel
-      du chantier 10 se fait avec pCloud ; l'outil côté téléphone est à
+      Android (cadrage du chantier 10, point 1). Le chantier 10 s'est fait avec pCloud, puis Filen (ADR 0010) ; l'outil côté téléphone est à
       choisir, et son comportement à vérifier, pas de mémoire. Aucune
       source ne montre que l'application Android de pCloud synchronise un
       dossier local dans les deux sens (ses notes de version ne citent que

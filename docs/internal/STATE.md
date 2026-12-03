@@ -58,7 +58,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   chantier 11 supposait Syncthing sur Android : à revoir dans l'ADR 0011.
   **Reste à la charge de VertOurs** : essai dans le Flatpak du chemin du
   portail (`/run/user/…/doc/…`) face à `samefile` (choisir le dossier
-  courant doit être refusé), pCloud Sync et l'exclusion `.*.tmp` sur les
+  courant doit être refusé), l'outil de synchro (Filen depuis le
+  1er décembre 2026) et l'exclusion `.*.tmp` sur les
   deux machines. `2.2.0` préparée le 13 novembre 2026 (release PR,
   puis tag `v2.2.0` annoté et signé, release publiée). Étape suivante : la fusion
   (étapes E2 à E7 de `ROADMAP.md`), puis le test sur deux PC avec Filen.

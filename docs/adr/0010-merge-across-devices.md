@@ -254,6 +254,42 @@ data, without merging: merging while joining is out of scope.
 - `FutureVersionError`: an older version never writes a newer format
 - Undo by identifier, limited to the deletions made on this device
 
+## Open questions
+
+Found by the independent review of the documents (step E1), on
+3 December 2026. Not settled here: they reach beyond the framing, and
+VertOurs decides. Step E3 is blocked on the first one.
+
+- **A reserve item sent back by hand is removed by its own rollover
+  trace.** A task drawn from item S is sent back at T: the day records
+  the trace (X, T) and S returns dated T. At the rollover, the derived
+  trace (reserve, S, T) is at least as recent as S, so the merge removes
+  S, silently, even on one device (private copy). Two ways out: no
+  derived trace for a task that left the day by a send-back, or the
+  returned item dated strictly after the trace it leaves in the day
+- **The date in `"<date>:reserve:<task id>"`.** After several days
+  without opening, the date that ends and the date that opens differ;
+  only the first gives the same identifier on two devices that rolled
+  over through different intermediate dates
+- **Times the rollover sets without a source**: `order_modified` and
+  `locked_modified` of the new day, and the priority a duplicate hands to
+  an existing reserve item (`SPECIFICATION.md` §2.7.8). The clock would
+  break rule 2. Nor is there a tie-break for `locked` at equal
+  `locked_modified`
+- **Tomorrow into the day.** A prepared task deleted or sent back from
+  Tomorrow on one device can come back into the next day through the
+  other device's rollover: no derived trace covers it. No loss, but the
+  "more up-to-date previous day wins" promise does not hold there
+- **An archive rewritten by a merge** has no backup before migration
+  (`SPECIFICATION.md` §2.7.10), and an open Archives or Statistics window
+  is not refreshed when an existing date changes (§3.5, §3.14)
+- **A merge write that fails outside a gesture** (startup, focus return,
+  automatic re-read): `SPECIFICATION.md` §3.6 has no case for it, and at
+  startup any `OSError` out of `App.open` quits today
+- **"Start Empty" and "Save This Device's Data"** (§3.6, §3.8) promise to
+  replace the data of the other devices, which their memory and private
+  copy now merge back
+
 ## Alternatives rejected
 
 - **Keeping ADR 0009 as it is.** With Filen, every write made without
@@ -276,9 +312,10 @@ data, without merging: merging while joining is out of scope.
 - `docs/internal/SPECIFICATION.md` §2.5, §2.9, §3.1 and §3.17 follow this
   ADR
 - The work is split into steps E1 to E7 in `docs/internal/ROADMAP.md`,
-  chantier 10, on one branch, `feat/merge-like-keepass`, squashed into
-  `main` once everything is validated, after a test on two real
-  computers. Issue #235 gets its own pull request
+  chantier 10, on one branch, `feat/merge-like-keepass`, with one draft
+  pull request, squashed into `main` once everything is validated, after a
+  test on two real computers. Issue #235 and the Filen script get their
+  own pull requests, each from `main`
 - The ADR planned for the Android companion becomes ADR 0011
 - No release from an unattended session. The merge ships in `2.4.0`: the
   format changes, but major versions follow the milestones of

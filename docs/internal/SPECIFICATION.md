@@ -135,7 +135,8 @@ journée et rejoint la fin de la réserve. Ajouté au chantier 7.2.
   comme la supprimer
 
 Le numéro de la tâche n'est jamais réattribué, le compteur ne recule pas
-(§2.4). La tâche ne laisse aucune trace dans la journée : elle n'est ni dans
+(§2.4). La tâche ne laisse aucune trace visible dans la journée (seule une trace de
+retrait pour la fusion, §2.9) : elle n'est ni dans
 l'archive, ni dans le journal de suppressions, donc absente des comptages de
 §2.6, comme si elle n'avait jamais été tirée. Aucune annulation : le geste
 inverse est le tirage.
@@ -206,7 +207,7 @@ réserve (§3.8).
   `id`, son origine, `source_id`, `source_created` et sa priorité, et perd
   son numéro. Mêmes restrictions que le renvoi manuel en réserve : ni une
   tâche rayée, ni une tâche issue d'une récurrente. Autorisé sur une liste
-  figée. Comme le renvoi, aucune trace dans la journée : ni archive, ni
+  figée. Comme le renvoi, aucune trace visible dans la journée : ni archive, ni
   journal, numéro jamais réattribué, absente des comptages de §2.6
 - **Ajout direct** dans la vue Demain (§3.16)
 
@@ -324,18 +325,18 @@ qui autorise à le déclencher sans demander confirmation. Une tâche supprimée
 fait exception : la suppression est un abandon volontaire, elle ne revient
 donc pas en réserve, y compris si la tâche en était issue.
 
-**Écriture différée.** Ajouté au chantier 10 (ADR 0009). Le passage du jour
-n'est jamais écrit seul. Il s'applique en mémoire, à l'ouverture comme à la
+**Écriture différée.** Ajouté au chantier 10 (ADR 0009). Le passage du jour n'est jamais écrit seul. Il s'applique en mémoire, à l'ouverture comme à la
 vérification périodique, et s'écrit avec le premier geste de l'utilisateur,
-défini en §2.9, qui relit le fichier avant d'écrire. L'archive de la
+ou, depuis la fusion, avec la première fusion qui a quelque chose à écrire
+(§2.9). Le geste est défini en §2.9 ; il relit le fichier avant
+d'écrire. L'archive de la
 journée écoulée et le fichier principal s'écrivent à ce moment-là, dans cet
 ordre. Une application restée ouverte plusieurs nuits sans geste a passé le
 jour plusieurs fois en mémoire : toutes les journées écoulées attendent, et
 s'écrivent de la plus ancienne à la plus récente, avant le fichier principal.
-Si le fichier relu a déjà passé le jour, sur un autre appareil, il
-n'y a plus de passage à écrire : seul le geste est rejoué. S'il ne l'a pas
-passé, le passage s'applique au fichier relu, pas à la copie en mémoire.
-Depuis la fusion (§2.9, ADR 0010), le fichier relu et la mémoire se
+Avant la fusion, un fichier relu qui avait déjà passé le jour sur un autre
+appareil ne laissait que le geste à rejouer, et un fichier qui ne l'avait
+pas passé le recevait à la place de la copie en mémoire. Depuis la fusion (§2.9, ADR 0010), le fichier relu et la mémoire se
 fusionnent : la version la plus ancienne passe d'abord le jour jusqu'à la
 date de l'autre, puis les deux fusionnent. Le passage du jour peut donc
 aussi s'écrire avec la première fusion qui a quelque chose à écrire, sans
@@ -559,8 +560,9 @@ est faite avant toute écriture du fichier principal.
 - **Rien dans l'interface** : ni bannière ni message. La sauvegarde est
   journalisée au niveau `INFO`, avec son chemin et jamais son contenu.
 - **Archives non concernées** : un fichier d'archive est migré en mémoire à
-  la lecture et n'est jamais réécrit ensuite. Il reste sur le disque dans
-  sa version d'origine.
+  la lecture et n'est jamais réécrit ensuite. Il reste sur le disque dans sa version d'origine. Depuis la fusion
+(ADR 0010), une archive qui existe déjà peut être réécrite, fusionnée :
+sa sauvegarde avant migration est une question ouverte de l'ADR 0010.
 
 Motif : une migration ratée détruit des données (`CLAUDE.md` §4 règle 7).
 Jusqu'ici, la sauvegarde avant une mise à jour dépendait de l'utilisateur ;
@@ -616,7 +618,8 @@ chargement.
 
 Une relecture vaut un chargement, avant un geste comme au retour du focus
 (§3.1) : si les données relues portent une date dépassée, le passage du
-jour s'applique en mémoire sur elles (§2.5), sans rien écrire. Sans cela,
+jour s'applique en mémoire sur elles (§2.5), et ne s'écrit que si la
+fusion a quelque chose à écrire (ci-dessous). Sans cela,
 un portable qui a passé le jour à la sortie de veille afficherait la
 journée d'hier dès que l'autre appareil livre son fichier de la veille.
 
@@ -631,7 +634,9 @@ du jour, tâche préparée, item de réserve, récurrente.
 - **Les retraits laissent une trace** : quand un élément quitte une liste
   (supprimé, tiré, renvoyé, décalé, passage du jour), Rature garde son
   identifiant, sa liste et la date. À la fusion, un élément ne survit à sa
-  trace que s'il a été modifié après. Traces gardées 30 jours. Le journal
+  trace que s'il a été modifié après. Les traces de la réserve, de Demain
+et des récurrentes sont gardées 30 jours, comptés depuis la date de la
+journée fusionnée ; celles de la journée partent avec son archive. Le journal
   des suppressions (§2.6, ADR 0005) ne change pas
 - **L'ordre** : celui de la version réordonnée le plus récemment ; les
   éléments qu'elle ne connaît pas s'ajoutent à la fin, dans l'ordre de
@@ -667,7 +672,7 @@ repartir de zéro. Les archives n'ont pas de copie privée.
 
 **Rejeu refusé.** Si le geste ne s'applique plus aux données fraîches
 (sa cible n'existe plus, ou les règles métier le refusent), il est
-abandonné : rien n'est écrit, les données fraîches s'affichent, et un
+abandonné : le geste n'est pas écrit, les données fusionnées s'affichent, et un
 toast dit que la tâche a changé sur un autre appareil (§3.17). Ce n'est
 ni un conflit ni une erreur : la cible a pu être supprimée ou déplacée
 ailleurs. Chaque geste vise sa cible par identifiant, jamais par position.
@@ -820,8 +825,9 @@ est en §3.6. Aucun autre objet n'appelle `App.open`.
 **Passage du jour en cours d'exécution.** Une minuterie de soixante secondes
 appelle `App.ensure_day`. Si elle rend une journée, toutes les vues se
 rafraîchissent et une bannière neutre l'annonce, voir §3.8. Depuis le
-chantier 10, le passage ainsi détecté reste en mémoire et ne s'écrit qu'au
-premier geste (§2.5) : la minuterie n'écrit jamais rien. Si la relecture
+chantier 10, le passage ainsi détecté reste en mémoire et ne s'écrit qu'au premier geste, ou à la première
+fusion qui a quelque chose à écrire (§2.5, §2.9) : la minuterie de
+passage du jour n'écrit jamais rien. Si la relecture
 qui précède un geste (§2.9) apporte une date plus récente que la journée
 affichée, la même bannière s'affiche. La bannière ne change pas avec Demain : elle ne dit rien de la liste préparée entrée dans
 la journée. Un délai fixe et
@@ -830,13 +836,14 @@ trompe une nuit par an au changement d'heure.
 
 **Retour du focus.** Ajouté au chantier 10 (§2.9). Quand la fenêtre
 principale reprend le focus, `data.json` est relu, sans surveillance de
-fichier, et le passage du jour est détecté, en mémoire, sans rien écrire :
+fichier, et le passage du jour est détecté, en mémoire, sans rien écrire
+par lui-même :
 au réveil d'un appareil, la fenêtre reprend le focus. Si l'empreinte n'a
 pas changé et qu'aucun passage n'est dû, rien ne bouge, aucune ligne n'est
 reconstruite. Si elle a changé,
 les données fraîches sont fusionnées avec celles en mémoire (§2.9), le
 résultat est écrit s'il diffère du fichier, les vues se reconstruisent, et
-la pile d'annulation perd les entrées absentes du journal frais (§3.2). Si les données fraîches portent une date plus
+la pile d'annulation perd les entrées absentes du journal fusionné (§3.2). Si les données fraîches portent une date plus
 récente que la journée affichée, la bannière de nouveau jour s'affiche
 comme pour la minuterie. Jamais pendant qu'un menu « ⋯ » ou un renommage
 est ouvert : le rechargement attend sa fermeture. La minuterie suit la même
@@ -852,8 +859,9 @@ serait fausse.
 demande à `App` de relire `data.json`, exactement comme au retour du
 focus : fusion et écriture si le fichier a changé, rien sinon. Aucune
 logique de fusion dans `ui/`. Jamais pendant un menu « ⋯ », un renommage
-ou un glisser-déposer : elle attend leur fermeture, comme le retour du
-focus. Un fichier illisible ou absent pendant une relecture automatique
+ou un glisser-déposer : elle attend leur fermeture. Attendre un
+glisser-déposer est nouveau : le retour du focus n'attend aujourd'hui qu'un
+menu ou un renommage. Un fichier illisible ou absent pendant une relecture automatique
 est ignoré en silence pendant 30 secondes, le temps que l'outil de
 synchronisation finisse d'écrire ; passé ce délai, il suit §3.6. Les
 relectures avant un geste et au retour du focus ne changent pas. Pas de
@@ -931,7 +939,7 @@ contrôle de ligne : la ligne a disparu. Il restaure une entrée du journal
   part avec l'archive au passage du jour, il n'y a plus rien à annuler après
 - l'annulation est un geste (§2.9) : relecture avant l'écriture, rejeu sur
   les données fraîches, refus avec le toast du rejeu refusé (§3.17) si
-  l'entrée n'est plus dans le journal frais, par exemple parce que l'autre
+  l'entrée n'est plus dans le journal fusionné, par exemple parce que l'autre
   appareil a passé le jour
 - au rechargement (§3.1), la pile perd les identifiants absents du journal
   frais. Elle n'est jamais vidée pour autant : la vider à chaque changement
@@ -1768,8 +1776,10 @@ ouverte se reconstruit quand une journée est archivée, aux deux moments
 de §3.5 (premier geste du jour, rechargement qui apporte une journée plus
 récente) : la nouvelle ligne apparaît en tête et
 la ligne de total suit. Une fenêtre qui affichait `No archived days.`
-passe au tableau. C'est le seul événement qui change les archives pendant
-que l'application tourne : rayer, dérayer, ajouter ou supprimer une tâche
+passe au tableau. Avant la fusion, c'était le seul événement qui changeait les archives
+pendant que l'application tourne ; depuis l'ADR 0010, une archive qui
+existe déjà peut aussi changer en se fusionnant (question ouverte de
+l'ADR 0010 pour le rafraîchissement). Par ailleurs, rayer, dérayer, ajouter ou supprimer une tâche
 ne touche que la journée en cours, que la fenêtre ne montre pas (§2.6).
 Rien n'attire l'attention sur le changement : ni mise en évidence de la
 nouvelle ligne, ni animation, ni retour en haut du défilement, ni

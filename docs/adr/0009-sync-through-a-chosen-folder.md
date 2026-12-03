@@ -270,8 +270,8 @@ already covered: it is unreadable, and falls into the blocking message.
 - **A deterministic day rollover** (identifiers derived from the date and
   the source, no run timestamp, stable serialisation). With the deferred
   write it would only protect `archive/<D>.json`, and only when
-  `data.json` is already in conflict. Postponed, see
-  `docs/internal/ROADMAP.md`, "Repoussé volontairement".
+  `data.json` is already in conflict. Postponed on 31 October 2026, then
+  taken up by ADR 0010 on 3 December 2026.
 
 ## Consequences
 
