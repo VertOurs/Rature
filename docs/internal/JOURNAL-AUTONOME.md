@@ -38,6 +38,15 @@ Outils installés dans un venv (le pip Debian du conteneur ne connaît pas
   root (« root ignores permissions »). Le conteneur tourne en root ; la CI
   couvre ces lignes. Les deux écarts sont donc propres à l'environnement
 
+### Référence des contrôles (3 décembre 2026, deuxième session, 18 h 45)
+
+Session lancée à 18 h 40, heure de Paris. Lu comme une session de nuit :
+l'arrêt de 7 h vise le matin du 4 décembre. Mêmes outils, même venv.
+`ruff`, format, `mypy` verts ; `pytest --cov --ignore=tests/ui` :
+804 réussis, 8 ignorés, les mêmes 13 échecs `msgfmt` (gettext toujours
+non installable), couverture 99,82 % (`core/storage.py` 274-276, sous
+root seulement). CI de la PR #240 verte sur `603ea3f`.
+
 ### E1. Documents : FAITE (CI en échec analysé)
 
 Commits `cc04017` et la correction après relecture. Contrôles verts
@@ -215,7 +224,8 @@ Checklist manuelle dans la PR.
 
 ### Relecture d'E2
 
-Reçue après la limite de tours, **non traitée**. Rien de bloquant. Les
+Reçue après la limite de tours. Traitée à la deuxième session (voir
+plus bas, « Traitement »). Rien de bloquant. Les
 tests existants ont été comparés par AST, sans `now=` : aucune assertion
 n'a changé. La migration est jugée déterministe et sans perte. À traiter
 avant de déclarer E2 FAITE :
@@ -257,6 +267,29 @@ avant de déclarer E2 FAITE :
   - la migration écrase en silence une clé v5 déjà présente dans un
     fichier v4 invalide
   - rien ne purge encore les traces : ne rien publier avant E5
+
+Traitement, deuxième session :
+
+- `f5dd67e` : tests de lecture des champs v5 sur un fichier déjà en
+  version 5 (types et valeurs erronés de `modified`, `removed`, `id`,
+  `list`, `at`, des dates d'ordre et de « figer », heure sans décalage,
+  clé inconnue dans une trace, archive avec traces, archive qui refuse
+  une trace d'une autre liste, aller-retour qui garde traces et dates)
+- `25a000c` : A10, l'item rendu par le passage du jour suit la règle du
+  retour (date de la tâche, au moins la trace de tirage plus une
+  microseconde, la trace part), deux tests
+- `63f582f` : format réel dans l'ADR 0010 (« Removals leave a trace »,
+  « Format version 5 », dates d'ordre seulement sur un vrai changement)
+  et dans la spec §2.5, validé par A8 ; version 5 dans
+  `docs/ARCHITECTURE.md` ; CHANGELOG exact sur les traces (détail)
+- détails non traités, laissés pour plus tard : deux lectures d'horloge
+  par geste dans `App` (à revoir en E5, qui touche `App`) ; gestes de
+  priorité et `edit_recurring` datés même sans changement (limite de D1,
+  sans perte : la version la plus récente gagne, identique) ; aucun test
+  `App` sur l'horloge de `modified` (E5) ; la migration écrase en silence
+  une clé v5 déjà présente dans un fichier v4 invalide, que la
+  validation v5 accepte alors (sans perte réelle : aucune version de
+  Rature n'a écrit ces clés en version 4)
 
 ## Idées
 
