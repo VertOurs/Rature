@@ -424,20 +424,26 @@ class Deletion:
         )
 
 
-class _Dated(Protocol):
+class Dated(Protocol):
+    """What the merge needs of an item: an identifier, a time, a dict."""
+
+    id: str
     modified: datetime
 
     def to_dict(self) -> dict[str, Any]: ...
 
 
-def canonical(item: _Dated) -> str:
-    """``item`` as canonical JSON: sorted keys, no spaces (docs/adr/0010)."""
-    return json.dumps(
-        item.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    )
+def canonical_json(value: object) -> str:
+    """``value`` as canonical JSON: sorted keys, no spaces (docs/adr/0010)."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def newest[T: _Dated](first: T, second: T) -> T:
+def canonical(item: Dated) -> str:
+    """``item``'s dict as canonical JSON, the tie-break of a merge."""
+    return canonical_json(item.to_dict())
+
+
+def newest[T: Dated](first: T, second: T) -> T:
     """Which of two versions of one item a merge keeps (docs/adr/0010).
 
     The greater ``modified`` wins whole; on a perfect tie, the smaller

@@ -11,13 +11,13 @@ same one (rule 2), and it is the same whichever version comes first.
 from __future__ import annotations
 
 import copy
-import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Protocol
+from typing import Any
 
 from rature.core.models import (
+    Dated,
     Deletion,
     PreparedTask,
     RecurringItem,
@@ -25,6 +25,7 @@ from rature.core.models import (
     Task,
     Trace,
     TraceList,
+    canonical_json,
     newest,
     trace_order,
 )
@@ -34,13 +35,6 @@ from rature.core.storage import Store
 # docs/adr/0010, "Removals leave a trace": how long a file-level trace is
 # kept, counted from the date of the day, never from the clock.
 TRACE_DAYS = 30
-
-
-class _Item(Protocol):
-    id: str
-    modified: datetime
-
-    def to_dict(self) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -89,7 +83,7 @@ def merge(first: Store, second: Store) -> Merged:
         _gone(traces, TraceList.RECURRING),
         None,
     )
-    kept: dict[TraceList, Iterable[_Item]] = {
+    kept: dict[TraceList, Iterable[Dated]] = {
         TraceList.RESERVE: reserve,
         TraceList.TOMORROW: tomorrow,
         TraceList.RECURRING: recurring,
@@ -187,7 +181,7 @@ def _gone(traces: list[Trace], scope: TraceList) -> dict[str, datetime]:
     return {trace.id: trace.at for trace in traces if trace.list == scope}
 
 
-def _unused(traces: list[Trace], kept: dict[TraceList, Iterable[_Item]]) -> list[Trace]:
+def _unused(traces: list[Trace], kept: dict[TraceList, Iterable[Dated]]) -> list[Trace]:
     """The traces whose item is not kept.
 
     An item survives its trace only if it changed after it; the trace then
@@ -207,7 +201,7 @@ def _union_of_deletions(entries: list[Deletion]) -> list[Deletion]:
     union: dict[tuple[str, datetime], Deletion] = {}
     for entry in entries:
         key = (entry.id, entry.deleted_at)
-        if key not in union or _canonical(entry.to_dict()) < _canonical(
+        if key not in union or canonical_json(entry.to_dict()) < canonical_json(
             union[key].to_dict()
         ):
             union[key] = entry
@@ -266,7 +260,9 @@ def _base_order(
     if order_times is not None and order_times[0] != order_times[1]:
         return (first, second) if order_times[0] > order_times[1] else (second, first)
     return (
-        (first, second) if _canonical(first) <= _canonical(second) else (second, first)
+        (first, second)
+        if canonical_json(first) <= canonical_json(second)
+        else (second, first)
     )
 
 
@@ -287,11 +283,7 @@ def _newest_task(first: Task, second: Task) -> Task:
 def _canonical_unnumbered(task: Task) -> str:
     data = task.to_dict()
     del data["num"]
-    return _canonical(data)
-
-
-def _canonical(value: object) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return canonical_json(data)
 
 
 def _renumber(day: Day) -> None:
