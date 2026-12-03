@@ -307,17 +307,23 @@ class RatureWindow(Adw.ApplicationWindow):
         return GLib.SOURCE_CONTINUE
 
     def _on_reread_tick(self) -> bool:
-        # docs/adr/0010, "Automatic re-read": as on return of focus, and
+        # docs/adr/0010, "Automatic re-read": as on return of focus, but
         # never under an open menu or rename, nor during a drag, which a
-        # rebuild would cut short. A menu or rename catches up on closing;
-        # a drag waits for the next tick.
+        # rebuild would cut short, nor behind a message of §3.6, which
+        # reads again on its own terms. The next tick reads, with the 30
+        # seconds of App.poll that a catch-up on closing would not have.
         if self._left_application():
             self._reread_id = 0
             return GLib.SOURCE_REMOVE
-        if self._row_editor_open():
-            self._catch_up_waiting = True
-            return GLib.SOURCE_CONTINUE
-        if any(row.dragged() is not None for row in (TaskRow, ReserveRow, PreparedRow)):
+        dragging = any(
+            row_class.dragged() is not None
+            for row_class in (TaskRow, ReserveRow, PreparedRow)
+        )
+        if (
+            self._row_editor_open()
+            or dragging
+            or self.get_application().read_failure_shown
+        ):
             return GLib.SOURCE_CONTINUE
         self._perform(self._poll, clear_banner_on_success=False)
         return GLib.SOURCE_CONTINUE

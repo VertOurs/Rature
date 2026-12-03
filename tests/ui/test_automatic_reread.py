@@ -17,6 +17,9 @@ from ui_helpers import FakeAlertDialog, process_events, type_into
 from rature.core import storage
 from rature.core.app import App
 from rature.ui import list_helpers
+from rature.ui.editable_row import EditableRow
+from rature.ui.prepared_row import PreparedRow
+from rature.ui.reserve_row import ReserveRow
 from rature.ui.task_row import TaskRow
 from rature.ui.window import RatureWindow
 
@@ -90,23 +93,41 @@ def test_a_tick_waits_for_an_open_menu_to_close(window: RatureWindow, app: App) 
     assert app.session is session
     row.row_popover.popdown()
     process_events()
+    _tick(window)
     assert _texts(window) == ["buy bread", "from the other device"]
 
 
+def test_a_tick_under_an_open_menu_leaves_the_read_to_the_next_tick(
+    window: RatureWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Not to the menu's closing: that catch-up would not have the 30
+    # seconds of App.poll (docs/adr/0010). No main loop runs in between.
+    monkeypatch.setattr(window, "_row_editor_open", lambda: True)
+    window._catch_up_waiting = False
+
+    assert window._on_reread_tick() == GLib.SOURCE_CONTINUE
+    assert not window._catch_up_waiting
+
+
+@pytest.mark.parametrize("row_class", [TaskRow, ReserveRow, PreparedRow])
 def test_a_tick_waits_for_a_drag_to_end(
-    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+    window: RatureWindow,
+    app: App,
+    monkeypatch: pytest.MonkeyPatch,
+    row_class: type[EditableRow],
 ) -> None:
     _add(window, "buy bread")
     row = _rows(window)[0]
     session = app.session
     _other_device_adds(app)
-    monkeypatch.setattr(TaskRow, "_dragged", row)
+    # Any row will do: the tick only asks whether one of the class is dragged.
+    monkeypatch.setattr(row_class, "_dragged", row)
 
     _tick(window)
 
     assert _rows(window)[0] is row
     assert app.session is session
-    monkeypatch.setattr(TaskRow, "_dragged", None)
+    monkeypatch.setattr(row_class, "_dragged", None)
     _tick(window)
     assert _texts(window) == ["buy bread", "from the other device"]
 
@@ -129,6 +150,30 @@ def test_a_file_still_arriving_is_given_thirty_seconds(
     _tick(window)
 
     assert alerts[-1].get_message() == "The data file cannot be read."
+
+
+def test_a_tick_waits_for_a_read_failure_message_to_close(
+    window: RatureWindow,
+    app: App,
+    now: list[datetime],
+    alerts: list[FakeAlertDialog],
+) -> None:
+    # SPECIFICATION.md §3.6: as before the automatic re-read, nothing reads
+    # behind the message, which reads again on its own terms.
+    _add(window, "buy bread")
+    path = app.data_dir / "data.json"
+    _other_device_adds(app)
+    delivered = path.read_bytes()
+    path.write_text("half delivered")
+    _tick(window)
+    now[0] += timedelta(seconds=30)
+    _tick(window)
+    path.write_bytes(delivered)
+
+    _tick(window)
+
+    assert len(alerts) == 1
+    assert _texts(window) == ["buy bread"]
 
 
 def test_a_folder_that_refuses_access_is_logged_once_without_a_banner(

@@ -90,6 +90,11 @@ class RatureApplication(Adw.Application):
         window.present()
         self._release_after_dialogs()
 
+    @property
+    def read_failure_shown(self) -> bool:
+        """Whether a message of §3.6 about a failed read is open."""
+        return self._failing_window is not None
+
     def report_read_failure(self, window: RatureWindow, error: Exception) -> None:
         """A re-read failed while running: the messages of §3.6, on the window.
 
