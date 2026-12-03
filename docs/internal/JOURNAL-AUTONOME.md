@@ -10,8 +10,9 @@ ROADMAP.
   autonome lancée le 3 décembre 2026 à 18 h 40.
 - E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
   E3 FAITE (CI verte sur `2ea7495`).
-- E4 FAITE (CI verte sur `ce901df`). E5 (branchement dans `App`) codé,
-  en relecture.
+- E4 FAITE (CI verte sur `ce901df`). E5 (branchement dans `App`) et E6
+  (relecture automatique) codées et relues, relectures traitées ; CI de
+  `dbd0c91` attendue pour les déclarer FAITES.
 
 ## Étapes
 
@@ -549,6 +550,19 @@ Relecture indépendante d'E5. Traité :
     privée ; sans effet : elle porte un autre dossier, et la première
     écriture la remplace
 
+CI :
+
+- `c4143ab` (avant relecture) : job `ui`, deux échecs dans
+  `test_read_failure_messages.py` (fichier illisible puis données de
+  l'appareil, mise de côté refusée). Cause : le bloquant de la relecture
+  (empreinte prise avant la lecture), corrigé par `52f048b` ; ces tests
+  passent depuis (CI de `31cb718`)
+- `57f90bd` : job `ui` arrêté par la panne du runner (« Invalid
+  cross-device link ») ; relancé une fois, relance annulée par la
+  poussée suivante.
+  Écart avec `MODE-AUTONOME.md` §3 : E6 a commencé avant une CI verte
+  d'E5. La CI d'E6 sur `dbd0c91` couvre le code d'E5 (voir E6)
+
 Limites relevées :
 
 - une écriture de fusion réussie au retour du focus après un échec ne
@@ -584,7 +598,11 @@ Liste de contrôle manuelle (VertOurs, deux PC avec Filen) :
 
 Début de l'étape : `57f90bd`. Commits : `9543532` (`App.poll` et ses 30
 secondes de patience), `861dad1` (minuterie de 5 secondes dans la
-fenêtre), `c782650` (documents).
+fenêtre), `c782650` (documents), `31cb718` (journal) ; après la CI et la
+relecture `0bac5a2`, `99785b4` (minuteries d'une fenêtre fermée),
+`4d0c6f9` (30 secondes relancées par toute lecture réussie), `422f14d`
+(tests d'interface, fixture `window`), `d56bf49` (tour sauté sous un
+menu ou un message), `dbd0c91` (documents).
 
 Fait :
 
@@ -595,14 +613,15 @@ Fait :
 - tolérance : `DataFileUnreadableError` et `DataFileMissingError`
   ignorées 30 secondes, comptées à l'horloge de l'appareil depuis la
   première relecture en échec ; au-delà, l'erreur remonte à chaque appel
-  (message de §3.6) jusqu'à une relecture réussie
-- jamais sous un menu ou un renommage ouvert (relecture à leur
-  fermeture, mécanisme existant), ni pendant un glisser-déposer (la
-  minuterie saute le tour)
-- tests : `tests/test_core_automatic_reread.py` (7 tests, horloge
-  injectée) ; `tests/ui/test_automatic_reread.py` (4 tests : relecture
-  affichée, menu ouvert, glisser-déposer, 30 secondes), exécutés par le
-  job CI `ui` seulement (SDK GNOME absent du conteneur)
+  (message de §3.6) jusqu'à une lecture réussie, quelle qu'elle soit
+- la minuterie saute le tour sous un menu ou un renommage ouvert,
+  pendant un glisser-déposer et derrière un message de §3.6 ; le tour
+  suivant lit, avec les 30 secondes
+- une fenêtre fermée alors que Rature continue (choix d'un autre
+  dossier, §3.17) arrête ses deux minuteries à leur tour suivant
+- tests : `tests/test_core_automatic_reread.py` (10 tests, horloge
+  injectée) ; `tests/ui/test_automatic_reread.py` (11 tests, 13 cas),
+  exécutés par le job CI `ui` seulement (SDK GNOME absent du conteneur)
 
 DÉCISIONS À VALIDER :
 
@@ -610,30 +629,104 @@ DÉCISIONS À VALIDER :
   « ignorées par la minuterie » ; la règle est la même, mais testée dans
   `core/` avec une horloge injectée (`CLAUDE.md` §6). Option écartée :
   compter les 30 secondes dans `ui/`, invérifiable hors du job `ui`
-- **Les 30 secondes repartent de zéro après une relecture réussie** et
-  se comptent à l'horloge de l'appareil (pas une donnée fusionnée : la
-  règle 2 ne s'applique pas)
-- **Un glisser-déposer fait sauter le tour** ; le suivant arrive
-  5 secondes plus tard. Option écartée : une relecture déclenchée à la
-  fin du glisser-déposer, un signal de plus à câbler pour gagner au plus
-  5 secondes
-- **Un dossier qui refuse l'accès à la minuterie est noté une fois au
-  journal** jusqu'à une relecture réussie, sans bannière, comme au retour
-  du focus. Option écartée : une ligne toutes les 5 secondes
+- **Les 30 secondes repartent de zéro après toute lecture réussie**
+  (minuterie, geste, retour du focus, Réessayer) et se comptent à
+  l'horloge de l'appareil (pas une donnée fusionnée : la règle 2 ne
+  s'applique pas)
+- **Un menu, un renommage ou un glisser-déposer fait sauter le tour** ;
+  le suivant arrive au plus 5 secondes après leur fin. Options écartées :
+  relire à la fermeture du menu (première version : cette relecture
+  n'avait pas les 30 secondes, un fichier en cours de livraison montrait
+  le message tout de suite) ; relire à la fin du glisser-déposer (un
+  signal de plus pour gagner au plus 5 secondes)
+- **Aucun tour derrière un message de §3.6** : comme avant E6, rien ne
+  lit pendant qu'il est ouvert ; il relit lui-même (Réessayer). Option
+  écartée : continuer de lire derrière lui (sans perte, mais la liste
+  changerait sous un message périmé)
+- **Dossier qui refuse l'accès à la minuterie** : pas de bannière, comme
+  au retour du focus ; la fenêtre le note une fois au journal technique
+  jusqu'à une lecture réussie. Les lignes de `core/` (fichier illisible
+  ou absent, dossier non listable) reviennent, elles, à chaque relecture.
+  Option écartée : limiter leur débit dans `core/` (noté dans « Idées »)
+- **Une fenêtre fermée arrête ses minuteries à leur tour suivant** :
+  `gtk_window_destroy` lâche l'application mais pas la fenêtre, que les
+  rappels des minuteries retiennent ; « destroy » ne vient donc jamais
+  (source GTK lue sur le miroir GitHub, `gtkwindow.c` et `gtkwidget.c`).
+  Défaut antérieur pour la minuterie de la minute (entrée « Fixed » du
+  CHANGELOG), qui serait devenu une lecture toutes les 5 secondes du
+  dossier quitté. Option écartée : corriger seulement la fixture de test,
+  le défaut existe en production
 - **La vérification du passage du jour chaque minute reste** : la
-  relecture passe aussi le jour, elle est donc redondante, mais la
-  retirer toucherait ses tests ; noté dans « Idées »
+  relecture passe aussi le jour, elle est donc presque redondante (pas
+  quand une lecture échoue ni pendant un glisser-déposer) ; noté dans
+  « Idées »
+
+CI :
+
+- `31cb718` : job `ui`, deux échecs (IndexError, aucun message ouvert).
+  Le test des 30 secondes laissait le message ouvert sur l'application,
+  qui vit toute la session de tests. Corrigé par `0bac5a2`
+- `0bac5a2` : job `ui`, un échec du même type. Cause trouvée par la
+  relecture : à la destruction de la fenêtre, le faux focus de
+  `test_focus_return.py` lance une lecture du fichier illisible, qui
+  rouvre le message ; possible depuis E5 (un fichier qui ne se charge pas
+  lève à chaque lecture). La fixture `window` ferme désormais le message
+  après chaque test (`422f14d`)
+- `dbd0c91` : en cours au moment de ce commit (run 47193913787)
+
+Relecture indépendante d'E6. Traité :
+
+- **bloquant** : CI `ui` rouge, voir ci-dessus
+- **à corriger** : relecture reportée à la fermeture d'un menu sans les
+  30 secondes : le tour est sauté (`d56bf49`)
+- **à corriger** : la minuterie lisait derrière un message de §3.6 : le
+  tour est sauté, test à l'appui (`d56bf49`)
+- **à corriger** : trois chemins sans test d'interface (refus d'accès
+  noté une fois sans bannière, fichier inchangé, écriture de fusion en
+  échec) : testés (`422f14d`)
+- **à corriger** : « noté une fois au journal » inexact : ADR et spec
+  corrigées, débit noté dans « Idées »
+- **à corriger** : les 30 secondes ne repartaient qu'après une relecture
+  automatique réussie : remise à zéro dans `App.reread` ; le nouveau test
+  échouait sans la correction (`4d0c6f9`)
+- **à corriger** : documents (STATE, Reprise, statut d'E5, commits) mis
+  à jour
+- détails traités : remise à zéro du message dans la fixture plutôt
+  qu'après l'assertion ; titre « Précisions de l'étape E6 » ; minuterie
+  de la minute dite « presque redondante » ; glisser-déposer testé sur
+  les trois sortes de lignes (`row_class`) ; dossier hors d'atteinte et
+  refus d'accès non attendus 30 secondes, testés dans `core/` (les deux
+  tests échouent si l'on élargit l'exception attendue) ; liste de
+  contrôle complétée
+- détails non traités, notés dans « Idées » : horloge murale pour les 30
+  secondes ; minuterie qui n'attend pas les dialogues ; défilement de
+  `RecurringView` remis à zéro par une reconstruction. Vraie minuterie de
+  5 secondes pendant un test de plus de 4 secondes : aucun aujourd'hui,
+  les tests appellent le gestionnaire directement
+
+Limite : les tests d'interface ajoutés n'ont pas pu être vus échouer sans
+la correction (SDK GNOME absent du conteneur) ; ils échouent sur l'ancien
+code par construction (tour qui lit sous un message, drapeau posé sous
+un menu, lecture d'une fenêtre fermée).
 
 Liste de contrôle manuelle (VertOurs, deux PC avec Filen) :
 
 - [ ] les deux PC ouverts, une tâche ajoutée sur l'un apparaît sur
   l'autre en quelques secondes après la synchro, fenêtre sans focus
 - [ ] un menu « ⋯ » ouvert pendant ce temps reste ouvert ; la tâche
-  apparaît à sa fermeture
-- [ ] un glisser-déposer en cours n'est pas interrompu
+  apparaît au plus 5 secondes après sa fermeture
+- [ ] un glisser-déposer en cours n'est pas interrompu ; après un dépôt
+  sur la barre latérale, la relecture reprend
 - [ ] aucune fenêtre « The data file cannot be read » pendant une synchro
   normale ; le fichier remplacé à la main par du texte invalide fait
-  apparaître le message après une trentaine de secondes
+  apparaître le message après une trentaine de secondes, fenêtre avec ou
+  sans focus
+- [ ] ce message ouvert, rien ne change derrière lui ; le fichier
+  rétabli, « Try Again » le ferme et la liste se met à jour
+- [ ] défilement et focus gardés dans les quatre vues pendant une
+  reconstruction due à l'autre PC
+- [ ] « Data Folder… », choisir un autre dossier, puis déplacer l'ancien :
+  aucun message sur l'ancien dossier
 - [ ] l'application ouverte une heure sans geste : pas d'écriture tant que
   rien ne change (date de modification de `data.json` stable)
 
@@ -786,7 +879,17 @@ CHANGELOG, `STATE.md`. Détails non traités :
   par A9, fait en E5
 - Retirer la vérification du passage du jour chaque minute
   (`_on_ensure_day_tick`) : la relecture de 5 secondes passe aussi le
-  jour (E6). À faire avec ses tests d'interface
+  jour (E6), sauf quand la lecture échoue ou pendant un glisser-déposer.
+  À faire avec ses tests d'interface
+- Limiter le débit des lignes du journal technique de `core/` pendant une
+  relecture en échec : une toutes les 5 secondes aujourd'hui (E6)
+- Compter les 30 secondes d'`App.poll` à une horloge monotone injectée :
+  un recul de l'horloge (NTP au réveil, double démarrage) les allonge
+  d'autant ; aucune donnée en jeu, un geste montre le message (E6)
+- La relecture automatique n'attend pas les dialogues (Data Folder…,
+  jonction, formulaire de tâche récurrente) ; `FolderChangedError`
+  protège la jonction. `RecurringView.refresh` ne garde pas le
+  défilement, remis à zéro plus souvent depuis E6
 - Message de §3.6 situation 1 pour une archive d'une version plus
   récente : il nomme `data.json` (E5)
 - Garde-fou : ne viser `/merge` qu'en fin de chemin d'URL (voir E1)

@@ -22,6 +22,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   et écrit si le résultat diffère, archives fusionnées, copie privée dans
   `$XDG_STATE_HOME/rature/`, textes de « Start Empty » et « Save This
   Device's Data » revus (A7, catalogue français à relire par VertOurs).
+  Relecture automatique toutes les 5 secondes, fenêtre ouverte, avec 30
+  secondes de patience pour un fichier en cours de livraison (étape E6).
   Avancement détaillé et décisions à valider dans
   `docs/internal/JOURNAL-AUTONOME.md`, sur la branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
