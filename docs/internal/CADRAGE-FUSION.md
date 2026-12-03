@@ -1,6 +1,7 @@
 # Cadrage : fusion façon KeePass (chantier 10, suite)
 
-**Statut : validée par VertOurs le 3 décembre 2026, sans changement.**
+**Statut : validée par VertOurs le 3 décembre 2026, sans changement.
+Additif du soir (A1 à A10) validé le même jour.**
 Chaque décision porte la recommandation retenue. Cette fiche fait foi pour
 l'ADR 0010, la spécification et le code. Elle ne se modifie pas pendant
 une session autonome (`docs/internal/MODE-AUTONOME.md`).
@@ -157,6 +158,85 @@ ordre :
   sortira en `2.4.0` : le format change, mais les versions majeures suivent
   les jalons de la ROADMAP, comme les migrations précédentes, sorties en
   mineure. `3.0.0` reste la fin du chantier 11.
+
+---
+
+## Additif du 3 décembre 2026 (soir)
+
+Réponses aux questions ouvertes de l'ADR 0010 (relecture de l'étape E1)
+et aux décisions à valider de l'étape E2. Elles complètent les décisions
+ci-dessus et l'emportent sur l'annexe en cas d'écart.
+
+### A1. Trace dérivée d'une tâche renvoyée en réserve (débloque E3)
+- La trace dérivée de R6 porte sur l'identifiant que le passage du jour
+  aurait créé pour la tâche : son `source_id` pour une tâche tirée de la
+  réserve, l'identifiant dérivé pour une tâche née dans la journée.
+- **Pas de trace dérivée** quand cet identifiant est déjà dans la réserve
+  avec une date de modification au moins égale à celle de la trace : c'est
+  un item déjà rendu par un renvoi à la main. Règle sur les données, sans
+  avoir à savoir pourquoi la tâche a quitté la journée.
+- Une tâche née dans la journée et renvoyée à la main laisse donc sa trace
+  sur l'identifiant dérivé, jamais sur l'item créé par le renvoi : elle
+  évite un doublon sans rien effacer.
+
+### A2. La date des identifiants dérivés
+- `"<date>:reserve:<id>"` : la date de la journée qui se termine.
+- `"<date>:recurring:<id>"` : la date de la journée qui s'ouvre.
+- Ainsi deux PC qui passent par des dates intermédiaires différentes
+  obtiennent les mêmes identifiants.
+
+### A3. Les dates sans source
+- Nouvelle journée : `order_modified` et `locked_modified` au
+  1er janvier 1970 (UTC), comme à la migration.
+- Priorité transmise par un doublon (§2.7.8) : l'item existant prend
+  `modified = max(sa date, celle de la tâche)`.
+- `locked` à date égale : non figée.
+
+### A4. Demain vers la journée
+- Une trace de Demain posée pendant la journée qui se termine, ou après,
+  donne au passage du jour une trace de journée, même identifiant, même
+  date, dans la nouvelle journée (une tâche préparée garde son
+  identifiant en entrant dans la journée).
+- Une tâche préparée supprimée ou renvoyée sur un PC ne revient donc pas
+  par le passage du jour de l'autre.
+
+### A5. Archive réécrite par une fusion
+- Archive d'un format plus ancien : même sauvegarde qu'avant une
+  migration (§2.7.10).
+- Une fenêtre Archives ou Statistiques ouverte n'est pas rafraîchie :
+  le changement se voit à la prochaine ouverture (limite acceptée).
+
+### A6. Écriture de fusion qui échoue hors d'un geste
+- Comme l'échec d'écriture d'un geste aujourd'hui (§3.6, situation 3) :
+  données fusionnées gardées en mémoire, bandeau d'échec, nouvel essai à
+  la relecture suivante.
+- Au démarrage aussi : l'application ne quitte pas.
+
+### A7. « Start Empty » et « Save This Device's Data »
+- Elles ne promettent plus de remplacer les données des autres appareils :
+  leurs textes disent que les changements des autres appareils reviendront
+  à leur prochaine synchronisation (règle 1).
+- Chaînes modifiées : tous les catalogues à jour, le français signalé à
+  relire par VertOurs.
+
+### A8. Décisions de l'étape E2
+- Validées telles quelles, comme le journal les décrit : une seule liste
+  `removed` dans le fichier principal, chaque trace portant sa liste, `day`
+  compris ; le journal `deletions` sert de trace aux suppressions du jour ;
+  `Deletion` sans `modified` ; ordre et figer datés seulement s'ils
+  changent ; passage du jour laissé à E3.
+
+### A9. Purge des traces
+- Les traces de niveau fichier se purgent aussi à chaque écriture, avec la
+  règle de R7 (relative à la date de la journée, jamais à l'horloge). Sinon,
+  un seul appareil sans fusion les garderait toujours.
+
+### A10. Item rendu à la réserve par le passage du jour
+- La règle du retour de R2 s'applique aussi au passage du jour : l'item
+  rendu par son `source_id` prend la date de modification de la tâche, et
+  au moins sa trace de tirage plus une microseconde ; la trace de tirage
+  part. Sinon, la fusion effacerait l'item, même entre deux copies
+  identiques (relecture d'E2).
 
 ---
 
