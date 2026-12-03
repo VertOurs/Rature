@@ -266,6 +266,17 @@ def test_moving_a_task_to_tomorrow_and_back() -> None:
     assert session.removed == [_trace(task.id, TraceList.TOMORROW)]
 
 
+def test_a_task_back_in_tomorrow_returns_after_its_tomorrow_trace() -> None:
+    session = _session()
+    task = session.add("call the bank", now=BEFORE)
+    prepared = session.move_to_tomorrow(task.id, now=NOW)
+    session.move_to_today(prepared.id, now=NOW)
+    again = session.move_to_tomorrow(task.id, now=NOW)
+    # Its trace in Tomorrow is as recent as the clock: it must still win.
+    assert again.modified == NOW_UTC + ONE_MICROSECOND
+    assert session.removed == []
+
+
 def test_moving_a_reserve_item_to_tomorrow() -> None:
     session = _session()
     item = session.add_to_reserve("fix the bike", today=TODAY, now=BEFORE)
