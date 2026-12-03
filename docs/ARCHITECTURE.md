@@ -127,6 +127,14 @@ by reading file names only: it opens no content and cannot fail on a
 damaged archive (a name shaped like a date but impossible, such as
 `2026-02-30.json`, is skipped). `load_archive` reads, migrates and returns
 a `Day`, letting the error propagate if the file is unreadable.
+`archived_day` does the same for the merge before an archive is rewritten,
+backup of an older format included, and `set_archive_aside` renames one that
+does not load.
+
+`keep_private_copy`, `read_private_copy` and `forget_private_copy` handle the
+private copy (ADR 0010): `private-copy.json` in `xdg_state_dir()`, holding the
+data folder's path, the time of the write and the data, written atomically
+with mode `0o600`, its data migrated on reading like the main file's.
 
 When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
@@ -194,9 +202,16 @@ A per-mutation wrapper over `Session` (`add`, `strike`, `delete`,
 `move_before`, `add_to_reserve`, ...) goes through `App._gesture`, which reads
 the main file again, applies the gesture once and saves. `now`/`today` come
 from `clock`. A file whose SHA-256 fingerprint changed since the last read or
-write counts as a load: the fresh data replaces memory, with a rollover if its
-date is past, and `take_reloaded` tells the interface to rebuild its views. An
-unchanged file leaves memory alone. A gesture that no longer applies to fresh
+write is merged with memory (`core/merge.py`, ADR 0010): the result is written
+at once if it differs from the file, as data, not bytes, pending archives
+first, and `take_reloaded` tells the interface to rebuild its views. A merge
+equal to the file writes nothing, so two open devices settle after one
+exchange. A merge write that fails keeps the merge in memory, sets
+`write_failed` like a gesture's failed write, and is tried again at the next
+read. Each merge that changes something logs its counts at `INFO`, never a
+text. Writing an archive that already exists merges it first; one that does
+not load is renamed aside, never overwritten. An unchanged file leaves memory
+alone. A gesture that no longer applies to fresh
 data raises `GestureRefusedError` and leaves memory exactly as read, nothing
 written. On unchanged data, business errors (`LockedError`, `KeyError`,
 `ValueError`) propagate as-is; `App` does not swallow them. A save that fails
@@ -212,8 +227,15 @@ The one exception is a folder out of reach, whose way out is another folder:
 there the window is left behind as Quit would leave it, and the chosen folder
 opens through a new `App`, as at startup.
 
-When the window regains focus, `App.catch_up` reads the file again and detects
-a due rollover, in memory. An unchanged file with no rollover rebuilds nothing.
+After every successful write, `App` keeps a private copy of what it wrote
+(`storage.keep_private_copy`, in `$XDG_STATE_HOME/rature/`, never synced). At
+startup, `App.open` merges it with the data file it loaded, when the copy
+belongs to the same folder and is at most 30 days older than the file's day:
+a change the sync tool overwrote while Rature was closed comes back. Joining
+a folder removes the copy.
+
+When the window regains focus, `App.catch_up` reads the file again, merges it,
+and detects a due rollover, in memory. An unchanged file with no rollover rebuilds nothing.
 While a row's menu or rename is open, the catch-up waits for it to close, and
 so does the timer, so that no row is destroyed under the user's hands (ADR 0007,
 "Withdrawal").

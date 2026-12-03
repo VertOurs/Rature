@@ -10,8 +10,8 @@ ROADMAP.
   autonome lancée le 3 décembre 2026 à 18 h 40.
 - E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
   E3 FAITE (CI verte sur `2ea7495`).
-- E4 FAITE (CI verte sur `ce901df`). E5 (branchement dans `App`) en
-  cours ; notes pour E5 à la fin de la section E4.
+- E4 FAITE (CI verte sur `ce901df`). E5 (branchement dans `App`) codé,
+  en relecture.
 
 ## Étapes
 
@@ -417,6 +417,123 @@ Limites relevées, non traitées (règle 1 respectée, doublon sans perte) :
   (`test_a_rollover_on_both_devices_and_a_catch_up_agree`)
 - ~~la renumérotation ne regarde que les tâches présentes~~ : traitée,
   l'annulation prend le compteur si son numéro est pris
+
+### E5. Branchement dans `App` : EN RELECTURE
+
+Début de l'étape : `c71bce6`. Commits : `3fb006d` (une archive se
+fusionne avec celle déjà écrite), `47e5dcf` (la relecture fusionne le
+fichier avec la mémoire), `de8a383` (copie privée), `64d4c1a` (textes
+d'A7), `7c96822` (bandeau d'échec après une fusion non écrite), puis les
+documents.
+
+Fait :
+
+- R9 : `App.reread` fusionne un fichier changé avec la mémoire
+  (`merge(mémoire, fichier)`) et écrit tout de suite si le résultat
+  diffère du fichier (comparaison de `Store.to_dict`), archives en
+  attente d'abord ; rien sinon (T11, y compris deux PC ouverts qui se
+  stabilisent après un échange). La journée terminée par la fusion
+  (`Merged.ended`) rejoint les archives en attente, fusionnée avec une
+  archive en attente de même date. Les archives en attente ne sont plus
+  jetées à la relecture
+- R7 : écrire une archive qui existe fusionne avec elle ; une archive au
+  format ancien reçoit la sauvegarde `.v4.bak` d'A5
+- R8 : copie privée `private-copy.json` dans `$XDG_STATE_HOME/rature/`,
+  sinon `~/.local/state/rature/`, écrite après chaque écriture réussie
+  (atomique, `0o600`, dossier `0o700`), fusionnée au démarrage, remise à
+  zéro en rejoignant un dossier (T10). Comportement de `XDG_STATE_HOME`
+  sous Flatpak vérifié dans la documentation officielle : source
+  `docs/conventions.rst` du dépôt `flatpak/flatpak-docs` (lue par
+  `raw.githubusercontent.com`, `docs.flatpak.org` injoignable depuis la
+  session) : depuis Flatpak 1.13, `XDG_STATE_HOME` vaut toujours
+  `~/.var/app/<app-id>/.local/state` dans le bac à sable
+- R11 : une ligne `INFO` par fusion qui change quelque chose (nombres
+  seulement) ; avertissement pour une date du fichier en avance de plus
+  de 5 minutes sur l'horloge
+- A6 : une écriture de fusion qui échoue garde la fusion en mémoire,
+  lève `write_failed` (bandeau), et la relecture suivante réessaie, même
+  sur un fichier inchangé ; au démarrage, l'application s'ouvre
+- A7 : les trois dialogues disent que les changements des autres
+  appareils reviendront à leur prochaine synchronisation ; une seule
+  chaîne, six catalogues à jour. **Français à relire par VertOurs** :
+  « Les modifications faites sur vos autres appareils synchronisés
+  reviendront à leur prochaine synchronisation. » Les cinq autres langues
+  sont traduites par l'agent, à faire relire aussi si possible
+- A9 : purge des traces de niveau fichier à chaque écriture, depuis la
+  date de la journée écrite
+- note d'E4 traitée : la pile d'annulation est filtrée après chaque geste
+- T4 (scénario Filen) : `test_a_strike_the_sync_tool_overwrote_comes_back`
+- `gettext` installé dans le conteneur (outil système, pas une dépendance
+  du projet) : `msgfmt --check` passe sur les six catalogues, et les 13
+  tests de traduction tournent désormais aussi en local
+
+Tests modifiés, justifiés par la fiche :
+
+- `test_fresh_data_replacing_an_unsaved_gesture_leaves_a_warning`
+  devient `test_an_unsaved_gesture_is_merged_with_fresh_data` : R9 et D8
+  changent le comportement vérifié (le geste non écrit n'est plus perdu
+  mais fusionné, l'avertissement disparaît)
+- `test_pending_archives_of_replaced_data_are_dropped` renommé
+  `test_a_pending_archive_merges_with_the_one_written_elsewhere`, mêmes
+  vérifications : le nom décrivait le comportement remplacé par R7
+- `tests/ui/test_data_folder_dialogs.py` : texte attendu d'A7
+- `tests/conftest.py` : fixture automatique qui dirige `XDG_STATE_HOME`
+  vers un dossier temporaire, hors de `tmp_path` (que certains tests
+  listent) : aucun test n'écrit dans le dossier d'état réel
+
+DÉCISIONS À VALIDER :
+
+- **Archive existante illisible ou d'une version plus récente : mise de
+  côté** en `AAAA-MM-JJ.json.unreadable.bak` (puis `-2`), la journée
+  s'écrit à sa place. Option écartée : refuser l'écriture, qui
+  bloquerait tous les gestes sur une archive abîmée
+- **Âge de la copie privée compté à la date de la journée du fichier**,
+  comme la purge des traces (règle 2). Option écartée : l'horloge, qui
+  écarterait aussi une copie récente face à un fichier resté un mois sans
+  changement
+- **Copie privée fusionnée seulement avec un fichier qui se charge** :
+  au premier lancement, ou sur fichier disparu ou illisible, « Start
+  Empty » et « Save This Device's Data » gardent leur sens. Option
+  écartée : restaurer depuis la copie seule, un chemin de récupération
+  que la fiche ne demande pas
+- **Nouvel essai à la relecture suivante réservé aux fusions non
+  écrites** ; l'échec d'un geste reste retenté par le geste suivant.
+  Option écartée : retenter tout échec à la relecture, qui écrivait deux
+  fois avant chaque geste après un échec (deux tests existants le
+  montraient)
+- **Une fusion égale au fichier, sans archive en attente, lève l'échec
+  dans `App`** ; la bannière ne disparaît qu'à l'écriture réussie d'un
+  geste (garde-fou de §3.6, `test_ui_wiring.py`). Option écartée :
+  garder l'échec alors que le fichier contient tout
+- **Passage du jour dû au moment de la fusion appliqué après l'écriture
+  de la fusion** : la fusion écrit ce qu'elle a fusionné ; le passage
+  attend l'écriture suivante, comme avant. D8 dit « peut », les deux
+  lectures la respectent. Option écartée : l'écrire avec la fusion
+
+Limites relevées :
+
+- une écriture de fusion réussie au retour du focus après un échec ne
+  lève pas la bannière : elle attend le geste suivant (voir ci-dessus)
+- un fichier temporaire de la copie privée laissé par un plantage n'est
+  pas nettoyé au démarrage (rare, hors du dossier synchronisé)
+- dans les tests, les appareils partagent un dossier d'état sauf mention
+  contraire (`_elsewhere` dans `tests/test_core_private_copy.py`)
+
+Liste de contrôle manuelle (VertOurs, deux PC avec Filen) :
+
+- [ ] PC 1 et PC 2 ouverts : rayer une tâche sur le PC 1, en ajouter une
+  sur le PC 2 avant la synchro ; après la synchro et un retour du focus
+  sur chacun, les deux voient la tâche rayée et la tâche ajoutée
+- [ ] Rature fermé sur le PC 1 après un geste, le fichier écrasé par le
+  PC 2 avant l'arrivée du geste : à la réouverture du PC 1, le geste
+  revient et le fichier est réécrit
+- [ ] `~/.var/app/io.github.vertours.Rature/.local/state/rature/private-copy.json`
+  existe après un geste, droits `-rw-------`
+- [ ] lire les trois dialogues (« Start Empty » au démarrage sur fichier
+  disparu, « Save This Device's Data » en cours d'exécution, rejoindre un
+  dossier vide sans donnée locale), en anglais et en français
+- [ ] passage du jour sur les deux PC le même matin : une seule archive
+  de la veille, qui contient les tâches des deux
 
 ### E7. Issue #235 : FAITE
 

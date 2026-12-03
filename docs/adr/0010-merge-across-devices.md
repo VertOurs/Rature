@@ -250,7 +250,12 @@ The older version is rolled over first, up to the other's date, then the
 two are merged. The day that ends becomes an archive to write. Writing an
 archive that already exists merges with it, with the rules above, instead
 of overwriting it. An archive written in an older format gets the same
-backup as before a migration (`SPECIFICATION.md` §2.7.10).
+backup as before a migration (`SPECIFICATION.md` §2.7.10). An archive
+that does not load, unreadable or from a newer version, is renamed aside
+to `YYYY-MM-DD.json.unreadable.bak` (then `-2`, `-3`) and the day is
+written in its place: never overwritten, never a reason to stop the
+write. *To be validated by VertOurs* (step E5); rejected: refusing the
+write, which would block every gesture on one damaged archive.
 
 **Known limits**: two devices writing the same archive at the same moment,
 without seeing each other, keep only one version: the sync tool keeps
@@ -275,6 +280,27 @@ copy is implemented, not from memory.
 - The copy is ignored, with one log line, if it belongs to another data
   folder or is more than 30 days old (the life of a trace).
 - Joining a folder starts the copy afresh.
+
+Checked in the Flatpak documentation (`docs/conventions.rst` of
+`flatpak/flatpak-docs`, December 2026): since Flatpak 1.13 the sandbox
+always sets `XDG_STATE_HOME` to `~/.var/app/<app-id>/.local/state`. The
+copy lives in `private-copy.json` there.
+
+Settled at step E5, *to be validated by VertOurs*:
+
+- "More than 30 days old" counts from the date of the file's day, not
+  from the clock: the same measure as the purge of the traces (rule 2),
+  and exactly what keeps a removal made elsewhere after the copy from
+  being undone. Rejected: the clock, which would also drop a recent copy
+  against a file left untouched for a month.
+- The copy merges only with a data file that loads. On a first launch, or
+  a missing or unreadable file, "Start Empty" and "Save This Device's
+  Data" keep their meaning; the copy waits for the next startup on a
+  file. Rejected: restoring from the copy on its own, a new recovery path
+  the scoping sheet does not ask for.
+- A copy that does not load, or from a newer version, is ignored with a
+  warning. A copy that cannot be written is logged and nothing more: the
+  data file is written, only the next startup's safety net is missing.
 
 ### When the merge writes
 
@@ -301,6 +327,23 @@ automatic re-read) is handled like a gesture's failed write today
 (`SPECIFICATION.md` §3.6): the merged data stays in memory, the failure
 banner shows, and the next read tries again. At startup too: the
 application does not quit.
+
+Settled at step E5, *to be validated by VertOurs*:
+
+- "The next read tries again" holds on an unchanged file too: a merge
+  that could not be written is written at the next read whatever the
+  file. A gesture's own failed write is still retried by the next
+  gesture, as before: a read before a gesture never writes twice.
+- A merge equal to the file, with no archive left to write, ends the
+  failed state in `App`: nothing lives only in memory any more. The
+  banner still lifts only with a gesture's write that reached disk
+  (`SPECIFICATION.md` §3.6).
+- A rollover due at the moment of a merge is applied after the merge is
+  written: the merge writes what it merged, the day that a merge ends
+  included, and a rollover of the clock waits for the next write, as
+  before.
+- The fresh data is checked for a time more than 5 minutes ahead of this
+  device's clock, a warning in the log.
 
 "Start Empty" and "Save This Device's Data" (`SPECIFICATION.md` §3.6,
 §3.8) no longer promise to replace the data of the other devices: their

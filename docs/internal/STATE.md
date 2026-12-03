@@ -18,7 +18,11 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   §3.1, §3.17). Format de données version 5 et migration 4 → 5 faits
   (étape E2, relue et passée en CI le 3 décembre 2026). Passage du jour
   déterministe fait (étape E3). Fusion pure écrite dans `core/merge.py`
-  (étape E4), pas encore branchée dans `App`. Avancement détaillé dans
+  (étape E4), branchée dans `App` à l'étape E5 : relecture qui fusionne
+  et écrit si le résultat diffère, archives fusionnées, copie privée dans
+  `$XDG_STATE_HOME/rature/`, textes de « Start Empty » et « Save This
+  Device's Data » revus (A7, catalogue français à relire par VertOurs).
+  Avancement détaillé et décisions à valider dans
   `docs/internal/JOURNAL-AUTONOME.md`, sur la branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné

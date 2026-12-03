@@ -127,8 +127,8 @@ On each other computer:
 1. Share the same folder on this computer (in Syncthing, accept it; in
    pCloud, add the same sync pair) and **wait until its first sync has
    finished**: `data.json` must be in the folder before you go on. A
-   folder still empty at this point would start an empty day that
-   replaces the data on the first computer.
+   folder still empty at this point would start this computer on an
+   empty day.
 2. In Rature, choose the same folder through **Data Folder…**, then
    **Use This Folder**. If this computer already had data, its data file
    is set aside under a dated name, never deleted, and its archives stay
@@ -143,13 +143,16 @@ computer: that setting stays on the computer where it is made.
 .*.tmp
 ```
 
-Rature reads the data again before every change, so it builds on what
-another computer wrote once that has arrived, instead of overwriting it.
-When both computers change the data before the sync tool has carried it
-across, the tool keeps both versions and Rature shows a banner until you
-remove the conflict copy; it never reads, merges or deletes it. Which folder is used stays a setting of each
-computer: it never travels with the data. The design is in
-[ADR 0009](docs/adr/0009-sync-through-a-chosen-folder.md).
+Rature reads the data again before every change and merges what another
+computer wrote with what it holds, task by task: the most recent change to
+each one wins, and a change the sync tool overwrote comes back, even one
+made while Rature was closed. The design is in
+[ADR 0010](docs/adr/0010-merge-across-devices.md). When both computers
+change the data before the sync tool has carried it across, a tool that
+keeps both versions creates a conflict copy, and Rature shows a banner
+until you remove it; it never reads, merges or deletes a conflict copy.
+Which folder is used stays a setting of each computer: it never travels
+with the data ([ADR 0009](docs/adr/0009-sync-through-a-chosen-folder.md)).
 
 ## Status
 

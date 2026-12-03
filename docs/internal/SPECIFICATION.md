@@ -696,7 +696,11 @@ du jour, tâche préparée, item de réserve, récurrente.
   (étape E4)
 - **Deux dates différentes** : la version la plus ancienne passe d'abord
   le jour jusqu'à la date de l'autre (§2.5), puis les deux fusionnent.
-  Une archive qui existe déjà se fusionne au lieu d'être écrasée
+  Une archive qui existe déjà se fusionne au lieu d'être écrasée. Une
+  archive existante qui ne se lit pas (illisible, ou d'une version plus
+  récente) est renommée en `AAAA-MM-JJ.json.unreadable.bak` (puis `-2`,
+  `-3`), jamais écrasée, et la journée s'écrit à sa place. *À valider par
+  VertOurs* (étape E5)
 
 La fusion ne dépend que des données, jamais de l'appareil ni du moment où
 elle tourne : deux appareils qui fusionnent les mêmes versions obtiennent
@@ -708,7 +712,20 @@ l'écrit tout de suite, sans attendre un geste, démarrage compris, archives
 en attente d'abord. S'il est identique, il n'écrit rien : pas
 d'aller-retour sans fin entre deux appareils ouverts. Une ligne au journal,
 au niveau `INFO`, par fusion qui change quelque chose : nombres d'éléments
-ajoutés, retirés, remplacés, renumérotés, jamais de texte de tâche.
+ajoutés, retirés, remplacés, renumérotés, jamais de texte de tâche. Une
+date du fichier en avance de plus de 5 minutes sur l'horloge de l'appareil
+ajoute un avertissement au journal.
+
+Une écriture de fusion qui échoue hors d'un geste (démarrage, retour du
+focus, relecture automatique) relève de la situation 3 de §3.6 : données
+fusionnées gardées en mémoire, bannière d'échec, nouvel essai à la
+relecture suivante, même sur un fichier inchangé. Au démarrage,
+l'application s'ouvre quand même, bannière affichée. Une fusion égale au
+fichier, sans archive en attente, met fin à l'échec côté `App` : plus rien
+n'existe qu'en mémoire ; la bannière, elle, ne disparaît qu'à l'écriture
+réussie d'un geste. Un passage du jour dû au moment même de la fusion
+s'applique après l'écriture de celle-ci et attend l'écriture suivante.
+*À valider par VertOurs* (étape E5).
 
 **Copie privée.** Après chaque écriture réussie, Rature garde une copie de
 ce qu'il a écrit hors du dossier synchronisé, dans son dossier d'état,
@@ -717,6 +734,26 @@ changement écrasé par l'outil de synchronisation pendant que Rature était
 fermé revient. La copie est ignorée si elle concerne un autre dossier de
 données ou si elle a plus de 30 jours ; rejoindre un dossier la fait
 repartir de zéro. Les archives n'ont pas de copie privée.
+
+- Emplacement : `private-copy.json` dans `$XDG_STATE_HOME/rature/`, sinon
+  `~/.local/state/rature/`. Sous Flatpak (1.13 et suivants),
+  `XDG_STATE_HOME` vaut toujours `~/.var/app/<app-id>/.local/state`
+  (documentation Flatpak officielle, vérifiée le 3 décembre 2026)
+- Contenu : le chemin du dossier de données, la date d'écriture, les
+  données écrites. Écriture atomique, droits `0o600`, dossier `0o700`.
+  À la lecture, les données passent par les mêmes migrations que
+  `data.json`
+- « Plus de 30 jours » se compte de la date d'écriture de la copie à la
+  date de la journée du fichier, comme la purge des traces, jamais à
+  l'horloge (règle 2). *À valider par VertOurs* (étape E5)
+- La copie ne se fusionne qu'avec un fichier qui se charge : au premier
+  lancement, ou sur un fichier disparu ou illisible, « Start Empty » et
+  « Save This Device's Data » gardent leur sens. *À valider par VertOurs*
+  (étape E5)
+- Une copie illisible, ou d'une version plus récente, est ignorée avec un
+  avertissement au journal. Une copie qui ne peut pas s'écrire est
+  journalisée, sans bannière : `data.json` est écrit, seul le filet du
+  prochain démarrage manque
 
 **Rejeu refusé.** Si le geste ne s'applique plus aux données fraîches
 (sa cible n'existe plus, ou les règles métier le refusent), il est
@@ -1345,8 +1382,10 @@ sans rien écrire, et une porte de sortie explicite :
   un dossier qui avait déjà un `data.json`, le fichier local a été mis de
   côté et l'on retomberait sur un fichier disparu
 
-Repartir d'une journée vide demande une confirmation, qui dit que cette
-journée vide partira aussi sur les autres appareils synchronisés. Rien
+Repartir d'une journée vide demande une confirmation, qui dit que les
+changements des autres appareils synchronisés reviendront à leur prochaine
+synchronisation : ils fusionnent le fichier avec ce qu'ils détiennent
+(§2.9, additif A7 de `CADRAGE-FUSION.md`). Rien
 n'est écrit avant cette confirmation. Une fois confirmée, la journée vide
 s'écrit tout de suite, sans attendre un geste : la confirmation est le
 geste de l'utilisateur (§2.9). Attendre laisserait le dossier sans
@@ -1360,15 +1399,15 @@ n'est jamais supprimé par l'application.
 **Pendant l'exécution**, le message est attaché à la fenêtre et le geste en
 cours n'est pas écrit, ni rejoué après « Réessayer ». La mémoire contient
 la dernière lecture réussie : la sortie écrit ces données, jamais une
-journée vide, qui jetterait la réserve, les récurrentes et Demain. Réécrire
-la mémoire perd au pire les changements de l'autre appareil, que la journée
-vide perd aussi.
+journée vide, qui jetterait la réserve, les récurrentes et Demain. Depuis
+la fusion (§2.9), réécrire la mémoire ne perd plus les changements des
+autres appareils : ils les retrouvent à leur prochaine relecture.
 
 - fichier illisible : mise de côté, puis écriture de la mémoire
 - fichier disparu : écriture de la mémoire
 
-Après une confirmation qui dit que ces données remplaceront aussi celles
-des autres appareils. Le fichier est relu juste avant : un fichier livré
+Après une confirmation qui dit que les changements des autres appareils
+reviendront à leur prochaine synchronisation. Le fichier est relu juste avant : un fichier livré
 entre-temps est chargé, jamais remplacé. L'écriture passe par le chemin de
 tout geste (archives en attente, puis `data.json`), et un échec relève de
 la situation 3 : le geste suivant retente l'écriture sans redemander,
@@ -1391,6 +1430,11 @@ pas écrit non plus : le passage reste en mémoire et sera tenté de nouveau
 au geste suivant, à partir de cette archive, sans réécrire celles déjà sur
 le disque. Si l'archive est écrite et le fichier principal ne l'est pas,
 l'archive reste sur le disque et la bannière s'affiche.
+
+Depuis la fusion (§2.9, additif A6 de `CADRAGE-FUSION.md`), une écriture
+de fusion hors d'un geste qui échoue relève aussi de cette situation :
+bannière, données fusionnées en mémoire, nouvel essai à la relecture
+suivante. Au démarrage, l'application s'ouvre avec la bannière.
 
 **4. Dossier de données inutilisable au démarrage, ou mise de côté
 impossible** (`OSError`). Ajouté le 30 octobre 2026, au chantier 9. Couvre
@@ -1502,10 +1546,10 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Message bloquant, fichier illisible | `The data file cannot be read.`, `It may still be syncing, or it may be damaged: %s`, `Try Again`, `Set Aside and Start Empty`, `Quit` |
 | Message bloquant, fichier disparu | `The data file is missing.`, `No data file was found in this folder: %s`, `Try Again`, `Start Empty`, `Quit` |
 | Message bloquant, dossier inaccessible | `Rature cannot reach its data folder.`, `It may have been moved or deleted, or access to it removed: %s`, `Try Again`, `Choose a Folder…`, `Quit` |
-| Confirmation de journée vide | `Start from an empty day?`, `This empty day will also replace the data on your other synced devices.`, `Cancel`, `Start Empty`. En rejoignant un dossier sans donnée locale (§3.17), plus la ligne d'attente de la première synchronisation du dialogue pour rejoindre |
+| Confirmation de journée vide | `Start from an empty day?`, `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Start Empty`. En rejoignant un dossier sans donnée locale (§3.17), plus la ligne d'attente de la première synchronisation du dialogue pour rejoindre |
 | Message bloquant en cours d'exécution, fichier illisible | mêmes titre et détail qu'au démarrage, `Try Again`, `Set Aside and Save This Device's Data`, `Quit` |
 | Message bloquant en cours d'exécution, fichier disparu | mêmes titre et détail qu'au démarrage, `Try Again`, `Save This Device's Data`, `Quit` |
-| Confirmation d'écriture des données de l'appareil | `Save this device's data?`, `It will also replace the data on your other synced devices. Recent changes made on them may be lost.`, `Cancel`, `Save This Device's Data` |
+| Confirmation d'écriture des données de l'appareil | `Save this device's data?`, `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Save This Device's Data` |
 | Dialogue du dossier de données | `Data Folder`, `Rature keeps its data in: %s`, `Choose a Folder…`, `Open Folder`, `Close` |
 | Dialogue pour rejoindre, dossier avec données | `Use the data in this folder?`, `Your current data will be set aside as %s, in the previous folder.`, `Use This Folder` |
 | Dialogue pour rejoindre, dossier sans `data.json` | `Copy your data to this folder?`, `If this folder is synced, wait until its first sync has finished before copying.`, `Copy Data Here` |
