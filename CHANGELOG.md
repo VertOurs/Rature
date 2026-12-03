@@ -47,6 +47,11 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   applied, instead of being refused with "This task changed on another
   device."
 
+### Fixed
+
+- A window closed when another data folder is chosen no longer goes on
+  checking the day of the folder it showed, once a minute.
+
 ## [2.3.0] - 2026-11-17
 
 pCloud joins Syncthing as a tested sync tool. No change to the data format.

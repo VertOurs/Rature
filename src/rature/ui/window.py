@@ -231,8 +231,10 @@ class RatureWindow(Adw.ApplicationWindow):
         self.split_view.set_show_content(True)
 
     def _on_destroy(self, _window: Gtk.Window) -> None:
-        GLib.source_remove(self._timer_id)
-        GLib.source_remove(self._reread_id)
+        if self._timer_id:
+            GLib.source_remove(self._timer_id)
+        if self._reread_id:
+            GLib.source_remove(self._reread_id)
         if self._refresh_source_id:
             GLib.source_remove(self._refresh_source_id)
         if self._catch_up_source_id:
@@ -283,7 +285,17 @@ class RatureWindow(Adw.ApplicationWindow):
 
         self._catch_up_source_id = GLib.idle_add(catch_up_once)
 
+    def _left_application(self) -> bool:
+        # gtk_window_destroy lets go of the application, but not of the
+        # window: the timers' callbacks hold it, so "destroy" never comes.
+        # A window closed for another folder (§3.17) must leave the folder
+        # it showed alone: each timer ends at its next tick.
+        return self.get_application() is None
+
     def _on_ensure_day_tick(self) -> bool:
+        if self._left_application():
+            self._timer_id = 0
+            return GLib.SOURCE_REMOVE
         if self._row_editor_open():
             self._catch_up_waiting = True
             return GLib.SOURCE_CONTINUE
@@ -299,6 +311,9 @@ class RatureWindow(Adw.ApplicationWindow):
         # never under an open menu or rename, nor during a drag, which a
         # rebuild would cut short. A menu or rename catches up on closing;
         # a drag waits for the next tick.
+        if self._left_application():
+            self._reread_id = 0
+            return GLib.SOURCE_REMOVE
         if self._row_editor_open():
             self._catch_up_waiting = True
             return GLib.SOURCE_CONTINUE

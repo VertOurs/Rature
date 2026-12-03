@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 from ui_helpers import FakeAlertDialog, process_events, type_into
 
 from rature.core.app import App
@@ -116,3 +116,19 @@ def test_a_file_still_arriving_is_given_thirty_seconds(
     # The application outlives the test: leave it with no message open, as
     # test_focus_return.py does.
     window.get_application()._failing_window = None
+
+
+def test_a_closed_window_leaves_its_folder_alone(
+    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # §3.17: choosing another folder closes the window and the process
+    # lives on. The window's timers must not read the folder left behind.
+    reads: list[str] = []
+    monkeypatch.setattr(app, "poll", lambda: reads.append("poll"))
+    monkeypatch.setattr(app, "ensure_day", lambda: reads.append("ensure_day"))
+    window.close()
+    process_events()
+
+    assert window._on_reread_tick() == GLib.SOURCE_REMOVE
+    assert window._on_ensure_day_tick() == GLib.SOURCE_REMOVE
+    assert reads == []
