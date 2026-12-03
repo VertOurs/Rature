@@ -113,3 +113,6 @@ def test_a_file_still_arriving_is_given_thirty_seconds(
     _tick(window)
 
     assert alerts[-1].get_message() == "The data file cannot be read."
+    # The application outlives the test: leave it with no message open, as
+    # test_focus_return.py does.
+    window.get_application()._failing_window = None
