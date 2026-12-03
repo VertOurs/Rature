@@ -8,7 +8,7 @@ ROADMAP.
 
 - Branche `feat/merge-like-keepass`, créée depuis `origin/main` (`52f6384`)
   le 3 décembre 2026.
-- E1 et E2 commitées et poussées, contrôles locaux verts ; aucune n'a
+- E1 et E2 commitées et poussées, E3 BLOQUÉE (fiche à trancher) ; aucune n'a
   passé toute la barrière (relecture d'E1 sans retour avant la limite de
   80 tours, relecture d'E2 non lancée, aucune CI faute de PR).
 - Reprendre par : créer la PR (voir E1), relancer la relecture d'E1 puis
@@ -32,9 +32,40 @@ Outils installés dans un venv (le pip Debian du conteneur ne connaît pas
 
 ### E1. Documents : EN COURS (relecture et CI manquantes)
 
-Commit `cc04017`. Contrôles verts (identiques à la référence). Relecture
-indépendante lancée en arrière-plan juste après le commit : aucun retour
-avant la limite de tours, donc non traitée. CI : aucune, voir ci-dessous.
+Commit `cc04017`. Contrôles verts (identiques à la référence). CI :
+aucune, voir ci-dessous. Relecture indépendante reçue au tout dernier
+tour, **non traitée faute de tours**. D1 à D12, D14 et R1 à R11 sont
+jugées fidèlement transcrites ; D13 est partielle. Remarques à traiter
+dans l'ordre :
+
+- **Bloquant**, défaut de la fiche, pas de la transcription : voir E3
+- **À corriger** :
+  - la `<date>` de `"<date>:reserve:<id>"` est ambiguë après plusieurs
+    jours : préciser la date de la journée qui se termine pour `reserve`
+    et celle qui s'ouvre pour `recurring`
+  - certains champs posés par le passage du jour n'ont pas de date
+    dérivée : `order_modified` et `locked_modified` de la nouvelle
+    journée, et la priorité transmise par un doublon (§2.7.8). Aucun
+    départage n'est prévu pour `locked` à égalité
+  - limite à écrire : une tâche retirée de Demain sur A peut revenir via
+    le passage du jour de B
+  - phrases périmées à reprendre : spec « Écriture différée » (la
+    fusion des archives en attente contredit `app.py:605`), §2.9
+    « Une relecture vaut un chargement », §3.1 (deux passages),
+    §2.7.10 (archive réécrite sans sauvegarde : DÉCISION À VALIDER),
+    §3.5 et §3.14 (une archive peut désormais changer)
+  - §3.6 : échec d'une écriture de fusion hors geste, en particulier au
+    démarrage, où un disque plein ferait quitter l'application
+  - §3.6 et §3.8 : `Start Empty` et `Save This Device's Data` promettent
+    de remplacer les données des autres appareils, ce que la copie privée
+    contredit (DÉCISION À VALIDER, chaînes à traduire)
+  - D13 incomplète : « script Filen en PR séparée », « depuis main »
+- **Détails** : ADR 0009 l.273-275 renvoie à une entrée retirée ; mentions
+  pCloud périmées dans la ROADMAP et dans `STATE.md` ; « traces gardées
+  30 jours » ne vaut que pour le niveau fichier ; « journal frais »
+  devient « journal fusionné » ; le retour du focus n'attend pas
+  aujourd'hui de glisser-déposer (à prévoir en E6) ; « aucune trace dans
+  la journée » (spec l.138, l.209) à préciser
 
 - ADR 0010 (`docs/adr/0010-merge-across-devices.md`), addendum et statut
   de l'ADR 0009, `SPECIFICATION.md` §2.5, §2.9, §3.1, §3.17,
@@ -50,10 +81,8 @@ dans l'ADR 0010 (sections « The unit is the whole item » à « Format
 version 5 »), D12 dans « Leaving a synchronised folder », D13 et D14
 dans « Consequences ».
 
-DÉCISION À VALIDER, branche de travail : la session cloud proposait
-`claude/gracious-pasteur-wo71mx` ; `MODE-AUTONOME.md` impose
-`feat/merge-like-keepass`, retenue. Option écartée : la branche de la
-session, qui aurait contredit la fiche (D13).
+Branche : `feat/merge-like-keepass`, imposée par `MODE-AUTONOME.md`,
+plutôt que celle que la session cloud proposait.
 
 **PR brouillon refusée par le garde-fou (faux positif).** La création de
 la PR par `gh api` sur `repos/VertOurs/rature/pulls`, avec la branche en
@@ -125,6 +154,30 @@ manuelle : sauvegarder `data.json` et `archive/` des deux PC ; ouvrir la
 nouvelle version sur une copie ; vérifier que `data.json.v4.bak` existe
 et que rien ne manque à l'écran ; mettre à jour les deux PC le même jour.
 
+### E3. Passage du jour déterministe : BLOQUÉE
+
+Raison : la fiche, appliquée telle quelle, perd une donnée sans bruit
+(règle 1), défaut relevé par la relecture d'E1 et vérifié sur le code
+d'E2. Scénario :
+
+1. La tâche X est tirée de l'item S à T0, ce qui crée la trace
+   (réserve, S, T0).
+2. X est renvoyée en réserve à T : la journée reçoit la trace (X, T), et
+   S revient avec `modified = T` (R2).
+3. Au passage du jour, R6 dérive la trace (réserve, S, T) depuis la trace
+   (X, T) de la journée, puisque S est l'item que X « aurait créé ».
+4. R3 retire S, puisque `at >= modified`.
+
+La perte arrive dès la première fusion, même sur un seul PC (copie
+privée), et T2 devient impossible. DÉCISION À VALIDER, deux pistes :
+
+- **Recommandée** : pas de trace dérivée pour une tâche qui a quitté la
+  journée par un renvoi en réserve (l'item est déjà dans la réserve)
+- Écartée pour l'instant : dater l'item renvoyé strictement après la
+  trace qu'il laisse dans la journée (plus fragile)
+
+E4 à E6 dépendent d'E3. E7 n'a pas été commencée : plus de tours.
+
 ## Idées
 
 - Purger les traces de niveau fichier aussi à l'écriture : sur un seul
@@ -141,9 +194,10 @@ et que rien ne manque à l'écran ; mettre à jour les deux PC le même jour.
    `gh api` qui contient `/merge`, donc le nom de branche imposé.
 3. À faire : créer la PR (titre `feat: merge data across devices like
    KeePass`), ce qui lance la CI ; corriger le motif du garde-fou.
-4. Cinq décisions à valider dans E2, une dans E1 (branche).
-5. Reprise : relectures d'E1 et d'E2, puis E3 (passage du jour
-   déterministe).
+4. E3 BLOQUÉE : la fiche (R6 avec R2 et R3) efface en silence un item
+   renvoyé à la main en réserve. Décision à prendre, avec deux pistes.
+5. Reprise : trancher E3, traiter la relecture d'E1, relire E2, puis E7.
+   Cinq décisions à valider dans E2.
 
 Description de PR prête : objectif (fusion façon KeePass, ADR 0010,
 fiche `CADRAGE-FUSION.md`), étapes E1 à E7 en cases à cocher (aucune
