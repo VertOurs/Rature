@@ -11,8 +11,9 @@ ROADMAP.
 - E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
   E3 FAITE (CI verte sur `2ea7495`).
 - E4 FAITE (CI verte sur `ce901df`). E5 (branchement dans `App`) et E6
-  (relecture automatique) codées et relues, relectures traitées ; CI de
-  `dbd0c91` attendue pour les déclarer FAITES.
+  (relecture automatique) FAITES (CI verte sur `dbd0c91`, run
+  47193913787). Toute la file d'étapes est faite ; reste le test sur deux
+  PC par VertOurs et les décisions à valider.
 
 ## Étapes
 
@@ -419,7 +420,7 @@ Limites relevées, non traitées (règle 1 respectée, doublon sans perte) :
 - ~~la renumérotation ne regarde que les tâches présentes~~ : traitée,
   l'annulation prend le compteur si son numéro est pris
 
-### E5. Branchement dans `App` : EN RELECTURE
+### E5. Branchement dans `App` : FAITE
 
 Début de l'étape : `c71bce6`. Commits : `3fb006d` (une archive se
 fusionne avec celle déjà écrite), `47e5dcf` (la relecture fusionne le
@@ -561,7 +562,8 @@ CI :
   cross-device link ») ; relancé une fois, relance annulée par la
   poussée suivante.
   Écart avec `MODE-AUTONOME.md` §3 : E6 a commencé avant une CI verte
-  d'E5. La CI d'E6 sur `dbd0c91` couvre le code d'E5 (voir E6)
+  d'E5. La CI verte sur `dbd0c91` (run 47193913787, voir E6) couvre le
+  code d'E5
 
 Limites relevées :
 
@@ -594,7 +596,7 @@ Liste de contrôle manuelle (VertOurs, deux PC avec Filen) :
 - [ ] passage du jour sur les deux PC le même matin : une seule archive
   de la veille, qui contient les tâches des deux
 
-### E6. Relecture automatique : EN RELECTURE
+### E6. Relecture automatique : FAITE
 
 Début de l'étape : `57f90bd`. Commits : `9543532` (`App.poll` et ses 30
 secondes de patience), `861dad1` (minuterie de 5 secondes dans la
@@ -672,7 +674,7 @@ CI :
   rouvre le message ; possible depuis E5 (un fichier qui ne se charge pas
   lève à chaque lecture). La fixture `window` ferme désormais le message
   après chaque test (`422f14d`)
-- `dbd0c91` : en cours au moment de ce commit (run 47193913787)
+- `dbd0c91` : verte, les sept jobs (run 47193913787)
 
 Relecture indépendante d'E6. Traité :
 
@@ -896,21 +898,15 @@ CHANGELOG, `STATE.md`. Détails non traités :
 
 ## Fin de session
 
-1. E1 (ADR 0010, spec, roadmap) et E2 (format v5) sont commitées sur
-   `feat/merge-like-keepass`, contrôles locaux verts, mais pas FAITES :
-   relectures et CI manquent.
-2. La PR brouillon n'existe pas : le garde-fou refuse toute commande
-   `gh api` qui contient `/merge`, donc le nom de branche imposé.
-3. À faire : créer la PR (titre `feat: merge data across devices like
-   KeePass`), ce qui lance la CI ; corriger le motif du garde-fou.
-4. E3 BLOQUÉE : la fiche (R6 avec R2 et R3) efface en silence un item
-   renvoyé à la main en réserve. Décision à prendre, avec deux pistes.
-5. Reprise : trancher E3 (ADR 0010, « Open questions »), relire E2 et E7
-   (PR #239), lire la CI de #239. Cinq décisions à valider dans E2 ; E1
-   est FAITE, sa CI en échec analysé.
-
-Description de PR prête : objectif (fusion façon KeePass, ADR 0010,
-fiche `CADRAGE-FUSION.md`), étapes E1 à E7 en cases à cocher (aucune
-cochée), décisions à valider (renvoi vers ce journal), checklist
-manuelle d'E2 ci-dessus, et le lien de la session
-`https://claude.ai/code/session_01TZjwWYA1VgFBDiN9JQLCas`.
+1. File d'étapes terminée : E1 à E7 FAITES (E7 sur la PR #239), CI verte
+   sur `dbd0c91` (run 47193913787), PR brouillon #240 à jour.
+2. À valider : les « DÉCISIONS À VALIDER » d'E2 à E6, dont deux
+   amendements à la lettre de la fiche (R3 et A3, E4), à reporter dans
+   `CADRAGE-FUSION.md` si tu les acceptes.
+3. À relire : le catalogue français des textes d'A7 (« Start Empty »,
+   « Save This Device's Data »).
+4. Hors fiche, trouvé en E6 : une fenêtre fermée pour un autre dossier
+   gardait ses minuteries ; corrigé, entrée « Fixed » au CHANGELOG.
+5. Prochaine action : le test sur deux PC avec Filen (listes de contrôle
+   d'E2, E5 et E6 dans la PR #240), puis `2.4.0`, incrément mineur
+   (fonctionnalités nouvelles, format 5 qu'une 2.3 ne peut pas écrire).
