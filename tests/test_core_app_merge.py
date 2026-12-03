@@ -469,3 +469,33 @@ def test_a_day_the_merge_ends_joins_the_archives_waiting(data_dir: Path) -> None
         "wednesday on the desktop",
         "wednesday on the laptop",
     ]
+
+
+def test_a_merge_the_other_device_wrote_first_ends_the_failure(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The desktop wrote the very merge the laptop could not: nothing to write.
+    laptop = _device(data_dir)
+    laptop.add("first")
+    desktop = _device(data_dir)
+    old = _main_bytes(data_dir)
+    laptop.clock = _on(MONDAY, 11)
+    laptop.add("second")
+    desktop.catch_up()
+    (data_dir / "data.json").write_bytes(old)
+
+    def disk_full(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", disk_full)
+        laptop.catch_up()
+    assert laptop.write_failed
+    desktop.catch_up()
+    writes = _count_writes(monkeypatch)
+
+    laptop.catch_up()
+    laptop.catch_up()
+
+    assert writes == []
+    assert not laptop.write_failed

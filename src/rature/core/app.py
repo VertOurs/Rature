@@ -710,10 +710,11 @@ class App:
         # on the bytes. A merge equal to the file writes nothing, which ends
         # the back and forth between two open devices; with no archive left
         # to write, nothing then lives only in memory.
-        if merged.store.to_dict() != fresh.to_dict() or self._merge_unsaved:
+        if merged.store.to_dict() != fresh.to_dict():
             self._write_merge()
         elif not self._pending_archives:
             self._write_failed = False
+            self._merge_unsaved = False
         self.ensure_day()
 
     def _write_merge(self) -> None:
