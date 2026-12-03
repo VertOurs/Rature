@@ -33,9 +33,10 @@ technique le refuse (`.claude/hooks/`).
    s'il existe sur la branche de travail.
 2. **La fiche doit porter le statut « validée ».** Sinon : ne rien coder,
    écrire « BLOQUÉ : fiche non validée » dans le journal, s'arrêter.
-3. Installer les outils aux versions du dépôt :
-   `python3 -m pip install --upgrade pip`, puis
-   `python3 -m pip install --group dev`.
+3. Installer les outils aux versions du dépôt, dans un venv (le pip de
+   Debian ne connaît pas `--group`) : `python3 -m venv .venv`, puis
+   `.venv/bin/pip install --upgrade pip`, puis
+   `.venv/bin/pip install --group dev`.
 4. Branche : `feat/merge-like-keepass`. Si elle existe sur `origin`, la
    reprendre au bloc « Reprise » du journal ; sinon la créer depuis
    `origin/main`.
@@ -46,6 +47,9 @@ technique le refuse (`.claude/hooks/`).
    - `tests/test_translations.py` demande `msgfmt` (gettext). S'il manque
      et ne s'installe pas, ces échecs sont attendus en local : les noter,
      la CI tranche.
+   - Sous root, un test de droits est ignoré et la couverture locale
+     tombe sous 100 % sur `core/storage.py` (échec de la sauvegarde avant
+     migration). Écart attendu, la CI couvre ces lignes.
 
 ## 3. La file d'étapes
 
@@ -76,7 +80,8 @@ Tous les points, dans l'ordre. Sinon l'étape n'est pas faite.
 2. **Documents à jour dans la même étape** : spec et ADR si un comportement
    change, `CHANGELOG.md` (section Unreleased), `docs/ARCHITECTURE.md` si la
    structure change, `docs/internal/STATE.md`, le journal.
-3. **Relecture indépendante** : lancer un sous-agent neuf avec le prompt de
+3. **Relecture indépendante** : lancer un sous-agent neuf, au premier plan
+   (attendre son résultat, ne rien préparer pendant), avec le prompt de
    la section 8, la fiche, l'étape et `git diff <début de l'étape>..HEAD`.
    Corriger tout ce qu'il classe « bloquant » ou « à corriger ». Les
    « détails » non traités vont au journal.
@@ -134,7 +139,9 @@ l'ADR ou la ROADMAP, et le fichier est retiré.
 
 ## 7. La PR
 
-- Brouillon, titre `feat: merge data across devices like KeePass`.
+- Brouillon, titre `feat: merge data across devices like KeePass`, ouverte
+  dès le premier push de la branche si elle n'existe pas : sans PR, la CI
+  ne tourne pas.
 - Description : objectif, étapes faites, décisions à valider, checklist
   manuelle, lien vers la session.
 - Mise à jour à chaque étape. Jamais passée en « prête », jamais fusionnée
@@ -189,8 +196,11 @@ sinon les réglages du dépôt ne s'appliquent pas), modèle Opus, mode auto.
 Premier message :
 
 ```
-/goal Suis docs/internal/MODE-AUTONOME.md : traite la file d'étapes dans l'ordre jusqu'à ce que chaque étape soit FAITE (barrière de qualité de la section 4 passée et visible dans la conversation : contrôles verts, relecture du sous-agent traitée, CI verte ou échec analysé, journal poussé) ou BLOQUÉE avec sa raison dans le journal. Ensuite, mets à jour la PR brouillon et écris la section « Fin de session » du journal. Ne pose jamais de question. Arrête-toi aussi après 80 tours.
+/goal Suis docs/internal/MODE-AUTONOME.md : traite la file d'étapes dans l'ordre jusqu'à ce que chaque étape soit FAITE (barrière de qualité de la section 4 passée et visible dans la conversation : contrôles verts, relecture du sous-agent traitée, CI verte ou échec analysé, journal poussé) ou BLOQUÉE avec sa raison dans le journal. Ensuite, mets à jour la PR brouillon et écris la section « Fin de session » du journal. Ne pose jamais de question. Arrête-toi aussi dès qu'il est plus de 7 h du matin, heure de Paris (vérifie avec `TZ=Europe/Paris date` à la fin de chaque étape et affiche l'heure).
 ```
+
+Pas de limite en tours : le 3 décembre 2026, 80 tours ont été atteints en
+une demi-heure, pendant qu'une relecture tournait en arrière-plan.
 
 **Revue du matin** : nouvelle session cloud, modèle Fable, mode auto.
 

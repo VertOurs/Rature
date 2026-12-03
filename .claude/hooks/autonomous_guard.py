@@ -54,7 +54,11 @@ FORBIDDEN_COMMANDS = (
     (re.compile(r"\bgh\s+release\b"), "no releases: they are made by VertOurs"),
     (re.compile(r"\bgh\s+pr\s+merge\b"), "pull requests are merged by VertOurs"),
     (
-        re.compile(r"\bgh\s+api\b" + _ARGS + r"/(?:merge|auto_merge)\b"),
+        # Only the REST routes that merge: a branch or a note may well
+        # contain "/merge" (feat/merge-like-keepass did).
+        re.compile(
+            r"\bgh\s+api\b" + _ARGS + r"\bpulls/\d+/(?:ccr/)?(?:merge|auto_merge)\b"
+        ),
         "pull requests are merged by VertOurs",
     ),
 )
