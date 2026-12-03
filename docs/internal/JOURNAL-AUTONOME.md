@@ -189,6 +189,27 @@ privée), et T2 devient impossible. DÉCISION À VALIDER, deux pistes :
 
 E4 à E6 dépendent d'E3. E7 n'a pas été commencée : plus de tours.
 
+### E7. Issue #235 : EN COURS (relecture et CI en attente)
+
+Branche `fix/keep-left-folder-data` depuis `origin/main`, commit unique,
+PR brouillon https://github.com/VertOurs/Rature/pull/239 (sa création est
+passée : le nom de branche ne contient pas `/merge`). `storage.copy_aside`
+copie `data.json` sous le nom daté, sans jamais écraser ; la jonction
+l'utilise à la place du renommage. Spec §2.9 et §3.17, CHANGELOG (Fixed),
+test du cas de l'issue. Contrôles locaux identiques à la référence. Test
+existant modifié : `test_a_folder_with_data_is_taken_and_ours_set_aside`
+attend désormais `data.json` dans l'ancien dossier, et le test d'échec
+remplace `copy_aside` au lieu de `set_aside` (D12 change ce comportement).
+Le texte du dialogue (« will be set aside as %s ») ne change pas : il reste
+vrai pour une copie, et aucun catalogue n'est touché. Relecture
+indépendante non lancée et CI non lue : limite de 80 tours atteinte.
+Checklist manuelle dans la PR.
+
+### Relecture d'E2
+
+Lancée après E1, toujours en cours à la limite de tours : à relancer
+(prompt de la section 8, `git diff a6506dd f837c65`).
+
 ## Idées
 
 - Purger les traces de niveau fichier aussi à l'écriture : sur un seul
@@ -207,8 +228,9 @@ E4 à E6 dépendent d'E3. E7 n'a pas été commencée : plus de tours.
    KeePass`), ce qui lance la CI ; corriger le motif du garde-fou.
 4. E3 BLOQUÉE : la fiche (R6 avec R2 et R3) efface en silence un item
    renvoyé à la main en réserve. Décision à prendre, avec deux pistes.
-5. Reprise : trancher E3, traiter la relecture d'E1, relire E2, puis E7.
-   Cinq décisions à valider dans E2.
+5. Reprise : trancher E3 (ADR 0010, « Open questions »), relire E2 et E7
+   (PR #239), lire la CI de #239. Cinq décisions à valider dans E2 ; E1
+   est FAITE, sa CI en échec analysé.
 
 Description de PR prête : objectif (fusion façon KeePass, ADR 0010,
 fiche `CADRAGE-FUSION.md`), étapes E1 à E7 en cases à cocher (aucune
