@@ -13,6 +13,7 @@ import pytest
 
 from rature.core import storage, validation
 from rature.core.app import App, DataFileUnreadableError, StartupOutcome
+from rature.core.migrations import migrate
 from rature.core.models import (
     Deletion,
     Origin,
@@ -273,7 +274,8 @@ def test_the_generated_files_are_not_edited_by_hand() -> None:
 
 
 def test_load_leaves_the_input_untouched() -> None:
-    data = _main_file()
+    # Migrated first: the fixture is a version 4 file, Store reads version 5.
+    data = migrate(_main_file())
     original = copy.deepcopy(data)
     storage.Store.from_dict(data)
     assert data == original

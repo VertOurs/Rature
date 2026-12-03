@@ -805,7 +805,7 @@ class App:
     # Session when the data did not change.
 
     def add(self, text: str) -> Task:
-        return self._gesture(lambda session: session.add(text))
+        return self._gesture(lambda session: session.add(text, now=self.clock()))
 
     def add_struck(self, text: str) -> Task:
         return self._gesture(lambda session: session.add_struck(text, now=self.clock()))
@@ -814,13 +814,17 @@ class App:
         self._gesture(lambda session: session.strike(task_id, now=self.clock()))
 
     def unstrike(self, task_id: str) -> None:
-        self._gesture(lambda session: session.unstrike(task_id))
+        self._gesture(lambda session: session.unstrike(task_id, now=self.clock()))
 
     def rename(self, task_id: str, text: str) -> None:
-        self._gesture(lambda session: session.rename(task_id, text))
+        self._gesture(lambda session: session.rename(task_id, text, now=self.clock()))
 
     def set_priority(self, task_id: str, *, priority: bool) -> None:
-        self._gesture(lambda session: session.set_priority(task_id, priority=priority))
+        self._gesture(
+            lambda session: session.set_priority(
+                task_id, priority=priority, now=self.clock()
+            )
+        )
 
     def delete(self, task_id: str) -> None:
         def apply(session: Session) -> None:
@@ -832,7 +836,9 @@ class App:
         self._gesture(apply)
 
     def move_before(self, task_id: str, target_id: str | None) -> None:
-        self._gesture(lambda session: session.move_before(task_id, target_id))
+        self._gesture(
+            lambda session: session.move_before(task_id, target_id, now=self.clock())
+        )
 
     def undo_last_deletion(self) -> Task:
         """Undo this device's most recent deletion still on the stack.
@@ -845,7 +851,7 @@ class App:
         target = self._undo_stack[-1]
 
         def apply(session: Session) -> Task:
-            task = session.undo_deletion(target)
+            task = session.undo_deletion(target, now=self.clock())
             # Before the write: a failed write leaves the task restored in
             # memory (see the class docstring), and undoing it again would
             # raise.
@@ -855,72 +861,102 @@ class App:
         return self._gesture(apply)
 
     def lock(self) -> None:
-        self._gesture(lambda session: session.lock())
+        self._gesture(lambda session: session.lock(now=self.clock()))
 
     def unlock(self) -> None:
-        self._gesture(lambda session: session.unlock())
+        self._gesture(lambda session: session.unlock(now=self.clock()))
 
     def add_to_reserve(self, text: str) -> ReserveItem:
         return self._gesture(
             lambda session: session.add_to_reserve(
-                text, today=reference_date(self.clock())
+                text, today=reference_date(self.clock()), now=self.clock()
             )
         )
 
     def rename_reserve(self, item_id: str, text: str) -> None:
-        self._gesture(lambda session: session.rename_reserve(item_id, text))
+        self._gesture(
+            lambda session: session.rename_reserve(item_id, text, now=self.clock())
+        )
 
     def set_reserve_priority(self, item_id: str, *, priority: bool) -> None:
         self._gesture(
-            lambda session: session.set_reserve_priority(item_id, priority=priority)
+            lambda session: session.set_reserve_priority(
+                item_id, priority=priority, now=self.clock()
+            )
         )
 
     def delete_from_reserve(self, item_id: str) -> None:
-        self._gesture(lambda session: session.delete_from_reserve(item_id))
+        self._gesture(
+            lambda session: session.delete_from_reserve(item_id, now=self.clock())
+        )
 
     def move_reserve_before(self, item_id: str, target_id: str | None) -> None:
-        self._gesture(lambda session: session.move_reserve_before(item_id, target_id))
+        self._gesture(
+            lambda session: session.move_reserve_before(
+                item_id, target_id, now=self.clock()
+            )
+        )
 
     def draw_from_reserve(self, item_id: str) -> Task:
-        return self._gesture(lambda session: session.draw_from_reserve(item_id))
+        return self._gesture(
+            lambda session: session.draw_from_reserve(item_id, now=self.clock())
+        )
 
     def send_to_reserve(self, task_id: str) -> ReserveItem:
         return self._gesture(
             lambda session: session.send_to_reserve(
-                task_id, today=reference_date(self.clock())
+                task_id, today=reference_date(self.clock()), now=self.clock()
             )
         )
 
     def add_to_tomorrow(self, text: str) -> PreparedTask:
-        return self._gesture(lambda session: session.add_to_tomorrow(text))
+        return self._gesture(
+            lambda session: session.add_to_tomorrow(text, now=self.clock())
+        )
 
     def rename_tomorrow(self, task_id: str, text: str) -> None:
-        self._gesture(lambda session: session.rename_tomorrow(task_id, text))
+        self._gesture(
+            lambda session: session.rename_tomorrow(task_id, text, now=self.clock())
+        )
 
     def set_tomorrow_priority(self, task_id: str, *, priority: bool) -> None:
         self._gesture(
-            lambda session: session.set_tomorrow_priority(task_id, priority=priority)
+            lambda session: session.set_tomorrow_priority(
+                task_id, priority=priority, now=self.clock()
+            )
         )
 
     def delete_from_tomorrow(self, task_id: str) -> None:
-        self._gesture(lambda session: session.delete_from_tomorrow(task_id))
+        self._gesture(
+            lambda session: session.delete_from_tomorrow(task_id, now=self.clock())
+        )
 
     def move_tomorrow_before(self, task_id: str, target_id: str | None) -> None:
-        self._gesture(lambda session: session.move_tomorrow_before(task_id, target_id))
+        self._gesture(
+            lambda session: session.move_tomorrow_before(
+                task_id, target_id, now=self.clock()
+            )
+        )
 
     def move_to_tomorrow(self, task_id: str) -> PreparedTask:
-        return self._gesture(lambda session: session.move_to_tomorrow(task_id))
+        return self._gesture(
+            lambda session: session.move_to_tomorrow(task_id, now=self.clock())
+        )
 
     def move_reserve_to_tomorrow(self, item_id: str) -> PreparedTask:
-        return self._gesture(lambda session: session.move_reserve_to_tomorrow(item_id))
+        return self._gesture(
+            lambda session: session.move_reserve_to_tomorrow(item_id, now=self.clock())
+        )
 
     def move_to_today(self, task_id: str) -> Task:
-        return self._gesture(lambda session: session.move_to_today(task_id))
+        return self._gesture(
+            lambda session: session.move_to_today(task_id, now=self.clock())
+        )
 
     def send_tomorrow_to_reserve(self, task_id: str) -> ReserveItem:
         return self._gesture(
             lambda session: session.send_tomorrow_to_reserve(
-                task_id, today=reference_date(self.clock())
+                task_id, today=reference_date(self.clock()), now=self.clock()
             )
         )
 
@@ -932,7 +968,11 @@ class App:
     ) -> RecurringItem:
         return self._gesture(
             lambda session: session.add_recurring(
-                text, weekdays, cadence=cadence, today=reference_date(self.clock())
+                text,
+                weekdays,
+                cadence=cadence,
+                today=reference_date(self.clock()),
+                now=self.clock(),
             )
         )
 
@@ -951,6 +991,7 @@ class App:
                 weekdays=weekdays,
                 cadence=cadence,
                 today=reference_date(self.clock()),
+                now=self.clock(),
             )
         )
 
@@ -967,4 +1008,6 @@ class App:
         return self.session.recurring_due_tomorrow(reference_date(self.clock()))
 
     def delete_recurring(self, item_id: str) -> None:
-        self._gesture(lambda session: session.delete_recurring(item_id))
+        self._gesture(
+            lambda session: session.delete_recurring(item_id, now=self.clock())
+        )

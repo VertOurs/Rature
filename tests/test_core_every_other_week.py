@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 VertOurs
 """Every-other-week recurring templates: SPECIFICATION.md §2.5 and §2.7.7."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -11,6 +11,9 @@ from rature.core.app import App, Cadence
 from rature.core.models import Origin, RecurringItem
 from rature.core.recurrence import cadence_on, due_on, monday_of, start_monday
 from rature.core.session import Day, Session
+
+# Any moment will do: these tests do not look at modification times.
+_GESTURE_TIME = datetime(2026, 8, 24, 12, 0, tzinfo=UTC)
 
 PARIS = timezone(timedelta(hours=1))
 
@@ -105,7 +108,11 @@ def make_session() -> Session:
 def test_add_recurring_every_other_week() -> None:
     session = make_session()
     item = session.add_recurring(
-        "swimming", [1], cadence=Cadence.EVERY_OTHER_FROM_NEXT_WEEK, today=W52
+        "swimming",
+        [1],
+        cadence=Cadence.EVERY_OTHER_FROM_NEXT_WEEK,
+        today=W52,
+        now=_GESTURE_TIME,
     )
     assert item.every_other_week_from == W53
 
@@ -114,7 +121,10 @@ def test_add_recurring_every_other_week_without_today_is_refused() -> None:
     session = make_session()
     with pytest.raises(ValueError):
         session.add_recurring(
-            "swimming", [1], cadence=Cadence.EVERY_OTHER_FROM_THIS_WEEK
+            "swimming",
+            [1],
+            cadence=Cadence.EVERY_OTHER_FROM_THIS_WEEK,
+            now=_GESTURE_TIME,
         )
     assert session.recurring == []
 
@@ -122,26 +132,41 @@ def test_add_recurring_every_other_week_without_today_is_refused() -> None:
 def test_edit_recurring_keeps_the_weeks_when_not_given() -> None:
     session = make_session()
     item = session.add_recurring(
-        "swimming", [1], cadence=Cadence.EVERY_OTHER_FROM_THIS_WEEK, today=W52
+        "swimming",
+        [1],
+        cadence=Cadence.EVERY_OTHER_FROM_THIS_WEEK,
+        today=W52,
+        now=_GESTURE_TIME,
     )
-    edited = session.edit_recurring(item.id, text="pool", weekdays=[3])
+    edited = session.edit_recurring(
+        item.id, text="pool", weekdays=[3], now=_GESTURE_TIME
+    )
     assert edited.every_other_week_from == W52
 
 
 def test_edit_recurring_back_to_weekly_clears_the_start() -> None:
     session = make_session()
     item = session.add_recurring(
-        "swimming", [1], cadence=Cadence.EVERY_OTHER_FROM_THIS_WEEK, today=W52
+        "swimming",
+        [1],
+        cadence=Cadence.EVERY_OTHER_FROM_THIS_WEEK,
+        today=W52,
+        now=_GESTURE_TIME,
     )
-    edited = session.edit_recurring(item.id, cadence=Cadence.WEEKLY, today=W53)
+    edited = session.edit_recurring(
+        item.id, cadence=Cadence.WEEKLY, today=W53, now=_GESTURE_TIME
+    )
     assert edited.every_other_week_from is None
 
 
 def test_edit_recurring_weekly_to_every_other_week() -> None:
     session = make_session()
-    item = session.add_recurring("swimming", [1])
+    item = session.add_recurring("swimming", [1], now=_GESTURE_TIME)
     edited = session.edit_recurring(
-        item.id, cadence=Cadence.EVERY_OTHER_FROM_NEXT_WEEK, today=W53
+        item.id,
+        cadence=Cadence.EVERY_OTHER_FROM_NEXT_WEEK,
+        today=W53,
+        now=_GESTURE_TIME,
     )
     assert edited.every_other_week_from == W01
 
@@ -149,7 +174,11 @@ def test_edit_recurring_weekly_to_every_other_week() -> None:
 def test_inject_recurring_skips_an_inactive_week() -> None:
     session = make_session()
     session.add_recurring(
-        "swimming", [1], cadence=Cadence.EVERY_OTHER_FROM_NEXT_WEEK, today=W52
+        "swimming",
+        [1],
+        cadence=Cadence.EVERY_OTHER_FROM_NEXT_WEEK,
+        today=W52,
+        now=_GESTURE_TIME,
     )
     assert session.inject_recurring(W52 + timedelta(days=1)) == []
     (task,) = session.inject_recurring(W53 + timedelta(days=1))

@@ -17,7 +17,15 @@ from typing import Any
 
 from rature.core import validation as check
 from rature.core.migrations import CURRENT_VERSION, migrate
-from rature.core.models import PreparedTask, RecurringItem, ReserveItem
+from rature.core.models import (
+    EPOCH,
+    PreparedTask,
+    RecurringItem,
+    ReserveItem,
+    Trace,
+    TraceList,
+    utc,
+)
 from rature.core.session import DAY_KEYS, Day, Session
 
 FILE_VERSION = CURRENT_VERSION
@@ -37,11 +45,17 @@ _logger = logging.getLogger(__name__)
 
 # The whole key set of each file, after migration (validation.exact_keys).
 _ARCHIVE_KEYS = DAY_KEYS | {"version"}
-_MAIN_KEYS = _ARCHIVE_KEYS | {"reserve", "tomorrow", "recurring"}
+_MAIN_KEYS = _ARCHIVE_KEYS | {
+    "reserve",
+    "tomorrow",
+    "recurring",
+    "reserve_order_modified",
+    "tomorrow_order_modified",
+}
 
 
-def _day_part(data: dict[str, Any]) -> dict[str, Any]:
-    return {key: data[key] for key in DAY_KEYS}
+def _day_part(data: dict[str, Any], removed: list[Any]) -> dict[str, Any]:
+    return {**{key: data[key] for key in DAY_KEYS}, "removed": removed}
 
 
 def xdg_data_dir() -> Path:
@@ -58,14 +72,24 @@ class Store:
     reserve: list[ReserveItem] = field(default_factory=list)
     tomorrow: list[PreparedTask] = field(default_factory=list)
     recurring: list[RecurringItem] = field(default_factory=list)
+    # docs/adr/0010: the traces of the reserve, Tomorrow and the templates.
+    # On disk they share the main file's "removed" list with the day's own
+    # traces, each trace naming its list: the day's keys sit at the top
+    # level of the main file, so there is only one "removed".
+    removed: list[Trace] = field(default_factory=list)
+    reserve_order_modified: datetime = EPOCH
+    tomorrow_order_modified: datetime = EPOCH
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "version": FILE_VERSION,
             **self.day.to_dict(),
+            "removed": [trace.to_dict() for trace in self.day.removed + self.removed],
             "reserve": [item.to_dict() for item in self.reserve],
             "tomorrow": [task.to_dict() for task in self.tomorrow],
             "recurring": [item.to_dict() for item in self.recurring],
+            "reserve_order_modified": utc(self.reserve_order_modified).isoformat(),
+            "tomorrow_order_modified": utc(self.tomorrow_order_modified).isoformat(),
         }
 
     @classmethod
@@ -74,8 +98,17 @@ class Store:
         # written, so a missing "reserve" is a damaged file, not an empty
         # reserve to save over the real one.
         check.exact_keys(data, _MAIN_KEYS)
+        traces = [Trace.from_dict(trace) for trace in check.objects(data, "removed")]
+        day_traces = [t.to_dict() for t in traces if t.list == TraceList.DAY]
         return cls(
-            day=Day.from_dict(_day_part(data)),
+            day=Day.from_dict(_day_part(data, day_traces)),
+            removed=[trace for trace in traces if trace.list != TraceList.DAY],
+            reserve_order_modified=datetime.fromisoformat(
+                check.text(data, "reserve_order_modified")
+            ),
+            tomorrow_order_modified=datetime.fromisoformat(
+                check.text(data, "tomorrow_order_modified")
+            ),
             reserve=[
                 ReserveItem.from_dict(item) for item in check.objects(data, "reserve")
             ],
@@ -95,6 +128,9 @@ class Store:
             reserve=session.reserve,
             tomorrow=session.tomorrow,
             recurring=session.recurring,
+            removed=session.removed,
+            reserve_order_modified=session.reserve_order_modified,
+            tomorrow_order_modified=session.tomorrow_order_modified,
         )
 
     def into_session(self) -> Session:
@@ -103,6 +139,9 @@ class Store:
             reserve=self.reserve,
             tomorrow=self.tomorrow,
             recurring=self.recurring,
+            removed=self.removed,
+            reserve_order_modified=self.reserve_order_modified,
+            tomorrow_order_modified=self.tomorrow_order_modified,
         )
 
 
@@ -467,4 +506,4 @@ def load_archive(day_date: date, *, data_dir: Path | None = None) -> Day:
     path = directory / f"{day_date.isoformat()}.json"
     raw = migrate(json.loads(path.read_text(encoding="utf-8")))
     check.exact_keys(raw, _ARCHIVE_KEYS)
-    return Day.from_dict(_day_part(raw))
+    return Day.from_dict(_day_part(raw, raw["removed"]))

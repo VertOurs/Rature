@@ -46,10 +46,10 @@ STAMP = datetime(2026, 8, 24, 14, 32, 7, tzinfo=PARIS)
 
 def make_store() -> Store:
     session = Session(Day(date=date(2026, 8, 24)))
-    session.add("café résumé")
-    done = session.add("done thing")
+    session.add("café résumé", now=STAMP)
+    done = session.add("done thing", now=STAMP)
     session.strike(done.id, now=STAMP)
-    dropped = session.add("dropped")
+    dropped = session.add("dropped", now=STAMP)
     session.delete(dropped.id, now=STAMP)
     return Store(
         day=session.day,
@@ -307,7 +307,7 @@ def test_archive_logs_the_written_path(
 
 def test_archive_keeps_the_deletion_journal(tmp_path: Path) -> None:
     session = Session(Day(date=date(2026, 8, 24)))
-    gone = session.add("gone")
+    gone = session.add("gone", now=STAMP)
     session.delete(gone.id, now=STAMP)
     path = archive(session.day, data_dir=tmp_path)
     archived = json.loads(path.read_text(encoding="utf-8"))
@@ -388,9 +388,9 @@ def test_load_archive_raises_for_invalid_json(tmp_path: Path) -> None:
 
 def test_store_from_session_captures_the_three_parts() -> None:
     session = Session(Day(date=date(2026, 8, 24)))
-    session.add("day task")
-    session.add_to_reserve("later", today=date(2026, 8, 20))
-    session.add_recurring("weekly", [2])
+    session.add("day task", now=STAMP)
+    session.add_to_reserve("later", today=date(2026, 8, 20), now=STAMP)
+    session.add_recurring("weekly", [2], now=STAMP)
     store = Store.from_session(session)
     assert store.day is session.day
     assert store.reserve is session.reserve
@@ -407,8 +407,8 @@ def test_store_into_session_hands_the_three_parts_back() -> None:
 
 def test_a_session_survives_save_from_session_then_into_session(tmp_path: Path) -> None:
     session = Session(Day(date=date(2026, 8, 24)))
-    item = session.add_to_reserve("errand", today=date(2026, 8, 10))
-    drawn = session.draw_from_reserve(item.id)
+    item = session.add_to_reserve("errand", today=date(2026, 8, 10), now=STAMP)
+    drawn = session.draw_from_reserve(item.id, now=STAMP)
     save(Store.from_session(session), data_dir=tmp_path)
     loaded = load(data_dir=tmp_path).into_session()
     assert loaded.day.tasks[0].source.created == drawn.source.created

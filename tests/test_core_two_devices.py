@@ -9,7 +9,7 @@ in for the sync tool having delivered the file.
 import json
 import logging
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -24,6 +24,9 @@ from rature.core.app import (
 from rature.core.migrations import FutureVersionError
 from rature.core.session import Session
 from rature.core.storage import Store, load, load_archive
+
+# Any moment will do: these tests do not look at modification times.
+_GESTURE_TIME = datetime(2026, 8, 24, 12, 0, tzinfo=UTC)
 
 PARIS = timezone(timedelta(hours=2))
 MONDAY = date(2026, 8, 24)
@@ -169,8 +172,10 @@ def test_a_refused_gesture_that_changed_memory_first_is_taken_back(
     _device(data_dir).add("from the desktop")
     real_rename = Session.rename
 
-    def rename_then_fail(session: Session, task_id: str, text: str) -> None:
-        real_rename(session, task_id, text)
+    def rename_then_fail(
+        session: Session, task_id: str, text: str, *, now: datetime
+    ) -> None:
+        real_rename(session, task_id, text, now=now)
         raise ValueError("refused halfway")
 
     monkeypatch.setattr(Session, "rename", rename_then_fail)
@@ -202,7 +207,7 @@ def test_undo_never_moves_to_an_older_deletion(data_dir: Path) -> None:
     laptop.delete(older)
     laptop.delete(newer)
     desktop = _device(data_dir)
-    desktop.session.undo_deletion(newer)
+    desktop.session.undo_deletion(newer, now=_GESTURE_TIME)
     storage.save(Store.from_session(desktop.session), data_dir=data_dir)
 
     with pytest.raises(GestureRefusedError):

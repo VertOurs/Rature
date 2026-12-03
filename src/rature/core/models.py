@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -24,6 +24,73 @@ class Origin(enum.StrEnum):
 
 def _new_id() -> str:
     return str(uuid4())
+
+
+# The modification time of an item never changed since format version 5:
+# what the migration from version 4 gives every item (docs/adr/0010), so
+# that any real change wins over it.
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def utc(moment: datetime) -> datetime:
+    """``moment`` in UTC; refuses a naive datetime.
+
+    Modification times are compared across devices and serialised for the
+    merge's tie-break (docs/adr/0010-merge-across-devices.md): one offset
+    for all of them keeps both exact.
+    """
+    if moment.tzinfo is None:
+        raise ValueError("a modification time must carry a UTC offset")
+    return moment.astimezone(UTC)
+
+
+def _modified_from_dict(data: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(check.text(data, "modified"))
+
+
+class TraceList(enum.StrEnum):
+    """The list a removal trace belongs to (docs/adr/0010).
+
+    A trace is only valid in its own list: the same identifier moves from
+    the day to Tomorrow and back, and a reserve item returns under its
+    source_id.
+    """
+
+    DAY = "day"
+    RESERVE = "reserve"
+    TOMORROW = "tomorrow"
+    RECURRING = "recurring"
+
+
+_TRACE_KEYS = frozenset({"id", "list", "at"})
+
+
+@dataclass(frozen=True, kw_only=True)
+class Trace:
+    """An item that left a list, and when (docs/adr/0010, "Removals").
+
+    At a merge, an item survives a trace of its list only if it was
+    modified after it.
+    """
+
+    id: str
+    list: TraceList
+    at: datetime
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "at", utc(self.at))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "list": self.list.value, "at": self.at.isoformat()}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Trace:
+        check.exact_keys(data, _TRACE_KEYS)
+        return cls(
+            id=check.text(data, "id"),
+            list=TraceList(check.text(data, "list")),
+            at=datetime.fromisoformat(check.text(data, "at")),
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -74,6 +141,7 @@ def _check_source(origin: Origin, source: ReserveSource | None) -> None:
 _SOURCE_KEYS = frozenset({"source_id", "source_created"})
 _TASK_KEYS = _SOURCE_KEYS | {
     "id",
+    "modified",
     "num",
     "text",
     "done",
@@ -82,10 +150,14 @@ _TASK_KEYS = _SOURCE_KEYS | {
     "template_id",
     "priority",
 }
-_PREPARED_TASK_KEYS = _SOURCE_KEYS | {"id", "text", "origin", "priority"}
-_RESERVE_ITEM_KEYS = frozenset({"id", "text", "created", "priority"})
-_RECURRING_ITEM_KEYS = frozenset({"id", "text", "weekdays", "every_other_week_from"})
-_DELETION_KEYS = _TASK_KEYS | {"index", "deleted_at"}
+_PREPARED_TASK_KEYS = _SOURCE_KEYS | {"id", "text", "origin", "priority", "modified"}
+_RESERVE_ITEM_KEYS = frozenset({"id", "text", "created", "priority", "modified"})
+_RECURRING_ITEM_KEYS = frozenset(
+    {"id", "text", "weekdays", "every_other_week_from", "modified"}
+)
+# A deletion entry carries no modification time: undo dates the task it
+# restores (Session.undo_deletion).
+_DELETION_KEYS = (_TASK_KEYS - {"modified"}) | {"index", "deleted_at"}
 
 
 @dataclass(kw_only=True)
@@ -101,8 +173,10 @@ class Task:
     source: ReserveSource | None = None
     template_id: str | None = None
     priority: bool = False
+    modified: datetime = EPOCH
 
     def __post_init__(self) -> None:
+        self.modified = utc(self.modified)
         if self.done_at is not None and self.done_at.tzinfo is None:
             raise ValueError("done_at must carry a UTC offset")
         if self.done != (self.done_at is not None):
@@ -129,6 +203,7 @@ class Task:
             **_source_to_dict(self.source),
             "template_id": self.template_id,
             "priority": self.priority,
+            "modified": self.modified.isoformat(),
         }
 
     @classmethod
@@ -144,6 +219,7 @@ class Task:
             source=_source_from_dict(data),
             template_id=check.optional_text(data, "template_id"),
             priority=check.flag(data, "priority"),
+            modified=_modified_from_dict(data),
         )
 
 
@@ -160,8 +236,10 @@ class PreparedTask:
     id: str = field(default_factory=_new_id)
     source: ReserveSource | None = None
     priority: bool = False
+    modified: datetime = EPOCH
 
     def __post_init__(self) -> None:
+        self.modified = utc(self.modified)
         if self.origin == Origin.RECURRING:
             # A recurring task never moves to Tomorrow; Tomorrow only shows
             # the templates due, read-only.
@@ -175,6 +253,7 @@ class PreparedTask:
             "origin": self.origin.value,
             **_source_to_dict(self.source),
             "priority": self.priority,
+            "modified": self.modified.isoformat(),
         }
 
     @classmethod
@@ -186,6 +265,7 @@ class PreparedTask:
             origin=Origin(check.text(data, "origin")),
             source=_source_from_dict(data),
             priority=check.flag(data, "priority"),
+            modified=_modified_from_dict(data),
         )
 
 
@@ -197,6 +277,10 @@ class ReserveItem:
     created: date
     id: str = field(default_factory=_new_id)
     priority: bool = False
+    modified: datetime = EPOCH
+
+    def __post_init__(self) -> None:
+        self.modified = utc(self.modified)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -204,6 +288,7 @@ class ReserveItem:
             "text": self.text,
             "created": self.created.isoformat(),
             "priority": self.priority,
+            "modified": self.modified.isoformat(),
         }
 
     @classmethod
@@ -214,6 +299,7 @@ class ReserveItem:
             text=check.text(data, "text"),
             created=date.fromisoformat(check.text(data, "created")),
             priority=check.flag(data, "priority"),
+            modified=_modified_from_dict(data),
         )
 
 
@@ -229,8 +315,10 @@ class RecurringItem:
     weekdays: list[int]
     id: str = field(default_factory=_new_id)
     every_other_week_from: date | None = None
+    modified: datetime = EPOCH
 
     def __post_init__(self) -> None:
+        self.modified = utc(self.modified)
         # SPECIFICATION.md §2.7.2: weekdays is never empty; core refuses it.
         if not self.weekdays:
             raise ValueError("weekdays must not be empty")
@@ -247,6 +335,7 @@ class RecurringItem:
             "text": self.text,
             "weekdays": list(self.weekdays),
             "every_other_week_from": start.isoformat() if start else None,
+            "modified": self.modified.isoformat(),
         }
 
     @classmethod
@@ -260,6 +349,7 @@ class RecurringItem:
             every_other_week_from=(
                 date.fromisoformat(start) if start is not None else None
             ),
+            modified=_modified_from_dict(data),
         )
 
 

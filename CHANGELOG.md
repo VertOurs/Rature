@@ -11,6 +11,15 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Changed
+
+- The data format moves to version 5, in preparation for merging the data
+  across devices (ADR 0010): every task, prepared task, reserve item and
+  recurring task now records when it last changed, and every removal from
+  a list leaves a trace. Opening a version 4 file migrates it, after the
+  usual backup. Nothing changes on screen, and a version 4 build refuses
+  to write a version 5 file: update every device on the same day.
+
 ## [2.3.0] - 2026-11-17
 
 pCloud joins Syncthing as a tested sync tool. No change to the data format.
