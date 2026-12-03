@@ -15,7 +15,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   séance ciblée avec pCloud est abandonnée. L'ADR 0010
   (`docs/adr/0010-merge-across-devices.md`) remplace la partie « pas de
   moteur de fusion » de l'ADR 0009 ; spécification à jour (§2.5, §2.9,
-  §3.1, §3.17). Avancement détaillé dans
+  §3.1, §3.17). Format de données version 5 et migration 4 → 5 écrits
+  (étape E2), pas encore relus ni passés en CI. Avancement détaillé dans
   `docs/internal/JOURNAL-AUTONOME.md`, sur la branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
