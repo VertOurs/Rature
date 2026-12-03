@@ -213,14 +213,16 @@ n'a changé. La migration est jugée déterministe et sans perte. À traiter
 avant de déclarer E2 FAITE :
 
 - **À corriger** :
-  - `Store.from_dict` accepte `reserve_order_modified` ou
+  - CORRIGÉ au dernier tour (`Store.__post_init__` et deux tests) :
+    `Store.from_dict` accepte `reserve_order_modified` ou
     `tomorrow_order_modified` sans décalage horaire. Le `ValueError` part
     de `into_session()`, hors du `try` de `_parse` (`app.py` : ouverture,
     relecture, jonction) : plantage au lieu du message « fichier
     illisible ». Correctif : `utc()` dans `Store.from_dict`, plus un test
   - champs v5 non testés à la lecture : `SAMPLES` et `WRONG_TYPES` de
     `tests/test_core_validation.py` partent du fichier v4, que la
-    migration complète. Ajouter des cas sur `modified`, `removed`, `at`,
+    migration complète (aller-retour avec deux dates d'ordre distinctes
+    ajouté au dernier tour). Ajouter des cas sur `modified`, `removed`, `at`,
     `list` et les dates d'ordre, et un aller-retour avec deux dates d'ordre
     distinctes
   - `roll_over` rend l'item de réserve (par `source_id`) avec

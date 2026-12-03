@@ -80,6 +80,12 @@ class Store:
     reserve_order_modified: datetime = EPOCH
     tomorrow_order_modified: datetime = EPOCH
 
+    def __post_init__(self) -> None:
+        # Here rather than in Session: a naive time read from the file must
+        # fail inside from_dict, where App reports an unreadable file.
+        self.reserve_order_modified = utc(self.reserve_order_modified)
+        self.tomorrow_order_modified = utc(self.tomorrow_order_modified)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "version": FILE_VERSION,

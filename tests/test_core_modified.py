@@ -330,3 +330,20 @@ def test_a_non_object_entry_of_a_current_file_is_refused() -> None:
     data["tasks"] = ["a task"]
     with pytest.raises(TypeError, match="expected an object"):
         Store.from_dict(data)
+
+
+@pytest.mark.parametrize("key", ["reserve_order_modified", "tomorrow_order_modified"])
+def test_a_naive_list_order_time_is_refused_on_reading(key: str) -> None:
+    data = Store(day=Day(date=TODAY)).to_dict()
+    data[key] = "2026-12-03T10:00:00"
+    with pytest.raises(ValueError, match="UTC offset"):
+        Store.from_dict(data)
+
+
+def test_the_two_list_order_times_keep_their_own_values() -> None:
+    store = Store(
+        day=Day(date=TODAY), reserve_order_modified=BEFORE, tomorrow_order_modified=NOW
+    )
+    loaded = Store.from_dict(store.to_dict())
+    assert loaded.reserve_order_modified == BEFORE.astimezone(UTC)
+    assert loaded.tomorrow_order_modified == NOW_UTC
