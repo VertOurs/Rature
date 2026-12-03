@@ -19,6 +19,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from rature.core import export, recurrence, search, stats, storage
+from rature.core.merge import merge_days
 from rature.core.migrations import FutureVersionError
 from rature.core.models import PreparedTask, RecurringItem, ReserveItem, Task
 
@@ -214,6 +215,24 @@ def _parse(content: bytes, data_dir: Path) -> Store:
         path = storage.main_file_path(data_dir=data_dir)
         _logger.warning("the data file cannot be read: %s", path)
         raise DataFileUnreadableError(path) from error
+
+
+def _write_archive(day: Day, data_dir: Path, *, create_data_dir: bool) -> None:
+    """Write day's archive, merged with the one already there (docs/adr/0010).
+
+    The other device may have archived the same day. One that does not
+    load is renamed out of the way first: it cannot be merged, and is not
+    lost either. Raises OSError for a folder or file it cannot reach.
+    """
+    try:
+        earlier = storage.archived_day(day.date, data_dir=data_dir)
+    except (ValueError, KeyError, TypeError, FutureVersionError):
+        aside = storage.set_archive_aside(day.date, data_dir=data_dir)
+        _logger.warning("set an archive that does not load aside: %s", aside)
+        earlier = None
+    if earlier is not None:
+        day = merge_days(earlier, day)
+    storage.archive(day, data_dir=data_dir, create_data_dir=create_data_dir)
 
 
 def _check_reachable(data_dir: Path) -> None:
@@ -541,9 +560,7 @@ class App:
         self._write_failed = True
         while self._pending_archives:
             day = self._pending_archives[0]
-            storage.archive(
-                day, data_dir=self.data_dir, create_data_dir=not self._chosen
-            )
+            _write_archive(day, self.data_dir, create_data_dir=not self._chosen)
             del self._pending_archives[0]
             self._written_archives.append(day.date)
         self._fingerprint = storage.save(
@@ -700,10 +717,8 @@ class App:
     def _write_pending_archives(self) -> None:
         # The previous folder exists: never created here, whoever chose it.
         while self._pending_archives:
-            storage.archive(
-                self._pending_archives[0],
-                data_dir=self.data_dir,
-                create_data_dir=False,
+            _write_archive(
+                self._pending_archives[0], self.data_dir, create_data_dir=False
             )
             del self._pending_archives[0]
 

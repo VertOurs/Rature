@@ -37,7 +37,7 @@ _ARCHIVE_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.json$")
 # and nothing else: a sync tool writes its own temporary files in this same
 # folder (.syncthing.data.json.tmp), and removing one would break a delivery.
 _MAIN_TEMP_NAME = re.compile(r"\.data\.json(\.v\d+\.bak)?\.\d+\.tmp")
-_ARCHIVE_TEMP_NAME = re.compile(r"\.\d{4}-\d{2}-\d{2}\.json\.\d+\.tmp")
+_ARCHIVE_TEMP_NAME = re.compile(r"\.\d{4}-\d{2}-\d{2}\.json(\.v\d+\.bak)?\.\d+\.tmp")
 # The names sync tools give the version they kept aside (SPECIFICATION.md
 # §2.9): Syncthing's .sync-conflict-, and pCloud's conflicted, seen both as
 # data.json.conflicted and as data [conflicted].json.
@@ -466,6 +466,7 @@ def archive(
 ) -> Path:
     """Write the day to archive/<day.date>.json, overwriting any earlier archive.
 
+    The caller merges an earlier archive in first (archived_day, App).
     archive/ is always created if missing. With create_data_dir=False, the
     data folder above it never is: see save.
     """
@@ -499,6 +500,48 @@ def list_archives(*, data_dir: Path | None = None) -> list[date]:
         except ValueError:
             continue
     return sorted(dates, reverse=True)
+
+
+def archived_day(day_date: date, *, data_dir: Path | None = None) -> Day | None:
+    """The archive of day_date already on disk, to merge with, or None.
+
+    docs/adr/0010, "Two versions at different dates": an archive that
+    exists is merged, never overwritten, and one in an older format is
+    first backed up like the main file before a migration
+    (SPECIFICATION.md §2.7.10), as archive/<date>.json.v<N>.bak. Raises
+    what load_archive raises for an archive that does not load.
+    """
+    path = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR / f"{day_date.isoformat()}.json"
+    try:
+        original = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    raw = json.loads(original.decode("utf-8"))
+    migrated = migrate(raw)
+    check.exact_keys(migrated, _ARCHIVE_KEYS)
+    day = Day.from_dict(_day_part(migrated, migrated["removed"]))
+    # migrate has validated raw: a dict with an int version.
+    if raw["version"] < CURRENT_VERSION:
+        _back_up_before_migration(path, original, raw["version"])
+    return day
+
+
+def set_archive_aside(day_date: date, *, data_dir: Path | None = None) -> Path:
+    """Rename an archive that does not load out of the way; return its new name.
+
+    archive/<date>.json.unreadable.bak, or .unreadable-2.bak and so on:
+    never over an earlier one. Before writing this device's version of the
+    day, which cannot be merged with it (docs/adr/0010): nothing is lost.
+    """
+    directory = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR
+    name = f"{day_date.isoformat()}.json"
+    dest = directory / f"{name}.unreadable.bak"
+    suffix = 2
+    while dest.exists():
+        dest = directory / f"{name}.unreadable-{suffix}.bak"
+        suffix += 1
+    (directory / name).rename(dest)
+    return dest
 
 
 def load_archive(day_date: date, *, data_dir: Path | None = None) -> Day:
