@@ -6,6 +6,7 @@ The tests call the timer's handler: waiting 5 seconds of real time for it
 would only slow them down.
 """
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 from gi.repository import GLib, Gtk
 from ui_helpers import FakeAlertDialog, process_events, type_into
 
+from rature.core import storage
 from rature.core.app import App
 from rature.ui import list_helpers
 from rature.ui.task_row import TaskRow
@@ -58,6 +60,20 @@ def test_a_tick_shows_what_the_other_device_wrote(
     _tick(window)
 
     assert _texts(window) == ["buy bread", "from the other device"]
+
+
+def test_a_tick_on_an_unchanged_file_rebuilds_nothing(
+    window: RatureWindow, app: App
+) -> None:
+    # The tick that runs every 5 seconds, most often on an unchanged file.
+    _add(window, "buy bread")
+    row = _rows(window)[0]
+    session = app.session
+
+    _tick(window)
+
+    assert _rows(window)[0] is row
+    assert app.session is session
 
 
 def test_a_tick_waits_for_an_open_menu_to_close(window: RatureWindow, app: App) -> None:
@@ -113,9 +129,58 @@ def test_a_file_still_arriving_is_given_thirty_seconds(
     _tick(window)
 
     assert alerts[-1].get_message() == "The data file cannot be read."
-    # The application outlives the test: leave it with no message open, as
-    # test_focus_return.py does.
-    window.get_application()._failing_window = None
+
+
+def test_a_folder_that_refuses_access_is_logged_once_without_a_banner(
+    window: RatureWindow,
+    app: App,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # As on return of focus: no gesture was lost, so no banner.
+    _add(window, "buy bread")
+    poll = app.poll
+
+    def refuse() -> None:
+        raise PermissionError("no access")
+
+    monkeypatch.setattr(app, "poll", refuse)
+    with caplog.at_level(logging.WARNING):
+        _tick(window)
+        _tick(window)
+        monkeypatch.setattr(app, "poll", poll)
+        _tick(window)
+        monkeypatch.setattr(app, "poll", refuse)
+        _tick(window)
+
+    lines = [
+        record
+        for record in caplog.records
+        if record.getMessage() == "could not read the data file again"
+    ]
+    assert len(lines) == 2
+    assert not window.day_view.banner.get_revealed()
+
+
+def test_a_merge_that_cannot_be_written_shows_the_write_failure(
+    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # docs/adr/0010, A6: as on return of focus (test_focus_return.py).
+    _add(window, "buy bread")
+    before = (app.data_dir / "data.json").read_bytes()
+    _add(window, "call the plumber")
+    (app.data_dir / "data.json").write_bytes(before)
+
+    def disk_full(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(storage, "save", disk_full)
+    _tick(window)
+
+    banner = window.day_view.banner
+    assert banner.get_revealed()
+    assert banner.get_title() == "Changes could not be saved to disk."
+    assert _texts(window) == ["buy bread", "call the plumber"]
 
 
 def test_a_closed_window_leaves_its_folder_alone(
