@@ -11,10 +11,10 @@ the random module with fixed seeds: the same pairs on every run.
 
 from __future__ import annotations
 
-import contextlib
 import copy
 import inspect
 import random
+import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
@@ -175,6 +175,88 @@ def test_a_deletion_undone_on_one_device_stays_undone() -> None:
     result = _both_ways(Store.from_session(session), deleted)
     assert [task.id for task in result.store.day.tasks] == ["t"]
     assert result.store.day.deletions == []
+
+
+def _deleted_on_both_devices() -> tuple[Session, Session]:
+    """One task, renamed then deleted on one device, deleted on the other."""
+    here = Session(Day(date=MONDAY, counter=2, tasks=[_task("t", 1, MORNING)]))
+    there = Session(copy.deepcopy(here.day))
+    here.delete("t", now=NOON)
+    there.rename("t", "call the bank", now=NOON)
+    there.delete("t", now=NOON + timedelta(minutes=5))
+    return here, there
+
+
+def test_a_task_deleted_on_both_devices_keeps_both_entries() -> None:
+    # R5: the union by (id, deleted_at); the statistics count both
+    # (journal, decision to validate).
+    here, there = _deleted_on_both_devices()
+    merged = _both_ways(Store.from_session(here), Store.from_session(there))
+    assert [entry.deleted_at for entry in merged.store.day.deletions] == [
+        NOON,
+        NOON + timedelta(minutes=5),
+    ]
+
+
+def test_undoing_a_deletion_made_on_both_devices_restores_the_latest() -> None:
+    here, there = _deleted_on_both_devices()
+    merged = merge(Store.from_session(here), Store.from_session(there))
+    session = merged.store.into_session()
+    restored = session.undo_deletion("t", now=EVENING)
+    assert restored.text == "call the bank"
+    assert session.day.deletions == []
+    assert session.day.tasks == [restored]
+
+
+def test_undoing_a_deletion_follows_the_return_rule_of_the_day() -> None:
+    # The other device moved the task to Tomorrow late: the merge keeps its
+    # trace in the day, and the task restored here must outlive it.
+    here = Session(Day(date=MONDAY, counter=2, tasks=[_task("t", 1, MORNING)]))
+    there = Session(copy.deepcopy(here.day))
+    here.delete("t", now=NOON)
+    there.move_to_tomorrow("t", now=EVENING)
+    session = merge(Store.from_session(here), Store.from_session(there))
+    session = session.store.into_session()
+    restored = session.undo_deletion("t", now=NOON)
+    assert restored.modified == EVENING + ONE_MICROSECOND
+    assert session.day.removed == []
+    store = Store.from_session(session)
+    assert merge(store, store).store.to_dict() == store.to_dict()
+
+
+def test_a_task_deleted_here_and_back_from_tomorrow_leaves_the_journal() -> None:
+    # The other device moved the task to Tomorrow before it was deleted
+    # here: back in the day, its entry goes, as a merge would drop it, and
+    # there is nothing left to undo.
+    here = Session(Day(date=MONDAY, counter=2, tasks=[_task("t", 1, MORNING)]))
+    there = Session(copy.deepcopy(here.day))
+    there.move_to_tomorrow("t", now=MORNING + ONE_MICROSECOND)
+    here.delete("t", now=NOON)
+    session = merge(Store.from_session(here), Store.from_session(there))
+    session = session.store.into_session()
+    back = session.move_to_today("t", now=NOON - ONE_MICROSECOND)
+    assert back.modified == NOON + ONE_MICROSECOND
+    assert session.day.deletions == []
+    with pytest.raises(KeyError):
+        session.undo_deletion("t", now=EVENING)
+    store = Store.from_session(session)
+    assert merge(store, store).store.to_dict() == store.to_dict()
+
+
+def test_undoing_a_deletion_whose_number_was_taken_gives_the_next() -> None:
+    # Two tasks numbered 1 on two devices, one deleted then restored after
+    # the merge: it takes the next number, as the merge would give it.
+    here = Session(Day(date=MONDAY))
+    there = Session(Day(date=MONDAY))
+    kept = here.add("call the bank", now=MORNING)
+    gone = there.add("water the plants", now=MORNING)
+    there.delete(gone.id, now=NOON)
+    merged = merge(Store.from_session(there), Store.from_session(here)).store
+    session = merged.into_session()
+    restored = session.undo_deletion(gone.id, now=EVENING)
+    assert (kept.num, restored.num, session.day.counter) == (1, 2, 3)
+    store = Store.from_session(session)
+    assert merge(store, store).store.to_dict() == store.to_dict()
 
 
 def test_a_reserve_item_deleted_here_and_renamed_later_there_survives() -> None:
@@ -393,10 +475,11 @@ def test_the_journals_unite_by_identifier_and_time() -> None:
 def test_two_entries_of_one_deletion_that_differ_keep_one() -> None:
     first = _deleted("t", NOON)
     second = copy.deepcopy(first)
-    second.deletions[0].text = "call the bank"
+    second.deletions[0].text = "buy bread"
     day = merge_days(first, second)
     assert day == merge_days(second, first)
-    assert len(day.deletions) == 1
+    # Every other key is equal: "buy bread" sorts before "call".
+    assert [entry.text for entry in day.deletions] == ["buy bread"]
 
 
 def test_the_days_own_traces_merge_like_the_others() -> None:
@@ -471,6 +554,8 @@ def test_old_traces_are_purged_from_the_days_date() -> None:
 
 # T1, T2, T3: random gestures from one file on two devices.
 
+# The ValueErrors of Session that refuse a gesture on a task.
+_REFUSED = re.compile(r"is already struck|is not struck|cannot (go back|move)")
 TEXTS = ("call the bank", "water the plants", "fix the bike", "buy bread", "read")
 
 
@@ -495,9 +580,14 @@ class _Device:
             self.now += timedelta(minutes=self.rng.randint(1, 3))
             gesture = self.rng.choice(_GESTURES)
             # A gesture refused, as the interface would refuse it, or with
-            # nothing to act on, changes nothing.
-            with contextlib.suppress(LockedError, ValueError, IndexError):
+            # nothing to act on, changes nothing. Any other error fails.
+            try:
                 gesture(self)
+            except ValueError as error:
+                if not _REFUSED.search(str(error)):
+                    raise
+            except (LockedError, IndexError):
+                pass
 
     def text(self) -> str:
         return self.rng.choice(TEXTS)
@@ -628,6 +718,10 @@ def test_t3_two_devices_converge_after_a_round_trip(seed: int, seeded_ids) -> No
         second.receive(read_back)
         first.act(first.rng.randint(0, 15))
         second.act(second.rng.randint(0, 15))
+        # T2 again, on what gestures make of merged data.
+        for device in (first, second):
+            state = device.store()
+            assert merge(state, state).store.to_dict() == state.to_dict()
 
 
 def test_the_random_devices_reach_every_list(seeded_ids) -> None:

@@ -329,16 +329,26 @@ class Session:
         (ADR 0009). An identifier not in the journal raises KeyError.
         The task is dated after its deletion, whatever the clock says, so
         that the merge reads the deletion as undone (docs/adr/0010).
+
+        After a merge, the journal can hold one entry per device that
+        deleted the task (docs/adr/0010, "The day"), and the day a trace of
+        it: the latest entry is restored, every entry of the task leaves
+        the journal, and the task follows the return rule of the day
+        (_back_in_the_day). Its number taken by a task from the other
+        device, it gets the next one, as the merge would give it.
         """
-        for position, entry in enumerate(self.day.deletions):
-            if entry.id == task_id:
-                del self.day.deletions[position]
-                break
-        else:
+        entries = [entry for entry in self.day.deletions if entry.id == task_id]
+        if not entries:
             raise KeyError(task_id)
+        entry = max(entries, key=deletion_order)
+        modified = self._back_in_the_day(task_id, now)
+        num = entry.num
+        if any(t.num == num and t.id != task_id for t in self.day.tasks):
+            num = self.day.counter
+            self.day.counter += 1
         task = Task(
             id=entry.id,
-            num=entry.num,
+            num=num,
             text=entry.text,
             origin=entry.origin,
             done=entry.done,
@@ -346,10 +356,25 @@ class Session:
             source=entry.source,
             template_id=entry.template_id,
             priority=entry.priority,
-            modified=max(utc(now), utc(entry.deleted_at) + _ONE_MICROSECOND),
+            modified=modified,
         )
         self.day.tasks.insert(min(entry.index, len(self.day.tasks)), task)
         return task
+
+    def _back_in_the_day(self, task_id: str, at: datetime) -> datetime:
+        """The modification time of ``task_id`` as it comes back into the day.
+
+        The return rule (_enter) on both traces of the day: ``removed``
+        and the deletion journal, the trace of a deletion (docs/adr/0010).
+        After a merge, a task deleted here can come back from Tomorrow,
+        where the other device moved it first: its entry goes, as the
+        merge drops the entry of a task present and changed since.
+        """
+        modified = _enter(self.day.removed, task_id, TraceList.DAY, at)
+        for entry in [e for e in self.day.deletions if e.id == task_id]:
+            modified = max(modified, utc(entry.deleted_at) + _ONE_MICROSECOND)
+            self.day.deletions.remove(entry)
+        return modified
 
     def reorder(self, ordered_ids: list[str], *, now: datetime) -> None:
         by_id = {task.id: task for task in self.day.tasks}
@@ -580,9 +605,7 @@ class Session:
         if self.day.locked:
             raise LockedError("the list is frozen")
         prepared = self._prepared(task_id)
-        task = self._enter_day(
-            prepared, _enter(self.day.removed, prepared.id, TraceList.DAY, now)
-        )
+        task = self._enter_day(prepared, self._back_in_the_day(prepared.id, now))
         self._take_from_tomorrow(prepared, now)
         return task
 
@@ -690,9 +713,7 @@ class Session:
                 text=template.text,
                 origin=Origin.RECURRING,
                 template_id=template.id,
-                modified=_enter(
-                    self.day.removed, task_id, TraceList.DAY, template.modified
-                ),
+                modified=self._back_in_the_day(task_id, template.modified),
             )
             self.day.counter += 1
             self.day.tasks.append(task)
@@ -744,8 +765,7 @@ class Session:
         # entering it consumed it. The return rule of R6 stays all the same.
         for prepared in self.tomorrow:
             self._enter_day(
-                prepared,
-                _enter(self.day.removed, prepared.id, TraceList.DAY, prepared.modified),
+                prepared, self._back_in_the_day(prepared.id, prepared.modified)
             )
             self._trace(prepared.id, TraceList.TOMORROW, prepared.modified)
         self.tomorrow = []
