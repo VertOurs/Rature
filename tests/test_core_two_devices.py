@@ -330,6 +330,54 @@ def test_a_file_that_no_longer_loads_stops_the_gesture_unwritten(
     assert (data_dir / "data.json").read_text() == "not json"
 
 
+def _newer_version(path: Path) -> None:
+    raw = json.loads(path.read_text())
+    raw["version"] += 1
+    path.write_text(json.dumps(raw))
+
+
+def test_an_unreadable_file_stops_every_read_until_set_aside(data_dir: Path) -> None:
+    # SPECIFICATION.md §3.6: a file that does not load is never taken as
+    # read, however many times it is read again.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    path = data_dir / "data.json"
+    path.write_text("half delivered")
+
+    for _ in range(2):
+        with pytest.raises(DataFileUnreadableError):
+            laptop.add("never written")
+    with pytest.raises(DataFileUnreadableError):
+        laptop.try_again()
+    assert path.read_text() == "half delivered"
+
+    laptop.save_device_data()
+
+    (aside,) = data_dir.glob("data.json.*.bak")
+    assert aside.read_text() == "half delivered"
+    assert [task.text for task in load(data_dir=data_dir).day.tasks] == [
+        "from the laptop"
+    ]
+
+
+def test_a_newer_file_stops_every_read_and_every_write(data_dir: Path) -> None:
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    path = data_dir / "data.json"
+    _newer_version(path)
+    before = path.read_bytes()
+
+    for _ in range(2):
+        with pytest.raises(FutureVersionError):
+            laptop.add("never written")
+    with pytest.raises(FutureVersionError):
+        laptop.try_again()
+    with pytest.raises(FutureVersionError):
+        laptop.save_device_data()
+
+    assert path.read_bytes() == before
+
+
 def _fail_next_save(app: App, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     def disk_full(*_args: object, **_kwargs: object) -> str:
         raise OSError("disk full")

@@ -670,8 +670,11 @@ class App:
             if self._merge_unsaved:
                 self._write_merge()
             return False
+        # Parsed before the fingerprint is taken: a file that does not load
+        # must stay "changed", so that every read raises again (§3.6).
+        fresh = _parse(content, self.data_dir)
         self._fingerprint = digest
-        self._merge(Store.from_session(self.session), _parse(content, self.data_dir))
+        self._merge(Store.from_session(self.session), fresh)
         self._reloaded = True
         return True
 
