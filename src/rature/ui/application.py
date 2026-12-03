@@ -278,15 +278,15 @@ class RatureApplication(Adw.Application):
         if window is None:
             message = _("Start from an empty day?")
             detail = _(
-                "This empty day will also replace the data "
-                "on your other synced devices."
+                "Changes made on your other synced devices "
+                "will come back at their next sync."
             )
             confirm_label = _("Start Empty")
         else:
             message = _("Save this device's data?")
             detail = _(
-                "It will also replace the data on your other synced devices. "
-                "Recent changes made on them may be lost."
+                "Changes made on your other synced devices "
+                "will come back at their next sync."
             )
             confirm_label = _("Save This Device's Data")
         self._ask(
