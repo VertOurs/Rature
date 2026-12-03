@@ -423,23 +423,7 @@ class Session:
 
     def _put_in_reserve(self, item: ReserveItem, now: datetime) -> None:
         item.modified = _enter(self.removed, item.id, TraceList.RESERVE, now)
-        self._keep_in_reserve(item)
-
-    def _keep_in_reserve(self, item: ReserveItem) -> ReserveItem:
-        """Append ``item`` to the reserve, never a second one with its id.
-
-        After a merge, the item a task returns to can already be there (it
-        changed on the other device after the draw): the two versions are
-        one item, and the merge's rule keeps one of them in place
-        (docs/adr/0010, "Merging one item"). Returns the item kept.
-        """
-        for index, present in enumerate(self.reserve):
-            if present.id == item.id:
-                kept = newest(present, item)
-                self.reserve[index] = kept
-                return kept
-        self.reserve.append(item)
-        return item
+        _keep_one(self.reserve, item)
 
     def delete_from_reserve(self, item_id: str, *, now: datetime) -> None:
         self._take_from_reserve(self._reserve_item(item_id), now)
@@ -567,8 +551,7 @@ class Session:
             modified=_enter(self.removed, task.id, TraceList.TOMORROW, now),
         )
         self._leave_day(task, now)
-        self.tomorrow.append(prepared)
-        return prepared
+        return _keep_one(self.tomorrow, prepared)
 
     def move_reserve_to_tomorrow(self, item_id: str, *, now: datetime) -> PreparedTask:
         """Move a reserve item to the end of Tomorrow, SPECIFICATION.md §2.5.
@@ -607,7 +590,9 @@ class Session:
         """Append ``prepared`` to the day with the next number.
 
         Shared by move_to_today and the rollover's step 7: same id, origin,
-        reserve link and priority. Leaves Tomorrow to the caller.
+        reserve link and priority. Leaves Tomorrow to the caller. A version
+        of the task already in the day, left there by a merge, makes one
+        task with it (_keep_one).
         """
         task = Task(
             id=prepared.id,
@@ -619,8 +604,7 @@ class Session:
             modified=modified,
         )
         self.day.counter += 1
-        self.day.tasks.append(task)
-        return task
+        return _keep_one(self.day.tasks, task)
 
     def send_tomorrow_to_reserve(
         self, task_id: str, *, today: date, now: datetime
@@ -850,7 +834,8 @@ class Session:
             if not task.done and task.source is not None:
                 # docs/adr/0010, the return rule: the item comes back dated
                 # by the task, strictly after the trace its draw left.
-                self._keep_in_reserve(
+                _keep_one(
+                    self.reserve,
                     ReserveItem(
                         id=task.source.id,
                         text=task.text,
@@ -862,7 +847,7 @@ class Session:
                             TraceList.RESERVE,
                             task.modified,
                         ),
-                    )
+                    ),
                 )
         # The first item per normalised text: the one a duplicate is
         # compared against, and the one it hands its priority to
@@ -882,7 +867,8 @@ class Session:
                         kept.modified = max(kept.modified, task.modified)
                     continue
                 item_id = _derived_id(old.date, "reserve", task.id)
-                seen[key] = self._keep_in_reserve(
+                seen[key] = _keep_one(
+                    self.reserve,
                     ReserveItem(
                         id=item_id,
                         text=task.text,
@@ -891,8 +877,27 @@ class Session:
                         modified=_enter(
                             self.removed, item_id, TraceList.RESERVE, task.modified
                         ),
-                    )
+                    ),
                 )
+
+
+def _keep_one[T: (Task, PreparedTask, ReserveItem)](items: list[T], item: T) -> T:
+    """Append ``item`` to ``items``, never a second one with its id.
+
+    After a merge, an item can be in two lists at once (docs/adr/0010,
+    "Removals leave a trace", known limit): the task a gesture or the
+    rollover moves, or the item a task returns to, can already be in the
+    list it enters. The two versions are one item, and the merge's rule
+    keeps one of them, in place (docs/adr/0010, "Merging one item").
+    Returns the version kept.
+    """
+    for index, present in enumerate(items):
+        if present.id == item.id:
+            kept = newest(present, item)
+            items[index] = kept
+            return kept
+    items.append(item)
+    return item
 
 
 def _returning_item(task: Task | PreparedTask, today: date) -> ReserveItem:

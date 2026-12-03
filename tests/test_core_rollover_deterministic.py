@@ -527,6 +527,32 @@ def test_a_task_sent_back_to_an_item_already_in_the_reserve() -> None:
     assert returned.text == "fix the bike"
 
 
+def test_a_task_moved_to_tomorrow_where_a_version_already_waits() -> None:
+    # A merge left the task in the day and in Tomorrow (docs/adr/0010,
+    # known limit of "Removals leave a trace"): moving it makes one task.
+    session = Session(Day(date=MONDAY))
+    task = session.add("call the bank", now=MORNING)
+    session.move_to_tomorrow(task.id, now=NOON)
+    session.day.tasks.append(Task.from_dict(task.to_dict()))
+    prepared = session.move_to_tomorrow(task.id, now=EVENING)
+    assert session.tomorrow == [prepared]
+    assert prepared.modified == _utc(EVENING)
+    assert session.day.tasks == []
+
+
+def test_a_task_moved_to_today_where_a_version_already_is() -> None:
+    session = Session(Day(date=MONDAY))
+    task = session.add("call the bank", now=MORNING)
+    session.move_to_tomorrow(task.id, now=NOON)
+    stale = Task.from_dict(task.to_dict())
+    session.day.tasks.append(stale)
+    entered = session.move_to_today(task.id, now=EVENING)
+    assert session.day.tasks == [entered]
+    assert (entered.num, entered.modified) == (2, _utc(EVENING))
+    # The number the stale version held is not given again (§2.4).
+    assert session.day.counter == 3
+
+
 def test_newest_keeps_the_latest_version_whichever_comes_first() -> None:
     old = ReserveItem(id="r", text="old", created=MONDAY, modified=MORNING)
     new = ReserveItem(id="r", text="new", created=MONDAY, modified=NOON)
