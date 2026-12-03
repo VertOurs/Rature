@@ -22,6 +22,7 @@ from rature.core.models import (
     Task,
     Trace,
     TraceList,
+    newest,
     utc,
 )
 from rature.core.recurrence import Cadence, due_on, start_monday
@@ -65,6 +66,7 @@ DAY_KEYS = frozenset(
     }
 )
 _ONE_MICROSECOND = timedelta(microseconds=1)
+_TOMORROW_TRACE_MARGIN = timedelta(days=2)
 
 # docs/adr/0010, "A deterministic day rollover": the root of every
 # identifier the rollover derives. Written once and never changed: another
@@ -406,7 +408,23 @@ class Session:
 
     def _put_in_reserve(self, item: ReserveItem, now: datetime) -> None:
         item.modified = _enter(self.removed, item.id, TraceList.RESERVE, now)
+        self._keep_in_reserve(item)
+
+    def _keep_in_reserve(self, item: ReserveItem) -> ReserveItem:
+        """Append ``item`` to the reserve, never a second one with its id.
+
+        After a merge, the item a task returns to can already be there (it
+        changed on the other device after the draw): the two versions are
+        one item, and the merge's rule keeps one of them in place
+        (docs/adr/0010, "Merging one item"). Returns the item kept.
+        """
+        for index, present in enumerate(self.reserve):
+            if present.id == item.id:
+                kept = newest(present, item)
+                self.reserve[index] = kept
+                return kept
         self.reserve.append(item)
+        return item
 
     def delete_from_reserve(self, item_id: str, *, now: datetime) -> None:
         self._take_from_reserve(self._reserve_item(item_id), now)
@@ -665,6 +683,8 @@ class Session:
         created: list[Task] = []
         for template in due_on(day, self.recurring):
             task_id = _derived_id(day, "recurring", template.id)
+            # The return rule of R6, kept for its own sake: no trace of the
+            # day ever names a derived recurring task as the day opens.
             task = Task(
                 id=task_id,
                 num=self.day.counter,
@@ -717,10 +737,12 @@ class Session:
             raise ValueError("the rollover only moves forward")
         self._trace_what_left_the_day(old)
         self._give_back_to_the_reserve(old, new_date)
-        self.day = Day(date=new_date, removed=self._tomorrow_traces_for_the_day())
+        self.day = Day(date=new_date, removed=self._tomorrow_traces_for(old))
         self.inject_recurring(new_date)
         # Step 7: the prepared list enters the new day after the recurring
         # tasks, as if dictated first thing. Numbers are given here (§2.4).
+        # A prepared task has no trace of Tomorrow, hence none of the day:
+        # entering it consumed it. The return rule of R6 stays all the same.
         for prepared in self.tomorrow:
             self._enter_day(
                 prepared,
@@ -789,17 +811,22 @@ class Session:
                 break
         self.removed.append(Trace(id=item_id, list=scope, at=at))
 
-    def _tomorrow_traces_for_the_day(self) -> list[Trace]:
-        """The traces of Tomorrow, as traces of the day that opens.
+    def _tomorrow_traces_for(self, old: Day) -> list[Trace]:
+        """The recent traces of Tomorrow, as traces of the day that opens.
 
         CADRAGE-FUSION.md A4: a prepared task keeps its identifier when it
         enters the day, so a task deleted or sent back from Tomorrow here
-        must not come back through the other device's rollover.
+        must not come back through the other device's rollover. A4 hands
+        on the traces set during the ending day or after; which local day
+        a UTC time falls in depends on a time zone the data does not hold
+        (rule 2). Two days of margin cover every zone, UTC-12 to UTC+14,
+        and hand a trace on three times at most, not every day for its 30.
         """
+        since = old.date - _TOMORROW_TRACE_MARGIN
         return [
             Trace(id=trace.id, list=TraceList.DAY, at=trace.at)
             for trace in self.removed
-            if trace.list == TraceList.TOMORROW
+            if trace.list == TraceList.TOMORROW and trace.at.date() >= since
         ]
 
     def _give_back_to_the_reserve(self, old: Day, new_date: date) -> None:
@@ -808,7 +835,7 @@ class Session:
             if not task.done and task.source is not None:
                 # docs/adr/0010, the return rule: the item comes back dated
                 # by the task, strictly after the trace its draw left.
-                self.reserve.append(
+                self._keep_in_reserve(
                     ReserveItem(
                         id=task.source.id,
                         text=task.text,
@@ -832,25 +859,25 @@ class Session:
             if not task.done and task.origin == Origin.DAY:
                 key = _norm(task.text)
                 if key in seen:
-                    if task.priority:
+                    kept = seen[key]
+                    if task.priority and not kept.priority:
                         # CADRAGE-FUSION.md A3: dated by the later of the
-                        # two, never by the clock.
-                        kept = seen[key]
+                        # two, never by the clock; only when it changes.
                         kept.priority = True
                         kept.modified = max(kept.modified, task.modified)
                     continue
                 item_id = _derived_id(old.date, "reserve", task.id)
-                item = ReserveItem(
-                    id=item_id,
-                    text=task.text,
-                    created=new_date,
-                    priority=task.priority,
-                    modified=_enter(
-                        self.removed, item_id, TraceList.RESERVE, task.modified
-                    ),
+                seen[key] = self._keep_in_reserve(
+                    ReserveItem(
+                        id=item_id,
+                        text=task.text,
+                        created=new_date,
+                        priority=task.priority,
+                        modified=_enter(
+                            self.removed, item_id, TraceList.RESERVE, task.modified
+                        ),
+                    )
                 )
-                self.reserve.append(item)
-                seen[key] = item
 
 
 def _returning_item(task: Task | PreparedTask, today: date) -> ReserveItem:

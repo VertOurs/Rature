@@ -16,7 +16,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from rature.core.models import EPOCH, RecurringItem, Trace, TraceList
+from rature.core.models import (
+    EPOCH,
+    RecurringItem,
+    ReserveItem,
+    Task,
+    Trace,
+    TraceList,
+    newest,
+)
 from rature.core.session import Day, Session, reference_date
 from rature.core.storage import Store
 
@@ -284,12 +292,28 @@ def test_no_derived_trace_on_an_item_back_in_the_reserve_and_more_recent() -> No
     task = session.draw_from_reserve(item.id, now=MORNING)
     session.strike(task.id, now=NOON)
     # What a merge with a device that renamed the item in the evening
-    # leaves: the item back, more recent than the strike.
+    # leaves: the item back, more recent than the strike, and no draw
+    # trace, which the item outlives.
     session.reserve.append(item)
+    session.removed.clear()
     session.rename_reserve(item.id, "call the electrician", now=EVENING)
     session.roll_over_to(TUESDAY)
     assert [kept.id for kept in session.reserve] == [item.id]
-    assert _reserve_traces(session)[item.id] == _utc(MORNING)
+    assert _reserve_traces(session) == {}
+
+
+def test_no_derived_trace_on_an_item_back_as_recent_as_the_trace() -> None:
+    # A1 says "at least equal": a tie keeps the item.
+    session = Session(Day(date=MONDAY))
+    item = session.add_to_reserve("call the plumber", today=MONDAY, now=MORNING)
+    task = session.draw_from_reserve(item.id, now=MORNING)
+    session.strike(task.id, now=NOON)
+    session.reserve.append(item)
+    session.removed.clear()
+    item.modified = _utc(NOON)
+    session.roll_over_to(TUESDAY)
+    assert [kept.id for kept in session.reserve] == [item.id]
+    assert _reserve_traces(session) == {}
 
 
 def test_a_derived_trace_keeps_the_latest_time() -> None:
@@ -352,6 +376,29 @@ def test_a_duplicate_hands_its_priority_with_the_later_time() -> None:
     assert item.modified == _utc(EVENING)
 
 
+def test_a_duplicate_without_priority_changes_nothing() -> None:
+    session = Session(Day(date=MONDAY))
+    item = session.add_to_reserve("fix the bike", today=MONDAY, now=MORNING)
+    session.add("Fix the bike", now=EVENING)
+    session.roll_over_to(TUESDAY)
+    assert session.reserve == [item]
+    assert not item.priority
+    assert item.modified == _utc(MORNING)
+
+
+def test_a_duplicate_does_not_date_an_item_that_already_has_priority() -> None:
+    # Nothing changes, so nothing is dated: a later date would win over a
+    # rename made on the other device.
+    session = Session(Day(date=MONDAY))
+    item = session.add_to_reserve("fix the bike", today=MONDAY, now=MORNING)
+    session.set_reserve_priority(item.id, priority=True, now=MORNING)
+    task = session.add("Fix the bike", now=MORNING)
+    session.set_priority(task.id, priority=True, now=EVENING)
+    session.roll_over_to(TUESDAY)
+    assert item.priority
+    assert item.modified == _utc(MORNING)
+
+
 def test_a_duplicate_keeps_the_item_time_when_it_is_later() -> None:
     session = Session(Day(date=MONDAY))
     task = session.add("fix the bike", now=MORNING)
@@ -396,6 +443,102 @@ def test_the_other_devices_prepared_task_meets_that_trace() -> None:
     (trace,) = here.day.removed
     assert entered.id == trace.id
     assert trace.at >= entered.modified
+
+
+def test_a_trace_of_tomorrow_is_handed_on_three_times_at_most() -> None:
+    # Handing it on at every rollover would add a new derived reserve trace
+    # every day for each trace of Tomorrow, for its 30 days.
+    session = Session(Day(date=MONDAY))
+    gone = session.add_to_tomorrow("cancelled plan", now=MORNING)
+    session.delete_from_tomorrow(gone.id, now=NOON)
+    handed_on = []
+    for day in range(8, 13):
+        session.roll_over_to(date(2026, 12, day))
+        handed_on.append(bool(session.day.removed))
+    assert handed_on == [True, True, True, False, False]
+    assert len(_reserve_traces(session)) == 3
+
+
+def test_a_trace_of_tomorrow_reaches_a_day_two_rollovers_later() -> None:
+    # The other device may roll over straight from Monday to Wednesday,
+    # where the prepared task enters: Wednesday must carry the trace too.
+    session = Session(Day(date=MONDAY))
+    gone = session.add_to_tomorrow("cancelled plan", now=MORNING)
+    session.delete_from_tomorrow(gone.id, now=NOON)
+    session.roll_over_to(TUESDAY)
+    session.roll_over_to(date(2026, 12, 9))
+    assert session.day.removed == [Trace(id=gone.id, list=TraceList.DAY, at=NOON)]
+
+
+def test_a_trace_of_tomorrow_merged_in_later_is_handed_on() -> None:
+    # Set on the ending day, it arrived after that day's own rollover.
+    session = Session(Day(date=TUESDAY))
+    late = Trace(id="prepared", list=TraceList.TOMORROW, at=NOON)
+    session.removed.append(late)
+    session.roll_over_to(date(2026, 12, 9))
+    assert session.day.removed == [Trace(id="prepared", list=TraceList.DAY, at=NOON)]
+
+
+# One version per identifier: after a merge, the item a task returns to
+# can already be in the reserve, or two tasks can share a source.
+
+
+def _drawn_on_both_devices() -> Session:
+    shared = Session(Day(date=MONDAY))
+    item = shared.add_to_reserve("fix the bike", today=MONDAY, now=MORNING)
+    shared.draw_from_reserve(item.id, now=NOON)
+    other = Task.from_dict(shared.day.tasks[0].to_dict())
+    other.id, other.num, other.text = "other", 2, "fix the bike tyre"
+    other.modified = _utc(EVENING)
+    shared.day.tasks.append(other)
+    return shared
+
+
+def test_two_tasks_from_one_source_give_back_one_item() -> None:
+    session = _drawn_on_both_devices()
+    session.roll_over_to(TUESDAY)
+    (item,) = session.reserve
+    assert (item.text, item.modified) == ("fix the bike tyre", _utc(EVENING))
+
+
+def test_a_task_returns_to_an_item_already_back_in_the_reserve() -> None:
+    session = Session(Day(date=MONDAY))
+    item = session.add_to_reserve("fix the bike", today=MONDAY, now=MORNING)
+    task = session.draw_from_reserve(item.id, now=MORNING)
+    # The other device renamed the item in the evening, after the draw.
+    renamed = ReserveItem(
+        id=item.id, text="fix the bikes", created=MONDAY, modified=EVENING
+    )
+    session.reserve.append(renamed)
+    session.roll_over_to(TUESDAY)
+    assert session.reserve == [renamed]
+    assert task.modified < renamed.modified
+
+
+def test_a_task_sent_back_to_an_item_already_in_the_reserve() -> None:
+    session = Session(Day(date=MONDAY))
+    item = session.add_to_reserve("fix the bike", today=MONDAY, now=MORNING)
+    task = session.draw_from_reserve(item.id, now=MORNING)
+    session.reserve.append(
+        ReserveItem(id=item.id, text="fix the bikes", created=MONDAY, modified=NOON)
+    )
+    returned = session.send_to_reserve(task.id, today=MONDAY, now=EVENING)
+    assert session.reserve == [returned]
+    assert returned.text == "fix the bike"
+
+
+def test_newest_keeps_the_latest_version_whichever_comes_first() -> None:
+    old = ReserveItem(id="r", text="old", created=MONDAY, modified=MORNING)
+    new = ReserveItem(id="r", text="new", created=MONDAY, modified=NOON)
+    assert newest(old, new) is new
+    assert newest(new, old) is new
+
+
+def test_newest_breaks_a_tie_by_the_smaller_canonical_json() -> None:
+    first = ReserveItem(id="r", text="a", created=MONDAY, modified=NOON)
+    second = ReserveItem(id="r", text="b", created=MONDAY, modified=NOON)
+    assert newest(first, second) is first
+    assert newest(second, first) is first
 
 
 # T12: the 04:00 boundary and the clock changes.

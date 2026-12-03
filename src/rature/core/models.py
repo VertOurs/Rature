@@ -6,9 +6,10 @@
 from __future__ import annotations
 
 import enum
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, Protocol
 from uuid import uuid4
 
 from rature.core import validation as check
@@ -411,3 +412,27 @@ class Deletion:
             index=check.integer(data, "index"),
             deleted_at=datetime.fromisoformat(check.text(data, "deleted_at")),
         )
+
+
+class _Dated(Protocol):
+    modified: datetime
+
+    def to_dict(self) -> dict[str, Any]: ...
+
+
+def canonical(item: _Dated) -> str:
+    """``item`` as canonical JSON: sorted keys, no spaces (docs/adr/0010)."""
+    return json.dumps(
+        item.to_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+
+
+def newest[T: _Dated](first: T, second: T) -> T:
+    """Which of two versions of one item a merge keeps (docs/adr/0010).
+
+    The greater ``modified`` wins whole; on a perfect tie, the smaller
+    canonical JSON. Symmetric: the order of the arguments never matters.
+    """
+    if first.modified != second.modified:
+        return first if first.modified > second.modified else second
+    return first if canonical(first) <= canonical(second) else second
