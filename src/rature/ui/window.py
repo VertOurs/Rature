@@ -452,6 +452,10 @@ class RatureWindow(Adw.ApplicationWindow):
         else:
             if clear_banner_on_success:
                 self._write_failure_active = False
+            elif self.app.write_failed:
+                # docs/adr/0010, A6: a merge written outside a gesture, at a
+                # catch-up, failed as a gesture's write would have.
+                self._write_failure_active = True
             success = True
         # SPECIFICATION.md §3.5: the gesture that writes the rollover, even
         # if the main file then failed: the archive is on disk.

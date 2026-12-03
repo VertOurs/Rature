@@ -12,6 +12,7 @@ import pytest
 from gi.repository import Gtk
 from ui_helpers import FakeAlertDialog, process_events, type_into, wait_for_layout
 
+from rature.core import storage
 from rature.core.app import App
 from rature.ui import list_helpers
 from rature.ui.archives_window import ArchivesWindow
@@ -283,6 +284,28 @@ def test_a_permission_error_stays_in_the_log(
     _regain_focus(window, monkeypatch)
 
     assert not window.day_view.banner.get_revealed()
+
+
+def test_a_merge_that_cannot_be_written_shows_the_write_failure(
+    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # docs/adr/0010, A6: as a gesture's failed write. The sync tool put an
+    # older file over the last gesture; the merge brings it back unwritten.
+    _add(window, "buy bread")
+    before = (app.data_dir / "data.json").read_bytes()
+    _add(window, "call the plumber")
+    (app.data_dir / "data.json").write_bytes(before)
+
+    def disk_full(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(storage, "save", disk_full)
+    _regain_focus(window, monkeypatch)
+
+    banner = window.day_view.banner
+    assert banner.get_revealed()
+    assert banner.get_title() == "Changes could not be saved to disk."
+    assert _texts(window) == ["buy bread", "call the plumber"]
 
 
 def test_a_message_already_open_does_not_open_a_second_one(
