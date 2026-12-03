@@ -246,6 +246,22 @@ ordonnée de tâches préparées (`PreparedTask` : `id`, `text`, `origin`,
 de numéro de version. Testée sur des fichiers v3 principal et archive
 fabriqués, et sur la chaîne depuis la version 1 (`CLAUDE.md` §4 règle 7).
 
+**Format : version 5.** Ajouté au chantier 10 pour la fusion (§2.9,
+ADR 0010). Chaque élément porte sa date de dernière modification,
+`modified` (UTC, à la microseconde, ISO 8601 avec décalage) : tâche du
+jour, tâche préparée, item de réserve, récurrente. La journée porte ses
+traces de retrait (`removed`), la date de son dernier réordonnancement
+(`order_modified`) et celle du dernier « figer / défiger »
+(`locked_modified`). Le fichier principal porte les traces de la réserve,
+de Demain et des récurrentes (`removed`, chaque trace `{id, list, at}`),
+et les dates de réordonnancement de la réserve et de Demain
+(`reserve_order_modified`, `tomorrow_order_modified`). Un fichier
+d'archive porte les mêmes champs de journée. La migration 4 → 5 donne à
+chaque élément et à chaque date de liste le 1er janvier 1970 (UTC) et des
+traces vides : deux appareils qui migrent le même fichier obtiennent
+exactement le même résultat, et toute vraie modification l'emporte.
+Sauvegarde avant migration inchangée (§2.7.10).
+
 **Date de référence** : la date locale, jamais UTC. La bascule d'un jour à
 l'autre a lieu à 04:00 heure locale. Une liste remplie à 01:00 appartient à
 la journée de la veille. Au changement d'heure, la bascule suit l'heure
@@ -278,6 +294,30 @@ propre date. Les jours intermédiaires n'existent pas, ils ne sont ni
 archivés, ni peuplés. Seules les récurrentes du jour courant sont injectées,
 puis la liste préparée, une seule fois, dans la journée qui s'ouvre.
 
+**Passage du jour déterministe.** Ajouté au chantier 10 (ADR 0010). Deux
+appareils qui passent le même jour sur les mêmes données produisent les
+mêmes éléments, pour que la fusion (§2.9) les reconnaisse :
+
+- une tâche issue d'une récurrente reçoit un identifiant calculé à partir
+  de la date et du modèle ; une tâche du jour qui part en réserve comme
+  item neuf (point 3), un identifiant calculé à partir de la date et de la
+  tâche. Les tâches issues de la réserve y retournent déjà sous leur
+  `source_id`, les tâches préparées entrent dans la journée sous leur
+  propre identifiant
+- chaque élément ainsi créé ou déplacé prend la date de modification de sa
+  source (modèle, tâche renvoyée, tâche préparée)
+- une tâche rayée, supprimée ou retirée de la journée qui se termine laisse
+  dans la réserve la trace de l'item qu'elle aurait créé : sur l'autre
+  appareil, qui ne l'a pas vue rayée, cet item disparaît à la fusion. La
+  veille la plus à jour l'emporte
+- ce que le passage du jour retire de Demain laisse une trace
+- le passage peut aller jusqu'à une date donnée, celle de l'autre version,
+  et pas seulement celle de l'horloge
+
+Limite acceptée : le dédoublonnage du point 3 (§2.7.8) compare avec la
+réserve de chaque appareil. Un doublon en réserve reste possible,
+rarement.
+
 Aucune donnée n'est perdue lors d'un passage de jour, liste préparée
 comprise. C'est cette garantie
 qui autorise à le déclencher sans demander confirmation. Une tâche supprimée
@@ -295,6 +335,11 @@ s'écrivent de la plus ancienne à la plus récente, avant le fichier principal.
 Si le fichier relu a déjà passé le jour, sur un autre appareil, il
 n'y a plus de passage à écrire : seul le geste est rejoué. S'il ne l'a pas
 passé, le passage s'applique au fichier relu, pas à la copie en mémoire.
+Depuis la fusion (§2.9, ADR 0010), le fichier relu et la mémoire se
+fusionnent : la version la plus ancienne passe d'abord le jour jusqu'à la
+date de l'autre, puis les deux fusionnent. Le passage du jour peut donc
+aussi s'écrire avec la première fusion qui a quelque chose à écrire, sans
+attendre un geste. C'est sans danger : il est déterministe.
 
 Motif : un portable qui sort de veille passerait le jour avant que l'outil
 de synchronisation ait livré le fichier du matin, et les tâches du matin
@@ -523,13 +568,17 @@ elle devient automatique.
 
 ### 2.9 Synchronisation entre appareils
 
-Ajoutée au chantier 10, décisions dans l'ADR 0009. Le numéro §2.8 n'est
+Ajoutée au chantier 10, décisions dans l'ADR 0009, fusion dans
+l'ADR 0010. Le numéro §2.8 n'est
 pas réutilisé : il désignait la boîte de dépôt, retirée, et l'ADR 0007 le
 cite encore.
 
 Plusieurs appareils partagent le même dossier de données, synchronisé par
 un outil extérieur qui copie des fichiers entiers. Rature est conçue pour
 tout outil de ce genre, testée et documentée avec Syncthing et pCloud.
+Certains outils, comme Filen, ne créent aucune copie de conflit : la
+version la plus récente écrase l'autre. C'est pourquoi Rature fusionne
+(ci-dessous, ADR 0010).
 pCloud s'utilise avec sa fonction Sync, qui synchronise un dossier local,
 jamais par son lecteur virtuel `~/pCloudDrive`. Rature ne synchronise rien
 elle-même : pas de réseau, pas de compte, pas de
@@ -555,8 +604,8 @@ dossier choisi, seulement ceux de ses propres fichiers.
 
 **Relire avant d'écrire.** Avant chaque écriture, Rature relit
 `data.json`. Si son empreinte a changé depuis la dernière lecture, les
-données fraîches remplacent celles en mémoire et le geste est rejoué
-dessus, une fois. L'empreinte est le SHA-256 du contenu, jamais la date de
+données fraîches sont fusionnées avec celles en mémoire (ci-dessous) et le
+geste est rejoué sur le résultat, une fois. L'empreinte est le SHA-256 du contenu, jamais la date de
 modification, que l'outil de synchronisation recopie depuis l'appareil
 d'origine. Elle est mise à jour après chaque écriture de Rature.
 
@@ -571,45 +620,95 @@ jour s'applique en mémoire sur elles (§2.5), sans rien écrire. Sans cela,
 un portable qui a passé le jour à la sortie de veille afficherait la
 journée d'hier dès que l'autre appareil livre son fichier de la veille.
 
+**Fusion.** Ajoutée le 3 décembre 2026 (ADR 0010, qui donne les règles
+précises). Chaque appareil garde ses changements. Quand le fichier a changé
+ailleurs, Rature le fusionne avec sa mémoire, élément par élément : tâche
+du jour, tâche préparée, item de réserve, récurrente.
+
+- **L'élément entier** : la version modifiée le plus récemment gagne en
+  entier, comme une entrée KeePass. Égalité parfaite : un départage fixe,
+  le même sur les deux appareils
+- **Les retraits laissent une trace** : quand un élément quitte une liste
+  (supprimé, tiré, renvoyé, décalé, passage du jour), Rature garde son
+  identifiant, sa liste et la date. À la fusion, un élément ne survit à sa
+  trace que s'il a été modifié après. Traces gardées 30 jours. Le journal
+  des suppressions (§2.6, ADR 0005) ne change pas
+- **L'ordre** : celui de la version réordonnée le plus récemment ; les
+  éléments qu'elle ne connaît pas s'ajoutent à la fin, dans l'ordre de
+  l'autre version
+- **Les numéros** : deux tâches ajoutées en même temps sur les deux
+  appareils peuvent avoir le même numéro. La tâche modifiée la première le
+  garde, l'autre prend le suivant libre. Un numéro n'est jamais réutilisé
+  (§2.4)
+- **Figer** : l'état figé ou non le plus récent gagne
+- **Deux dates différentes** : la version la plus ancienne passe d'abord
+  le jour jusqu'à la date de l'autre (§2.5), puis les deux fusionnent.
+  Une archive qui existe déjà se fusionne au lieu d'être écrasée
+
+La fusion ne dépend que des données, jamais de l'appareil ni du moment où
+elle tourne : deux appareils qui fusionnent les mêmes versions obtiennent
+le même résultat.
+
+**Quand la fusion écrit.** À chaque relecture, si le fichier a changé,
+Rature fusionne avec sa mémoire. Si le résultat diffère du fichier, il
+l'écrit tout de suite, sans attendre un geste, démarrage compris, archives
+en attente d'abord. S'il est identique, il n'écrit rien : pas
+d'aller-retour sans fin entre deux appareils ouverts. Une ligne au journal,
+au niveau `INFO`, par fusion qui change quelque chose : nombres d'éléments
+ajoutés, retirés, remplacés, renumérotés, jamais de texte de tâche.
+
+**Copie privée.** Après chaque écriture réussie, Rature garde une copie de
+ce qu'il a écrit hors du dossier synchronisé, dans son dossier d'état,
+propre à l'appareil. Au démarrage, il la fusionne avec `data.json` : un
+changement écrasé par l'outil de synchronisation pendant que Rature était
+fermé revient. La copie est ignorée si elle concerne un autre dossier de
+données ou si elle a plus de 30 jours ; rejoindre un dossier la fait
+repartir de zéro. Les archives n'ont pas de copie privée.
+
 **Rejeu refusé.** Si le geste ne s'applique plus aux données fraîches
 (sa cible n'existe plus, ou les règles métier le refusent), il est
 abandonné : rien n'est écrit, les données fraîches s'affichent, et un
 toast dit que la tâche a changé sur un autre appareil (§3.17). Ce n'est
-ni un conflit ni une erreur. C'est un cas courant : le passage du jour
-donne un identifiant neuf aux tâches issues d'une récurrente et aux tâches
-du jour qui partent en réserve comme nouvel item, donc la même tâche n'a
-pas le même identifiant sur deux appareils qui ont chacun passé le jour.
-Chaque geste vise sa cible par identifiant, jamais par position.
-
-Conséquence attendue de §2.5 : quand le fichier relu n'a pas encore passé
-le jour, le passage s'exécute une seconde fois, sur ce fichier, et redonne
-de nouveaux identifiants aux récurrentes du jour et aux tâches renvoyées
-en réserve comme nouvel item. Un premier geste qui vise l'une d'elles est
-donc refusé au rejeu, avec le toast. Ce n'est pas un bogue.
+ni un conflit ni une erreur : la cible a pu être supprimée ou déplacée
+ailleurs. Chaque geste vise sa cible par identifiant, jamais par position.
+Depuis le passage du jour déterministe (§2.5), deux appareils qui passent
+le même jour donnent les mêmes identifiants aux éléments créés : le
+passage du jour ne provoque plus de refus à lui seul.
 
 **Conflits.** Quand deux appareils modifient le fichier sans se voir,
 l'outil de synchronisation garde les deux versions et crée une copie de
 conflit. Rature reconnaît celles de Syncthing (`*.sync-conflict-*`) et
 celles de pCloud (noms qui contiennent `conflicted`, vus sous les formes
 `data.json.conflicted` et `data [conflicted].json`), à côté de `data.json` et dans `archive/`, et le signale par un bandeau tant
-qu'une telle copie existe (§3.17). Pas de fusion, pas de résolution dans
-l'application, et Rature ne supprime jamais une copie de conflit. Dans
+qu'une telle copie existe (§3.17). Rature fusionne `data.json`, jamais
+les copies de conflit : pas de résolution dans l'application, et Rature
+ne supprime jamais une copie de conflit. Dans
 `archive/`, seuls les noms `AAAA-MM-JJ.json` exacts sont lus comme des
 journées (§2.7.5).
 
 **Limites connues**, acceptées :
 
-- un geste fait juste après le réveil d'un appareil, avant que l'outil ait
-  livré le fichier de l'autre, donne deux modifications réellement
-  différentes. Le conflit est signalé, rien de plus
-- une livraison qui arrive entre la relecture et l'écriture est écrasée
-  sans copie de conflit. Fenêtre de quelques millisecondes
+- la même tâche modifiée sur les deux appareils (renommée ici, rayée
+  là) : seule la modification la plus récente reste
+- un élément modifié sur un appareil pendant qu'il est déplacé sur
+  l'autre peut se retrouver aux deux endroits : un doublon vaut mieux
+  qu'une modification perdue
+- la même liste réordonnée sur les deux appareils : le réordonnancement
+  le plus récent gagne
+- une tâche peut changer de numéro, une fois, juste après une fusion
+- tout repose sur l'horloge des appareils, réglée automatiquement
+  d'habitude. Rature note dans son journal une date venue du futur de plus
+  de 5 minutes
+- deux appareils qui écrivent la même archive au même moment, sans se
+  voir : l'outil de synchronisation n'en garde qu'une
+- une livraison qui arrive entre la relecture et l'écriture est écrasée.
+  Fenêtre de quelques millisecondes ; l'appareil qui l'a écrite garde ses
+  changements en mémoire et dans sa copie privée, et les réécrit à sa
+  relecture suivante
 - un geste dont l'écriture a échoué n'existe qu'en mémoire (§3.6,
-  situation 3). Si une relecture trouve ensuite un fichier changé, avant un
-  geste ou au retour du focus, les données fraîches le remplacent et il est
-  perdu, sans message. Une ligne au journal, au niveau `WARNING`, sans texte
-  de tâche. La bannière d'échec disparaît à l'écriture réussie suivante :
-  elle ne garantit donc plus que les gestes précédents ont été écrits
+  situation 3). Une relecture qui trouve ensuite un fichier changé le
+  fusionne avec les données fraîches au lieu de le perdre. La bannière
+  d'échec disparaît à l'écriture réussie suivante
 
 **Fichier illisible ou absent.** Rature n'écrit jamais d'office une
 journée vide et ne renomme jamais un fichier qu'elle ne peut pas lire :
@@ -735,9 +834,9 @@ fichier, et le passage du jour est détecté, en mémoire, sans rien écrire :
 au réveil d'un appareil, la fenêtre reprend le focus. Si l'empreinte n'a
 pas changé et qu'aucun passage n'est dû, rien ne bouge, aucune ligne n'est
 reconstruite. Si elle a changé,
-les données fraîches remplacent celles en mémoire, les vues se
-reconstruisent, et la pile d'annulation perd les entrées absentes du
-journal frais (§3.2). Si les données fraîches portent une date plus
+les données fraîches sont fusionnées avec celles en mémoire (§2.9), le
+résultat est écrit s'il diffère du fichier, les vues se reconstruisent, et
+la pile d'annulation perd les entrées absentes du journal frais (§3.2). Si les données fraîches portent une date plus
 récente que la journée affichée, la bannière de nouveau jour s'affiche
 comme pour la minuterie. Jamais pendant qu'un menu « ⋯ » ou un renommage
 est ouvert : le rechargement attend sa fermeture. La minuterie suit la même
@@ -747,6 +846,19 @@ détruisait une ligne sous son menu ouvert. Une relecture qui échoue suit
 §3.6, comme au démarrage. Une erreur de droits à la relecture ne va qu'au
 journal : aucun geste n'est perdu, et la bannière d'échec d'écriture
 serait fausse.
+
+**Relecture automatique.** Ajoutée au chantier 10 (ADR 0010). Toutes les
+5 secondes, fenêtre ouverte, même sans focus, une minuterie de `ui/`
+demande à `App` de relire `data.json`, exactement comme au retour du
+focus : fusion et écriture si le fichier a changé, rien sinon. Aucune
+logique de fusion dans `ui/`. Jamais pendant un menu « ⋯ », un renommage
+ou un glisser-déposer : elle attend leur fermeture, comme le retour du
+focus. Un fichier illisible ou absent pendant une relecture automatique
+est ignoré en silence pendant 30 secondes, le temps que l'outil de
+synchronisation finisse d'écrire ; passé ce délai, il suit §3.6. Les
+relectures avant un geste et au retour du focus ne changent pas. Pas de
+surveillance de fichier : elle ne traverse pas le portail Flatpak
+(ADR 0009).
 
 ---
 
@@ -1758,7 +1870,8 @@ journée au passage du jour : la bannière de §3.1 reste inchangée.
 
 ### 3.17 Dossier de données et synchronisation
 
-Ajoutée au chantier 10, règles produit en §2.9, décisions dans l'ADR 0009.
+Ajoutée au chantier 10, règles produit en §2.9, décisions dans l'ADR 0009,
+fusion dans l'ADR 0010.
 
 **Choisir le dossier.** L'entrée Data Folder… du menu principal ouvre un
 `AdwAlertDialog` qui donne le chemin du dossier courant, avec `Choose a
@@ -1816,7 +1929,10 @@ son motif. L'utilisateur confirme de nouveau, ou annule.
 
 Après avoir rejoint, les données sont rechargées depuis le nouveau
 dossier, toutes les vues se reconstruisent et la pile d'annulation se vide
-(§3.2) : ce ne sont plus les mêmes données. Les fenêtres Archives et
+(§3.2) : ce ne sont plus les mêmes données. La copie privée (§2.9)
+repart de zéro. Rejoindre ne fusionne pas : un dossier qui a déjà des
+données est pris tel quel, la fusion en rejoignant est hors périmètre
+(ADR 0010). Les fenêtres Archives et
 Statistiques ouvertes se ferment : elles montraient les archives de l'ancien
 dossier, on les rouvre depuis le menu. `Cancel` ne change rien.
 
@@ -1839,8 +1955,8 @@ quel.
 **Copies de conflit.** Rature cherche les noms de copie de conflit de §2.9
 (Syncthing et pCloud) à côté
 de `data.json` et dans `archive/` à chaque lecture du fichier principal :
-au démarrage, à chaque relecture avant un geste et au retour du focus
-(§3.1), et après chaque écriture. La bannière de conflit (§3.6) s'affiche
+au démarrage, à chaque relecture avant un geste, au retour du focus et à
+la relecture automatique (§3.1), et après chaque écriture. La bannière de conflit (§3.6) s'affiche
 tant qu'une copie existe et disparaît à la première de ces vérifications
 qui n'en trouve plus. Son bouton `Open Folder` ouvre le dossier de
 données. La bannière ne se ferme pas, Rature ne lit, ne fusionne et ne
@@ -1861,5 +1977,5 @@ liste d'exclusions de pCloud, à régler sur chaque machine.
 
 **Ce que l'interface ne contient pas.** Ni état de synchronisation, ni
 indicateur d'appareil connecté, ni date de dernière synchronisation, ni
-résolution de conflit : Rature ne sait pas ce que fait l'outil de
+résolution de conflit, ni trace de fusion, ni copie privée visible : Rature ne sait pas ce que fait l'outil de
 synchronisation et ne prétend pas le savoir.

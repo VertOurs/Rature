@@ -11,9 +11,12 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Filen ne crée aucune copie de conflit, la synchro de l'ADR 0009 y perd
   des changements. Cadrage dans `docs/internal/CADRAGE-FUSION.md`, travail
   en sessions autonomes selon `docs/internal/MODE-AUTONOME.md`, sur la
-  branche `feat/merge-like-keepass`. La séance `SEANCE-SYNC.md` avec
-  pCloud est abandonnée. L'ADR 0010 (étape E1) remplacera la partie
-  « pas de moteur de fusion » de l'ADR 0009.
+  branche `feat/merge-like-keepass`, étapes E1 à E7 dans `ROADMAP.md`. La
+  séance ciblée avec pCloud est abandonnée. L'ADR 0010
+  (`docs/adr/0010-merge-across-devices.md`) remplace la partie « pas de
+  moteur de fusion » de l'ADR 0009 ; spécification à jour (§2.5, §2.9,
+  §3.1, §3.17). Avancement détaillé dans
+  `docs/internal/JOURNAL-AUTONOME.md`, sur la branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation
@@ -48,17 +51,16 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   même jour, la semaine d'usage réel passe de Syncthing à pCloud
   (fonction Sync) : copies `conflicted` reconnues, README, §2.9 et §3.17,
   addendum à l'ADR 0009, PR #233 fusionnée, `2.3.0` publiée le même jour.
-  La semaine d'usage réel est remplacée par une séance ciblée entre les
-  deux PC (`docs/internal/SEANCE-SYNC.md`), décision de VertOurs du
-  17 novembre 2026 ; issue #235 ouverte en la préparant. Le
-  chantier 11 supposait Syncthing sur Android : à revoir dans l'ADR 0010.
+  La semaine d'usage réel, remplacée le 17 novembre 2026 par une séance
+  ciblée entre les deux PC, est abandonnée le 1er décembre 2026 au profit
+  de la fusion ; issue #235 ouverte en préparant la séance. Le
+  chantier 11 supposait Syncthing sur Android : à revoir dans l'ADR 0011.
   **Reste à la charge de VertOurs** : essai dans le Flatpak du chemin du
   portail (`/run/user/…/doc/…`) face à `samefile` (choisir le dossier
   courant doit être refusé), pCloud Sync et l'exclusion `.*.tmp` sur les
   deux machines. `2.2.0` préparée le 13 novembre 2026 (release PR,
-  puis tag `v2.2.0` annoté et signé, release publiée). Étape suivante : la séance ciblée
-  du critère de fin (`docs/internal/SEANCE-SYNC.md`), en `2.3.0`, après
-  sauvegarde des données de chaque machine.
+  puis tag `v2.2.0` annoté et signé, release publiée). Étape suivante : la fusion
+  (étapes E2 à E7 de `ROADMAP.md`), puis le test sur deux PC avec Filen.
 - **`2.1.1` est publiée** (31 octobre 2026) : release PR #210 (squash
   `0999aac`), tag `v2.1.1` annoté et signé. Premier passage de `build`
   en échec pendant la mise à jour de `org.gnome.Sdk//51` (« Invalid
