@@ -580,6 +580,63 @@ Liste de contrôle manuelle (VertOurs, deux PC avec Filen) :
 - [ ] passage du jour sur les deux PC le même matin : une seule archive
   de la veille, qui contient les tâches des deux
 
+### E6. Relecture automatique : EN RELECTURE
+
+Début de l'étape : `57f90bd`. Commits : `9543532` (`App.poll` et ses 30
+secondes de patience), `861dad1` (minuterie de 5 secondes dans la
+fenêtre), `c782650` (documents).
+
+Fait :
+
+- R10 : toutes les 5 secondes, fenêtre ouverte, avec ou sans focus, la
+  fenêtre appelle `App.poll`, la relecture du retour du focus (fusion,
+  écriture si le résultat diffère, passage du jour en mémoire). Aucune
+  logique de fusion dans `ui/`
+- tolérance : `DataFileUnreadableError` et `DataFileMissingError`
+  ignorées 30 secondes, comptées à l'horloge de l'appareil depuis la
+  première relecture en échec ; au-delà, l'erreur remonte à chaque appel
+  (message de §3.6) jusqu'à une relecture réussie
+- jamais sous un menu ou un renommage ouvert (relecture à leur
+  fermeture, mécanisme existant), ni pendant un glisser-déposer (la
+  minuterie saute le tour)
+- tests : `tests/test_core_automatic_reread.py` (7 tests, horloge
+  injectée) ; `tests/ui/test_automatic_reread.py` (4 tests : relecture
+  affichée, menu ouvert, glisser-déposer, 30 secondes), exécutés par le
+  job CI `ui` seulement (SDK GNOME absent du conteneur)
+
+DÉCISIONS À VALIDER :
+
+- **La tolérance vit dans `App.poll`, pas dans la minuterie** : R10 dit
+  « ignorées par la minuterie » ; la règle est la même, mais testée dans
+  `core/` avec une horloge injectée (`CLAUDE.md` §6). Option écartée :
+  compter les 30 secondes dans `ui/`, invérifiable hors du job `ui`
+- **Les 30 secondes repartent de zéro après une relecture réussie** et
+  se comptent à l'horloge de l'appareil (pas une donnée fusionnée : la
+  règle 2 ne s'applique pas)
+- **Un glisser-déposer fait sauter le tour** ; le suivant arrive
+  5 secondes plus tard. Option écartée : une relecture déclenchée à la
+  fin du glisser-déposer, un signal de plus à câbler pour gagner au plus
+  5 secondes
+- **Un dossier qui refuse l'accès à la minuterie est noté une fois au
+  journal** jusqu'à une relecture réussie, sans bannière, comme au retour
+  du focus. Option écartée : une ligne toutes les 5 secondes
+- **La vérification du passage du jour chaque minute reste** : la
+  relecture passe aussi le jour, elle est donc redondante, mais la
+  retirer toucherait ses tests ; noté dans « Idées »
+
+Liste de contrôle manuelle (VertOurs, deux PC avec Filen) :
+
+- [ ] les deux PC ouverts, une tâche ajoutée sur l'un apparaît sur
+  l'autre en quelques secondes après la synchro, fenêtre sans focus
+- [ ] un menu « ⋯ » ouvert pendant ce temps reste ouvert ; la tâche
+  apparaît à sa fermeture
+- [ ] un glisser-déposer en cours n'est pas interrompu
+- [ ] aucune fenêtre « The data file cannot be read » pendant une synchro
+  normale ; le fichier remplacé à la main par du texte invalide fait
+  apparaître le message après une trentaine de secondes
+- [ ] l'application ouverte une heure sans geste : pas d'écriture tant que
+  rien ne change (date de modification de `data.json` stable)
+
 ### E7. Issue #235 : FAITE
 
 Barrière passée à la deuxième session : contrôles verts sur la branche
@@ -726,7 +783,12 @@ CHANGELOG, `STATE.md`. Détails non traités :
 ## Idées
 
 - ~~Purger les traces de niveau fichier aussi à l'écriture~~ : tranché
-  par A9, à coder en E5 (écriture)
+  par A9, fait en E5
+- Retirer la vérification du passage du jour chaque minute
+  (`_on_ensure_day_tick`) : la relecture de 5 secondes passe aussi le
+  jour (E6). À faire avec ses tests d'interface
+- Message de §3.6 situation 1 pour une archive d'une version plus
+  récente : il nomme `data.json` (E5)
 - Garde-fou : ne viser `/merge` qu'en fin de chemin d'URL (voir E1)
 
 ## Fin de session
