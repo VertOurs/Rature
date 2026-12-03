@@ -6,21 +6,12 @@ ROADMAP.
 
 ## Reprise
 
-- Branche `feat/merge-like-keepass`, créée depuis `origin/main` (`52f6384`)
-  le 3 décembre 2026.
-- Mis à jour le 3 décembre 2026 au soir, depuis une session de revue avec
-  VertOurs. PR brouillon #240 ouverte, CI verte sur `603ea3f` (E1 et E2).
-  Garde-fou corrigé et `main` intégrée (PR #241). E3 débloquée : l'additif
-  A1 à A10 de la fiche répond aux questions ouvertes de l'ADR 0010 et
-  valide les décisions d'E2 (A8).
-- Reprendre dans cet ordre :
-  1. E2 : traiter les « à corriger » restants de sa relecture (section
-     « Relecture d'E2 » ci-dessous), A10 compris, puis la marquer FAITE
-     si la barrière passe.
-  2. E7 : lancer sa relecture indépendante (PR #239, CI verte), traiter.
-  3. ADR 0010 : intégrer A1 à A10 et retirer de « Open questions » ce
-     qu'ils tranchent.
-  4. E3, puis la suite de la file.
+- Branche `feat/merge-like-keepass`, PR brouillon #240. Deuxième session
+  autonome lancée le 3 décembre 2026 à 18 h 40.
+- E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
+  E3 : relecture traitée, CI à lire, puis la marquer FAITE.
+- Ensuite E4 (fusion pure), avec les points d'attention notés à la fin
+  de la section E3.
 
 ## Étapes
 
@@ -218,12 +209,18 @@ refusé.
 
 DÉCISIONS À VALIDER :
 
-- **A4 sur toutes les traces de Demain**, pas seulement celles « posées
-  pendant la journée qui se termine, ou après ». La journée d'une heure UTC
-  dépend du fuseau du PC (règle 2), et une trace plus ancienne ne retire
-  qu'une tâche préparée plus ancienne qu'elle, que la fusion retirerait de
-  Demain de toute façon. Option écartée : comparer la date de référence
-  locale de chaque trace
+- **A4 sur les traces de Demain datées au plus deux jours avant la
+  journée qui se termine, en UTC** (révisé après relecture ; d'abord
+  « toutes les traces de Demain »). La journée locale d'une heure UTC
+  dépend d'un fuseau absent des données (règle 2) : la marge de deux jours
+  couvre tous les fuseaux (UTC-12 à UTC+14), contient toutes les traces
+  que vise A4, et couvre aussi un PC qui saute un jour. Options écartées :
+  toutes les traces (la relecture a mesuré une croissance quadratique,
+  plus de 5 000 traces en 60 jours sans purge, environ 1 300 avec A9, car
+  chaque remise crée une trace de réserve dérivée neuve) ; « une seule
+  remise » (vérifier la trace dans la journée qui se termine : la trace
+  revenait un jour sur deux) ; la date de référence locale de chaque trace
+  (dépend du PC)
 - **Origine d'une trace de `Day.removed`.** La trace `{id, list, at}` ne
   dit pas d'où venait la tâche. Le passage du jour lit l'origine dans
   Demain si la tâche y est, sinon la traite comme née dans la journée.
@@ -243,6 +240,48 @@ DÉCISIONS À VALIDER :
   ce champ ; le départage de R3 tranche, à l'identique sur les deux PC
 - **Traces dérivées dédoublonnées** à leur création (une par élément et
   par liste, la plus récente gardée, comme R3 le ferait)
+
+Relecture indépendante d'E3 : aucun bloquant. Les cinq décisions sont
+jugées conformes aux trois règles (la première jugée même nécessaire à
+R7). Traité :
+
+- **à corriger** : un item qui revient en réserve sous un identifiant
+  déjà présent (après une fusion : modifié ailleurs depuis le tirage, ou
+  tiré sur les deux PC) était ajouté une seconde fois, ce qui rendait T2
+  impossible et faisait perdre des copies au premier réordonnancement.
+  Passage du jour et renvoi à la main gardent désormais un seul item, par
+  la règle de R3 (`models.newest`, écrit ici et repris en E4) (`6ed5f64`)
+- **à corriger** : documents qui présentaient comme tranché ce qui reste
+  à valider : marqués « à valider » dans l'ADR et la spec (`efda2d7`)
+- **à corriger** : coût de la première version d'A4 (croissance
+  quadratique) : règle revue, voir la décision ci-dessus (`6ed5f64`)
+- **à corriger** : deux règles sans test (égalité « au moins égale » de
+  A1, doublon sans priorité) : tests ajoutés (`6ed5f64`)
+- **à corriger** : spec, traces gardées 30 jours « depuis la journée
+  fusionnée », contraire à A9 : corrigé (`efda2d7`)
+- détails traités : un doublon ne date plus un item qui avait déjà la
+  priorité (il pouvait l'emporter sur un renommage fait ailleurs) ; un
+  test partait d'un état qu'aucune fusion ne laisse, corrigé ;
+  l'explication d'A1 dans l'ADR et la spec (« rendu à la main » : en
+  pratique, revenu après une fusion) ; `created` écrit dans l'ADR et la
+  spec ; CHANGELOG (le toast « This task changed on another device. »
+  disparaît pour une récurrente tirée à nouveau) ; commentaires sur la
+  règle du retour des récurrentes et des tâches préparées
+- détails non traités :
+  - `created = old.date` pour un item neuf de réserve supprimerait l'écart
+    de la décision sur `created` sans rien changer à l'écran, mais
+    change §2.5 point 3 : laissé à VertOurs
+  - la même famille de doublons d'identifiant existe pour Demain
+    (`move_to_tomorrow`) et la journée (`_enter_day`) après une fusion qui
+    laisse un élément aux deux endroits (limite de D3) : **à traiter en
+    E4**
+- points d'attention pour E4, relevés par la relecture : `roll_over_to`
+  modifie les éléments en place (fusionner sur une copie) ; l'ordre de
+  `removed` dépend de l'historique (si la fusion trie les traces, T2
+  demande le même tri dans `to_dict`) ; rattrapage sur plusieurs jours
+  avec Demain à tester
+- à porter en E5 : A6 et A7 dans la spec §3.6 et §3.8, et les chaînes
+  d'A7
 
 ### E7. Issue #235 : FAITE
 
@@ -389,9 +428,8 @@ CHANGELOG, `STATE.md`. Détails non traités :
 
 ## Idées
 
-- Purger les traces de niveau fichier aussi à l'écriture : sur un seul
-  appareil, aucune fusion ne tourne et R7 ne les purgerait jamais
-  (à trancher en E4 ou E5)
+- ~~Purger les traces de niveau fichier aussi à l'écriture~~ : tranché
+  par A9, à coder en E5 (écriture)
 - Garde-fou : ne viser `/merge` qu'en fin de chemin d'URL (voir E1)
 
 ## Fin de session
