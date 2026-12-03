@@ -45,6 +45,10 @@ _logger = logging.getLogger(__name__)
 # future a time can be before the technical log notes it.
 _CLOCK_TOLERANCE = timedelta(minutes=5)
 
+# docs/adr/0010, "Automatic re-read": how long the timer keeps quiet about
+# a file it cannot read, the time for the sync tool to finish writing it.
+_QUIET_READ_FAILURE = timedelta(seconds=30)
+
 
 class StartupOutcome(enum.Enum):
     """How a ready App came to be.
@@ -298,6 +302,8 @@ class App:
         # The failed write was a merge's, outside a gesture: the next read
         # tries it again (docs/adr/0010, "When the merge writes").
         self._merge_unsaved = False
+        # The automatic re-read first found the file unreadable or missing.
+        self._read_failing_since: datetime | None = None
         # Fresh data was merged into memory since take_reloaded last ran.
         self._reloaded = False
         # Identifiers of this device's deletions since launch, most recent
@@ -901,6 +907,25 @@ class App:
         """
         self.reread()
         self.ensure_day()
+
+    def poll(self) -> None:
+        """The automatic re-read, every few seconds (docs/adr/0010, R10).
+
+        As catch_up, except that a file found unreadable or missing is
+        ignored for 30 seconds, by this device's clock, the time for the
+        sync tool to finish writing it. Past that, the error goes up as
+        from catch_up, at every call, until a read succeeds again.
+        """
+        try:
+            self.catch_up()
+        except (DataFileUnreadableError, DataFileMissingError):
+            now = self.clock()
+            if self._read_failing_since is None:
+                self._read_failing_since = now
+            if now - self._read_failing_since < _QUIET_READ_FAILURE:
+                return
+            raise
+        self._read_failing_since = None
 
     @property
     def has_local_data(self) -> bool:
