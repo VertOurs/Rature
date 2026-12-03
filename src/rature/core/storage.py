@@ -31,6 +31,8 @@ from rature.core.session import DAY_KEYS, Day, Session
 
 FILE_VERSION = CURRENT_VERSION
 _MAIN_FILE = "data.json"
+_PRIVATE_COPY = "private-copy.json"
+_PRIVATE_COPY_KEYS = frozenset({"data_dir", "written_at", "data"})
 _ARCHIVE_DIR = "archive"
 _ARCHIVE_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.json$")
 # The temporary names of _atomic_write_json and _back_up_before_migration,
@@ -62,6 +64,17 @@ def _day_part(data: dict[str, Any], removed: list[Any]) -> dict[str, Any]:
 def xdg_data_dir() -> Path:
     root = os.environ.get("XDG_DATA_HOME")
     base = Path(root) if root else Path.home() / ".local" / "share"
+    return base / "rature"
+
+
+def xdg_state_dir() -> Path:
+    """This device's own state, never synced (docs/adr/0010, "Private copy").
+
+    Flatpak sets XDG_STATE_HOME to ~/.var/app/<app-id>/.local/state inside
+    the sandbox, so the same rule finds the folder there.
+    """
+    root = os.environ.get("XDG_STATE_HOME")
+    base = Path(root) if root else Path.home() / ".local" / "state"
     return base / "rature"
 
 
@@ -405,6 +418,53 @@ def _holds_conflict_copy(directory: Path) -> bool:
             return any(_CONFLICT_COPY_NAME.fullmatch(entry.name) for entry in entries)
     except FileNotFoundError:
         return False
+
+
+@dataclass(frozen=True, kw_only=True)
+class PrivateCopy:
+    """What this device last wrote, and where (docs/adr/0010, "Private copy")."""
+
+    data_dir: Path
+    written_at: datetime
+    store: Store
+
+
+def private_copy_path() -> Path:
+    return xdg_state_dir() / _PRIVATE_COPY
+
+
+def keep_private_copy(store: Store, *, data_dir: Path, written_at: datetime) -> None:
+    """Write the private copy of what was just written to data_dir.
+
+    Atomic and private, as the main file: it holds the same texts.
+    """
+    target = xdg_state_dir()
+    target.mkdir(parents=True, exist_ok=True, mode=0o700)
+    copy = {
+        "data_dir": str(data_dir),
+        "written_at": utc(written_at).isoformat(),
+        "data": store.to_dict(),
+    }
+    _atomic_write_json(target / _PRIVATE_COPY, copy)
+
+
+def read_private_copy() -> PrivateCopy:
+    """The private copy, its data migrated as the main file's are.
+
+    Raises FileNotFoundError without one, and ValueError, KeyError,
+    TypeError or FutureVersionError for one that does not load.
+    """
+    raw = check.mapping(json.loads(private_copy_path().read_bytes()), "copy")
+    check.exact_keys(raw, _PRIVATE_COPY_KEYS)
+    return PrivateCopy(
+        data_dir=Path(check.text(raw, "data_dir")),
+        written_at=utc(datetime.fromisoformat(check.text(raw, "written_at"))),
+        store=Store.from_dict(migrate(raw["data"])),
+    )
+
+
+def forget_private_copy() -> None:
+    private_copy_path().unlink(missing_ok=True)
 
 
 def set_aside_path(now: datetime, *, data_dir: Path | None = None) -> Path:

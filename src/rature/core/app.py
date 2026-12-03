@@ -19,7 +19,14 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from rature.core import export, recurrence, search, stats, storage
-from rature.core.merge import changes, latest_time, merge, merge_days, purged
+from rature.core.merge import (
+    TRACE_DAYS,
+    changes,
+    latest_time,
+    merge,
+    merge_days,
+    purged,
+)
 from rature.core.migrations import FutureVersionError
 from rature.core.models import PreparedTask, RecurringItem, ReserveItem, Task
 
@@ -426,7 +433,29 @@ class App:
             chosen=chosen,
         )
         app._fingerprint = storage.fingerprint(content)
+        app._take_private_copy(store)
         return app
+
+    def _take_private_copy(self, file: Store) -> None:
+        # docs/adr/0010, "Private copy": a change the sync tool overwrote
+        # while Rature was closed comes back, merged with the file at
+        # startup. Only a copy of this folder, recent enough that the
+        # file still holds the traces of what was removed since.
+        try:
+            copy = storage.read_private_copy()
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, KeyError, TypeError, FutureVersionError):
+            path = storage.private_copy_path()
+            _logger.warning("ignored a private copy that does not load: %s", path)
+            return
+        if not _same_folder(copy.data_dir, self.data_dir):
+            _logger.info("ignored the private copy of another data folder")
+            return
+        if copy.written_at.date() < file.day.date - timedelta(days=TRACE_DAYS):
+            _logger.info("ignored a private copy older than %d days", TRACE_DAYS)
+            return
+        self._merge(copy.store, file)
 
     @classmethod
     def _empty(
@@ -573,14 +602,26 @@ class App:
             _write_archive(day, self.data_dir, create_data_dir=not self._chosen)
             del self._pending_archives[0]
             self._written_archives.append(day.date)
+        store = Store.from_session(self.session)
         self._fingerprint = storage.save(
-            Store.from_session(self.session),
-            data_dir=self.data_dir,
-            create_data_dir=not self._chosen,
+            store, data_dir=self.data_dir, create_data_dir=not self._chosen
         )
         self._write_failed = False
         self._merge_unsaved = False
+        self._keep_private_copy(store)
         self._look_for_conflict_copies()
+
+    def _keep_private_copy(self, store: Store) -> None:
+        # docs/adr/0010, "Private copy": after every successful write. The
+        # data file is written: a copy that fails costs only the next
+        # startup's safety net, never the gesture.
+        try:
+            storage.keep_private_copy(
+                store, data_dir=self.data_dir, written_at=self.clock()
+            )
+        except OSError:
+            path = storage.private_copy_path()
+            _logger.warning("could not keep the private copy: %s", path)
 
     def _look_for_conflict_copies(self) -> None:
         # SPECIFICATION.md §3.17: at startup, with every read of the main file
@@ -629,13 +670,18 @@ class App:
             if self._merge_unsaved:
                 self._write_merge()
             return False
-        self._merge_in(_parse(content, self.data_dir), digest)
+        self._fingerprint = digest
+        self._merge(Store.from_session(self.session), _parse(content, self.data_dir))
+        self._reloaded = True
         return True
 
-    def _merge_in(self, fresh: Store, digest: str) -> None:
-        """Merge the file's data into memory (docs/adr/0010), writing if needed."""
+    def _merge(self, mine: Store, fresh: Store) -> None:
+        """Merge ``mine`` with the file's ``fresh`` data, writing if needed.
+
+        docs/adr/0010: ``mine`` is memory, or the private copy at startup.
+        """
         memory = Store.from_session(self.session)
-        merged = merge(memory, fresh)
+        merged = merge(mine, fresh)
         changed = changes(memory, merged.store)
         if changed:
             # docs/adr/0010, "Technical log": counts only, never a text.
@@ -653,9 +699,7 @@ class App:
         if merged.ended is not None:
             self._add_pending_archive(merged.ended)
         self.session = merged.store.into_session()
-        self._fingerprint = digest
         self._filter_undo_stack()
-        self._reloaded = True
         # docs/adr/0010, "When the merge writes": compared on the data, not
         # on the bytes. A merge equal to the file writes nothing, which ends
         # the back and forth between two open devices; with no archive left
@@ -774,12 +818,22 @@ class App:
         self.data_dir = folder
         self._chosen = True
         self._write_failed = False
+        self._merge_unsaved = False
+        # docs/adr/0010, "Private copy": joining starts it again from zero.
+        self._forget_private_copy()
         self._undo_stack.clear()
         self._reloaded = True
         self._look_for_conflict_copies()
         self.ensure_day()
         _logger.info("joined the data folder %s", folder)
         return outcome
+
+    def _forget_private_copy(self) -> None:
+        try:
+            storage.forget_private_copy()
+        except OSError:
+            path = storage.private_copy_path()
+            _logger.warning("could not remove the private copy: %s", path)
 
     def _write_pending_archives(self) -> None:
         # The previous folder exists: never created here, whoever chose it.
