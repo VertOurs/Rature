@@ -680,7 +680,10 @@ du jour, tâche préparée, item de réserve, récurrente.
   journée écrite, jamais depuis l'horloge, et purgées à chaque écriture,
   pas seulement à la fusion (additif A9 de `CADRAGE-FUSION.md`) ; celles
   de la journée partent avec son archive. Le journal des suppressions
-  (§2.6, ADR 0005) ne change pas
+  (§2.6, ADR 0005) ne change pas. Limite : un élément modifié sur un
+  appareil pendant qu'il est déplacé sur l'autre peut se retrouver aux
+  deux endroits ; le déplacer ensuite là où est l'autre version n'en garde
+  qu'une, la plus récente
 - **L'ordre** : celui de la version réordonnée le plus récemment ; les
   éléments qu'elle ne connaît pas s'ajoutent à la fin, dans l'ordre de
   l'autre version
@@ -688,7 +691,8 @@ du jour, tâche préparée, item de réserve, récurrente.
   appareils peuvent avoir le même numéro. La tâche modifiée la première le
   garde, l'autre prend le suivant libre. Un numéro n'est jamais réutilisé
   (§2.4)
-- **Figer** : l'état figé ou non le plus récent gagne
+- **Figer** : l'état figé ou non le plus récent gagne ; à égalité, non
+  figée, sauf si les deux versions le sont
 - **Deux dates différentes** : la version la plus ancienne passe d'abord
   le jour jusqu'à la date de l'autre (§2.5), puis les deux fusionnent.
   Une archive qui existe déjà se fusionne au lieu d'être écrasée

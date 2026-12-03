@@ -96,13 +96,23 @@ The deletion journal (ADR 0005) does not change: it still feeds the
 statistics and undo.
 
 **Known limit**: an item changed on one device while it is moved on the
-other can end up in both places (rule 1).
+other can end up in both places (rule 1). A gesture or a rollover that
+then moves one of them into the list that holds the other keeps a single
+version there, by the rule below: the same item, never two with one
+identifier.
 
 ### Merging one item
 
 - Same identifier on both sides: the greater `modified` wins. On a perfect
   tie, the smaller canonical JSON (sorted keys, no spaces) wins. The
   function is symmetric.
+- For a day task, the tie leaves the number out of the canonical JSON,
+  then keeps the higher number. Renumbering does not change `modified`
+  (see "The day"): compared with its number, the renumbered task would
+  get its old number back at the next merge with the version before it,
+  then a third one, and the merge would not be idempotent. A number given
+  by a merge is always the higher, so it stays. *To be validated by
+  VertOurs* (step E4).
 - An item is removed if a trace of its list has `at >= modified`. A trace
   whose item has `modified > at` is dropped: the item was changed after
   it left.
@@ -115,6 +125,10 @@ and at file level `reserve_order_modified` and `tomorrow_order_modified`.
 
 - The base order is that of the version reordered last; on a tie, the
   version whose sequence of identifiers has the smaller canonical JSON.
+  The sequences compared hold the items the merge keeps, not those a
+  trace removes: otherwise a version could win on an item it is about to
+  lose, then lose to the merge's own result, and the next merge would turn
+  the order back. *To be validated by VertOurs* (step E4).
 - The result is the kept items in the base order, then the items the base
   does not know, in the order of the other version.
 - Recurring templates are never reordered: with no reorder time, they
@@ -133,7 +147,7 @@ recent reorder.
   number is still never reused (`SPECIFICATION.md` §2.4), and renumbering
   does not change `modified`.
 - `locked`: the one with the greater `locked_modified`; on a tie, not
-  frozen.
+  frozen, unless both versions are (two identical copies stay frozen).
 - Deletion journal: the union by `(id, deleted_at)`, minus the entries
   whose task is present with `modified > deleted_at` (the deletion was
   undone elsewhere), sorted by `(deleted_at, id)`.
@@ -257,7 +271,9 @@ with what it holds. If the result differs from the file, it is written at
 once, without waiting for a gesture, startup included, pending archives
 first as today. If it is identical, nothing is written: two devices left
 open never bounce writes between them. "Differs" compares the data
-(`Store.to_dict`), not the bytes.
+(`Store.to_dict`), not the bytes. The traces and the deletion journal are
+written in a fixed order, by time, whatever their order in memory: two
+versions holding the same ones are the same data.
 
 A gesture keeps its shape: read again (hence merge), apply, write. The
 refused replay and its toast stay (ADR 0009): the target may have been

@@ -21,6 +21,7 @@ rature/
 │   ├── core/                   Business logic, zero GTK
 │   │   ├── models.py           Task, PreparedTask, ReserveItem, RecurringItem, Deletion, Trace
 │   │   ├── session.py          Rules: add, strike, day rollover
+│   │   ├── merge.py            Merge two versions of the data, item by item
 │   │   ├── recurrence.py       Which recurring templates apply on a date
 │   │   ├── storage.py          XDG paths, atomic JSON writes, archiving
 │   │   ├── migrations.py       Version-to-version migration base
@@ -101,6 +102,20 @@ same items for the merge to recognise. What left the ending day (struck,
 deleted, moved) leaves a trace on the reserve item it would have become.
 The rules are in `docs/adr/0010-merge-across-devices.md`, "A deterministic
 day rollover".
+
+### `core/merge.py`
+Merges two versions of the data, like KeePass: `merge` for the main file,
+`merge_days` for one day, the current one or an archive. Pure: it reads no
+file and no clock, leaves both versions untouched, and gives the same
+result whichever comes first. Each item keeps its latest version unless a
+trace of its list is at least as recent; each list keeps the order of the
+version reordered last; duplicate task numbers are renumbered. A version
+of an older date is first rolled over to the other's date with
+`Session.roll_over_to`; the day it ends comes back with the result, for
+the caller to archive. `purged` drops the file-level traces older than 30
+days before the day's date. The rules are in
+`docs/adr/0010-merge-across-devices.md`; the tests check symmetry,
+idempotence and convergence on random gestures from fixed seeds.
 
 ### `core/storage.py`
 XDG paths, reading, atomic writing, archiving. The atomic-write procedure,
@@ -365,7 +380,9 @@ those of the reserve, Tomorrow and the templates share this one list; an
 archive holds the day's traces only. `order_modified`,
 `reserve_order_modified` and `tomorrow_order_modified` record the last
 real reorder of each list, `locked_modified` the last real freeze or
-unfreeze. All the rules are in `docs/adr/0010-merge-across-devices.md`.
+unfreeze. The traces and the deletion journal are written by time,
+whatever their order in memory. All the rules are in
+`docs/adr/0010-merge-across-devices.md`.
 
 `done_at` and `deleted_at` always carry their UTC offset, see
 `SPECIFICATION.md` §2.7.6. `modified`, `at` and the list times are

@@ -10,8 +10,8 @@ ROADMAP.
   autonome lancée le 3 décembre 2026 à 18 h 40.
 - E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
   E3 FAITE (CI verte sur `2ea7495`).
-- E4 (fusion pure) en cours, avec les points d'attention notés à la fin
-  de la section E3.
+- E4 (fusion pure) écrite et testée, relecture et CI à faire. Puis E5
+  (branchement dans `App`).
 
 ## Étapes
 
@@ -283,6 +283,77 @@ R7). Traité :
   avec Demain à tester
 - à porter en E5 : A6 et A7 dans la spec §3.6 et §3.8, et les chaînes
   d'A7
+
+### E4. Fusion pure : EN COURS (relecture et CI)
+
+Début de l'étape : `aa7a5ac`. Commits : `9975304` (traces et journal des
+suppressions écrits dans un ordre fixe), `4fbc4d2` (une seule tâche par
+identifiant quand elle entre dans la journée ou Demain), `95d28ca`
+(module `core/merge.py` et ses tests).
+
+Fait : `merge(first, second)` pour le fichier principal, `merge_days`
+pour une journée (courante ou archive), `purged` pour les traces de
+niveau fichier (A9 ; l'appel à l'écriture vient en E5). Fonctions pures :
+aucune horloge, entrées intactes (copies), même résultat dans les deux
+sens. Version d'une date plus ancienne : passage du jour jusqu'à la date
+de l'autre (`roll_over_to`), la journée qui se termine revient avec le
+résultat (`Merged.ended`) pour qu'`App` l'archive (E5). Tests :
+`tests/test_core_merge.py` (R3 à R5, partie données de R7, T7, T8 ; T1,
+T2 et T3 sur 60 graines fixes de gestes aléatoires sur deux appareils,
+passages du jour compris ; un test garde-fou vérifie que ces données
+aléatoires touchent toutes les listes et toutes les traces). Contrôle par
+mutation : quatre règles dégradées une à une (départage des tâches,
+départage de l'ordre, renumérotation, survie à une trace d'égale date),
+chacune fait échouer des tests.
+
+Pas d'entrée au CHANGELOG : rien ne change pour l'utilisateur tant que la
+fusion n'est pas branchée (E5 l'ajoutera). Les deux commits sur
+`session.py` et `storage.py` ne changent rien de visible non plus.
+
+DÉCISIONS À VALIDER :
+
+- **Égalité d'ordre : on compare les suites d'identifiants gardés**, pas
+  toutes celles de chaque version (R4 dit « la suite d'identifiants »
+  sans préciser). Option écartée : comparer les suites complètes ; une
+  version peut alors gagner grâce à un élément qu'une trace retire, puis
+  perdre contre le résultat lui-même : la fusion suivante inverse l'ordre,
+  T2 échoue (contre-exemple dans
+  `test_an_order_tie_compares_the_items_kept_not_those_removed`)
+- **Égalité de date pour une tâche du jour : JSON canonique sans le
+  numéro, puis le plus grand numéro.** La renumérotation (D5, R5) ne
+  change pas `modified` ; avec le numéro dans le JSON, la tâche renumérotée
+  reprend son ancien numéro à la fusion suivante avec la version d'avant,
+  puis en reçoit un troisième : T2 échoue (22 tests aléatoires sur 180 en
+  échec quand on retire cette règle). Option écartée : dater la
+  renumérotation, contraire à R5
+- **Figer à date égale** : « non figée » (A3) lu comme « en cas de
+  désaccord » ; deux versions figées à la même date restent figées,
+  sinon `merge(a, a) != a` pour une journée figée
+- **Une seule version par identifiant en entrant dans la journée ou
+  Demain** (`move_to_today`, `move_to_tomorrow`, étape 7 du passage du
+  jour), par la règle de R3, comme la réserve depuis E3. Relevé par la
+  relecture d'E3. Option écartée : deux tâches de même identifiant dans une
+  liste (les gestes n'atteignent que la première, la fusion suivante les
+  réunit de toute façon)
+- **Traces et journal des suppressions écrits dans un ordre fixe** (par
+  date, puis liste, puis identifiant ; journal par `(deleted_at, id)`,
+  comme R5) : leur ordre en mémoire suit les gestes, différent d'un PC à
+  l'autre. Nécessaire à T2 et à « diffère » de R9. Option écartée : ne
+  trier qu'à la fusion (un fichier fraîchement écrit différerait de sa
+  propre fusion)
+
+Limites relevées, non traitées (règle 1 respectée, doublon sans perte) :
+
+- rattrapage sur plusieurs jours : une tâche préparée plus de deux jours
+  avant la journée qui se termine sur l'autre PC n'y laisse pas de trace
+  de journée (marge d'A4) ; si ce PC rattrape directement, elle peut se
+  retrouver dans sa journée et, renvoyée en réserve sur l'autre, dans la
+  réserve. Le cas récent est testé
+  (`test_a_rollover_on_both_devices_and_a_catch_up_agree`)
+- la renumérotation ne regarde que les tâches présentes, pas le journal
+  des suppressions : une suppression annulée plus tard peut redonner un
+  numéro déjà pris par une tâche de l'autre PC (rare : deux ajouts au même
+  numéro, dont l'un supprimé puis rétabli)
 
 ### E7. Issue #235 : FAITE
 
