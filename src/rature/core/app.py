@@ -687,9 +687,10 @@ class App:
         """
         memory = Store.from_session(self.session)
         merged = merge(mine, fresh)
-        changed = changes(memory, merged.store)
-        if changed:
-            # docs/adr/0010, "Technical log": counts only, never a text.
+        if merged.store.to_dict() != memory.to_dict():
+            # docs/adr/0010, "Technical log": counts only, never a text. A
+            # merge that only reorders or freezes logs zeros.
+            changed = changes(memory, merged.store)
             _logger.info(
                 "merged the data file: %d added, %d removed, %d replaced, "
                 "%d renumbered",

@@ -63,9 +63,6 @@ class Changes:
     replaced: int = 0
     renumbered: int = 0
 
-    def __bool__(self) -> bool:
-        return any((self.added, self.removed, self.replaced, self.renumbered))
-
 
 def changes(before: Store, after: Store) -> Changes:
     """What turned ``before`` into ``after``, item by item, list by list.

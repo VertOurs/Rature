@@ -195,6 +195,26 @@ def test_a_merge_is_logged_with_counts_and_no_text(
     assert "from the" not in caplog.text
 
 
+def test_a_merge_that_only_reorders_is_logged_too(
+    data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    laptop = _device(data_dir)
+    first = laptop.add("first")
+    second = laptop.add("second")
+    desktop = App.open(data_dir, clock=_on(MONDAY, 11))
+    desktop.move_before(second.id, first.id)
+    laptop.clock = _on(MONDAY, 12)
+
+    with caplog.at_level(logging.INFO, logger="rature.core.app"):
+        laptop.catch_up()
+
+    assert [task.text for task in laptop.session.day.tasks] == ["second", "first"]
+    assert (
+        "merged the data file: 0 added, 0 removed, 0 replaced, 0 renumbered"
+        in caplog.text
+    )
+
+
 def test_a_merge_that_changes_nothing_logs_nothing(
     data_dir: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

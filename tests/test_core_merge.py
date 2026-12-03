@@ -23,7 +23,7 @@ import pytest
 
 from rature.core import merge as merge_module
 from rature.core import models
-from rature.core.merge import Merged, merge, merge_days, purged
+from rature.core.merge import Changes, Merged, changes, merge, merge_days, purged
 from rature.core.models import (
     EPOCH,
     PreparedTask,
@@ -762,3 +762,38 @@ def test_the_merge_module_reads_no_clock() -> None:
     source = inspect.getsource(merge_module)
     assert "now(" not in source
     assert "today(" not in source
+
+
+# R11: what the technical log counts.
+
+
+def test_changes_counts_each_kind_of_change_by_item() -> None:
+    before = _store(
+        day=Day(
+            date=MONDAY,
+            counter=6,
+            tasks=[
+                _task("a", 1, MORNING),
+                _task("b", 2, MORNING),
+                _task("c", 3, MORNING),
+                _task("e", 5, MORNING),
+            ],
+        ),
+        reserve=[ReserveItem(id="r", text="fix", created=MONDAY, modified=MORNING)],
+    )
+    after = _store(
+        day=Day(
+            date=MONDAY,
+            counter=8,
+            tasks=[
+                _task("b", 6, MORNING),
+                _task("c", 3, NOON, text="call back"),
+                _task("e", 7, NOON, text="call later"),
+                _task("d", 4, NOON),
+            ],
+        )
+    )
+
+    assert changes(before, after) == Changes(
+        added=1, removed=2, replaced=2, renumbered=1
+    )
