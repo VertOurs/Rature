@@ -18,9 +18,9 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   recurring task now records when it last changed, and an item that
   leaves a list by a gesture leaves a trace there (a deleted day task is
   traced by the deletion journal it already had). Opening a version 4
-  file migrates it, after the
-  usual backup. Nothing changes on screen, and a version 4 build refuses
-  to write a version 5 file: update every device on the same day.
+  file migrates it, after the usual backup. Nothing changes on screen,
+  and a version 4 build refuses to write a version 5 file: update every
+  device on the same day.
 
 ## [2.3.0] - 2026-11-17
 

@@ -19,7 +19,7 @@ belong in `core/`. The reasoning and its consequences are in
 rature/
 ├── src/rature/
 │   ├── core/                   Business logic, zero GTK
-│   │   ├── models.py           Task, ReserveItem, RecurringItem, Deletion
+│   │   ├── models.py           Task, PreparedTask, ReserveItem, RecurringItem, Deletion, Trace
 │   │   ├── session.py          Rules: add, strike, day rollover
 │   │   ├── recurrence.py       Which recurring templates apply on a date
 │   │   ├── storage.py          XDG paths, atomic JSON writes, archiving
@@ -131,7 +131,8 @@ is 1 January 1970, UTC, written as fixed text, and every trace list is
 empty: two devices migrating the same file get the same bytes. Archive
 files go through the same chain; they carry no `recurring`, `reserve` or
 `tomorrow` key, so only their tasks and deletion entries change, version 4
-only bumps their number, and version 5 adds the day's fields alone.
+only bumps their number, and version 5 adds the day's fields and each
+task's `modified`.
 
 ### `core/app.py`
 `App` coordinates a `Session` with `storage` behind a single injectable
@@ -262,27 +263,38 @@ chose (`SPECIFICATION.md` §3.17).
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "date": "2026-08-24",
   "counter": 12,
   "locked": false,
+  "order_modified": "2026-08-24T08:10:00.250000+00:00",
+  "locked_modified": "1970-01-01T00:00:00+00:00",
   "tasks": [
     {"id": "uuid", "num": 1, "text": "...", "done": true,
      "done_at": "2026-08-24T14:32:07+02:00",
      "origin": "day|reserve|recurring",
      "source_id": null, "source_created": null, "template_id": null,
-     "priority": false}
+     "priority": false, "modified": "2026-08-24T12:32:07.125000+00:00"}
   ],
   "reserve": [
-    {"id": "uuid", "text": "...", "created": "2026-08-20", "priority": false}
+    {"id": "uuid", "text": "...", "created": "2026-08-20", "priority": false,
+     "modified": "2026-08-20T17:02:11.500000+00:00"}
   ],
+  "reserve_order_modified": "1970-01-01T00:00:00+00:00",
   "tomorrow": [
     {"id": "uuid", "text": "...", "origin": "day|reserve",
-     "source_id": null, "source_created": null, "priority": false}
+     "source_id": null, "source_created": null, "priority": false,
+     "modified": "2026-08-24T15:00:42.000750+00:00"}
   ],
+  "tomorrow_order_modified": "1970-01-01T00:00:00+00:00",
   "recurring": [
     {"id": "uuid", "text": "...", "weekdays": [0,1,2,3,4],
-     "every_other_week_from": null}
+     "every_other_week_from": null,
+     "modified": "1970-01-01T00:00:00+00:00"}
+  ],
+  "removed": [
+    {"id": "uuid", "list": "day|reserve|tomorrow|recurring",
+     "at": "2026-08-24T09:15:00+00:00"}
   ],
   "deletions": [
     {"id": "uuid", "num": 4, "text": "...", "origin": "day", "index": 1,
@@ -305,10 +317,13 @@ Task fields:
 | `source_created` | `created` date of the originating reserve item, copied at draw time, `null` otherwise. Read back at rollover to restore the item with its original date. Same constraint as `source_id` |
 | `template_id` | uuid of the originating recurring template, `null` otherwise |
 | `priority` | a visual marker only, never an order or a number. Reserve items carry it too, and it moves with the task through draws, send-backs and the rollover, see `SPECIFICATION.md` §2.5 and §2.7.8 |
+| `modified` | when the task last changed, in UTC to the microsecond. Reserve items, prepared tasks and recurring templates carry it too. The merge across devices keeps the most recent version of an item (`docs/adr/0010-merge-across-devices.md`) |
 
 A `deletions` entry adds two fields to the task fields of the same name
 (`id`, `num`, `text`, `origin`, `source_id`, `source_created`,
-`template_id`, plus `deleted_at`):
+`template_id`, plus `deleted_at`). It has no `modified`: its `deleted_at`
+is the trace of the deletion, and undoing it dates the restored task after
+it:
 
 | Field | Role |
 |---|---|
@@ -334,8 +349,18 @@ alternation across 53-week years, see `SPECIFICATION.md` §2.7.7. Only
 `core/recurrence.py` knows that rule; `App` computes the Monday from the
 reference date, the interface only sends a `Cadence`.
 
+`removed` holds the traces of the items that left a list, each naming
+its list, so that a merge never brings a removed item back. The day's
+keys sit at the top level of the main file, so the day's own traces and
+those of the reserve, Tomorrow and the templates share this one list; an
+archive holds the day's traces only. `order_modified`,
+`reserve_order_modified` and `tomorrow_order_modified` record the last
+real reorder of each list, `locked_modified` the last real freeze or
+unfreeze. All the rules are in `docs/adr/0010-merge-across-devices.md`.
+
 `done_at` and `deleted_at` always carry their UTC offset, see
-`SPECIFICATION.md` §2.7.6. The `created` field of reserve items and the
+`SPECIFICATION.md` §2.7.6. `modified`, `at` and the list times are
+always written in UTC. The `created` field of reserve items and the
 `source_created` field of tasks stay plain dates, no time.
 
 `deletions` is the deletion journal of `SPECIFICATION.md` §2.2. It keeps
