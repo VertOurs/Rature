@@ -291,6 +291,32 @@ Traitement, deuxième session :
   validation v5 accepte alors (sans perte réelle : aucune version de
   Rature n'a écrit ces clés en version 4)
 
+Deuxième relecture d'E2 (sous-agent neuf, deuxième session) : aucun
+bloquant, les « à corriger » de la première sont jugés traités. Deux
+nouveaux « à corriger », traités :
+
+- la règle du retour dans Demain n'avait aucun test (remplacer `_enter`
+  par l'horloge laissait passer tous les tests) : test ajouté
+- la section « Data model » de `docs/ARCHITECTURE.md` décrivait encore la
+  version 4 : exemple JSON en version 5, `modified`, `removed`, dates de
+  liste, entrée de suppression sans `modified`
+
+Détails traités : ligne de `models.py` dans l'arborescence
+d'`ARCHITECTURE.md`, « version 5 adds the day's fields alone » corrigé
+(les tâches d'une archive gagnent aussi `modified`), retour à la ligne du
+CHANGELOG, `STATE.md`. Détails non traités :
+
+- `Session` retire l'élément avant de construire sa trace : un `now` sans
+  décalage lèverait l'erreur après le retrait. `App` ne peut pas le
+  déclencher (son horloge porte toujours un décalage)
+- `Store.from_dict` relit les traces de la journée deux fois, et
+  `Store.to_dict` appelle `utc()` en double de `__post_init__` : sans
+  effet
+- la priorité transmise par un doublon au passage du jour ne date pas
+  l'item (A3) : **à faire en E3**
+- deux lectures d'horloge par geste dans `App`, aucun test `App` sur
+  l'horloge de `modified` : à revoir en E5
+
 ## Idées
 
 - Purger les traces de niveau fichier aussi à l'écriture : sur un seul
