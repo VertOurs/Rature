@@ -340,26 +340,27 @@ def _fail_next_save(app: App, monkeypatch: pytest.MonkeyPatch, text: str) -> Non
             app.add(text)
 
 
-def test_fresh_data_replacing_an_unsaved_gesture_leaves_a_warning(
-    data_dir: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+def test_an_unsaved_gesture_is_merged_with_fresh_data(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # docs/adr/0010 (R9): fresh data is merged with memory, never put in its
+    # place, so a gesture whose write failed reaches the file with the next.
     laptop = _device(data_dir)
     laptop.add("from the laptop")
-    _fail_next_save(laptop, monkeypatch, "secret, never saved")
+    _fail_next_save(laptop, monkeypatch, "kept in memory")
     _device(data_dir).add("from the desktop")
 
-    with caplog.at_level(logging.WARNING, logger="rature.core.app"):
-        laptop.add("second from the laptop")
+    laptop.add("second from the laptop")
 
-    assert "could not be saved" in caplog.text
-    assert "secret" not in caplog.text
-    assert [task.text for task in load(data_dir=data_dir).day.tasks] == [
-        "from the laptop",
+    tasks = load(data_dir=data_dir).day.tasks
+    assert sorted(task.text for task in tasks) == [
         "from the desktop",
+        "from the laptop",
+        "kept in memory",
         "second from the laptop",
     ]
+    assert len({task.num for task in tasks}) == len(tasks)
+    assert not laptop.write_failed
 
 
 def test_an_unsaved_gesture_survives_on_an_unchanged_file(
@@ -382,7 +383,9 @@ def test_an_unsaved_gesture_survives_on_an_unchanged_file(
     ]
 
 
-def test_pending_archives_of_replaced_data_are_dropped(data_dir: Path) -> None:
+def test_a_pending_archive_merges_with_the_one_written_elsewhere(
+    data_dir: Path,
+) -> None:
     laptop = _device(data_dir)
     laptop.add("from the laptop")
     desktop = _device(data_dir, TUESDAY)

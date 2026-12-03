@@ -51,6 +51,72 @@ class Merged:
     ended: Day | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class Changes:
+    """What a merge changed in one version, counted by item (docs/adr/0010).
+
+    For the technical log: numbers only, never the text of a task.
+    """
+
+    added: int = 0
+    removed: int = 0
+    replaced: int = 0
+    renumbered: int = 0
+
+    def __bool__(self) -> bool:
+        return any((self.added, self.removed, self.replaced, self.renumbered))
+
+
+def changes(before: Store, after: Store) -> Changes:
+    """What turned ``before`` into ``after``, item by item, list by list.
+
+    A day task whose number alone changed is renumbered; any other change
+    to an item replaces it.
+    """
+    old, new = _items_by_list(before), _items_by_list(after)
+    replaced = renumbered = 0
+    for key in old.keys() & new.keys():
+        was, now = old[key].to_dict(), new[key].to_dict()
+        if was == now:
+            continue
+        if was.pop("num", None) != now.pop("num", None) and was == now:
+            renumbered += 1
+        else:
+            replaced += 1
+    return Changes(
+        added=len(new.keys() - old.keys()),
+        removed=len(old.keys() - new.keys()),
+        replaced=replaced,
+        renumbered=renumbered,
+    )
+
+
+def latest_time(store: Store) -> datetime:
+    """The latest time ``store`` holds: items, traces, reorders, freezing.
+
+    docs/adr/0010: Rature notes a time from more than 5 minutes in its
+    future, the sign of a device clock set wrong.
+    """
+    day = store.day
+    items: list[Dated] = [*day.tasks, *store.reserve, *store.tomorrow]
+    items += store.recurring
+    times = [item.modified for item in items]
+    times += [trace.at for trace in day.removed + store.removed]
+    times += [day.order_modified, day.locked_modified]
+    times += [store.reserve_order_modified, store.tomorrow_order_modified]
+    return max(times)
+
+
+def _items_by_list(store: Store) -> dict[tuple[TraceList, str], Dated]:
+    lists: list[tuple[TraceList, list[Any]]] = [
+        (TraceList.DAY, store.day.tasks),
+        (TraceList.RESERVE, store.reserve),
+        (TraceList.TOMORROW, store.tomorrow),
+        (TraceList.RECURRING, store.recurring),
+    ]
+    return {(scope, item.id): item for scope, items in lists for item in items}
+
+
 def merge(first: Store, second: Store) -> Merged:
     """The merge of two versions of the main file (docs/adr/0010).
 

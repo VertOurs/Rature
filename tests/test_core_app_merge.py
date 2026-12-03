@@ -9,15 +9,18 @@ archives that merge instead of being overwritten.
 
 from __future__ import annotations
 
+import logging
 import shutil
 from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from rature.core import storage
 from rature.core.app import App
-from rature.core.models import Origin, Task
+from rature.core.models import Origin, Task, Trace, TraceList
 from rature.core.session import Day
-from rature.core.storage import load_archive
+from rature.core.storage import load, load_archive
 
 PARIS = timezone(timedelta(hours=2))
 MONDAY = date(2026, 8, 24)
@@ -25,8 +28,8 @@ TUESDAY = date(2026, 8, 25)
 FORMATS = Path(__file__).parent / "data" / "formats"
 
 
-def _on(day: date, hour: int = 10):
-    return lambda: datetime(day.year, day.month, day.day, hour, 0, tzinfo=PARIS)
+def _on(day: date, hour: int = 10, minute: int = 0):
+    return lambda: datetime(day.year, day.month, day.day, hour, minute, tzinfo=PARIS)
 
 
 def _device(data_dir: Path, day: date = MONDAY) -> App:
@@ -35,6 +38,246 @@ def _device(data_dir: Path, day: date = MONDAY) -> App:
 
 def _texts(day: Day) -> list[str]:
     return sorted(task.text for task in day.tasks)
+
+
+def _main_bytes(data_dir: Path) -> bytes:
+    return (data_dir / "data.json").read_bytes()
+
+
+def _count_writes(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    writes: list[int] = []
+    real_save = storage.save
+
+    def counting(*args: object, **kwargs: object) -> str:
+        writes.append(1)
+        return real_save(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(storage, "save", counting)
+    return writes
+
+
+def _overwritten(data_dir: Path) -> App:
+    """A laptop whose last gesture the sync tool overwrote with the desktop's.
+
+    The desktop wrote from what it read before that gesture: the file holds
+    "from the desktop", the laptop's memory "overwritten on the way".
+    """
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    desktop = _device(data_dir)
+    before = _main_bytes(data_dir)
+    laptop.clock = _on(MONDAY, 11)
+    laptop.add("overwritten on the way")
+    (data_dir / "data.json").write_bytes(before)
+    desktop.clock = _on(MONDAY, 12)
+    desktop.add("from the desktop")
+    laptop.clock = _on(MONDAY, 13)
+    return laptop
+
+
+# Reading merges (docs/adr/0010, "When the merge writes", R9).
+
+
+def test_a_strike_the_sync_tool_overwrote_comes_back(data_dir: Path) -> None:
+    # T4, the scenario of 1 December: a task struck on one device, the file
+    # overwritten by the other's; after the merge, the task is struck.
+    laptop = _device(data_dir)
+    plumber = laptop.add("call the plumber")
+    desktop = _device(data_dir)
+    before = _main_bytes(data_dir)
+    laptop.clock = _on(MONDAY, 11)
+    laptop.strike(plumber.id)
+    (data_dir / "data.json").write_bytes(before)
+    desktop.clock = _on(MONDAY, 12)
+    desktop.add("buy stamps")
+    laptop.clock = _on(MONDAY, 13)
+
+    laptop.catch_up()
+
+    expected = [("call the plumber", True), ("buy stamps", False)]
+    stored = load(data_dir=data_dir).day.tasks
+    assert [(task.text, task.done) for task in stored] == expected
+    assert [(task.text, task.done) for task in laptop.session.day.tasks] == expected
+    assert laptop.take_reloaded()
+
+
+def test_a_merge_written_at_once_keeps_every_task(data_dir: Path) -> None:
+    laptop = _overwritten(data_dir)
+
+    laptop.catch_up()
+
+    assert _texts(load(data_dir=data_dir).day) == [
+        "from the desktop",
+        "from the laptop",
+        "overwritten on the way",
+    ]
+    assert sorted(task.num for task in laptop.session.day.tasks) == [1, 2, 3]
+
+
+def test_a_merge_equal_to_the_file_writes_nothing(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # T11: the laptop holds nothing the desktop's file lacks.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    _device(data_dir).add("from the desktop")
+    writes = _count_writes(monkeypatch)
+
+    laptop.catch_up()
+
+    assert writes == []
+    assert _texts(laptop.session.day) == ["from the desktop", "from the laptop"]
+
+
+def test_two_open_devices_settle_after_one_exchange(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # T11: no back and forth between two devices left open.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    desktop = _device(data_dir)
+    before = _main_bytes(data_dir)
+    laptop.add("overwritten on the way")
+    (data_dir / "data.json").write_bytes(before)
+    desktop.add("from the desktop")
+    laptop.catch_up()
+    writes = _count_writes(monkeypatch)
+
+    desktop.catch_up()
+    laptop.catch_up()
+    desktop.catch_up()
+
+    assert writes == []
+    assert laptop.session.day.tasks == desktop.session.day.tasks
+
+
+def test_a_merge_that_cannot_be_written_stays_and_is_tried_again(
+    data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # A6: as a gesture's failed write, and the next read tries again.
+    laptop = _overwritten(data_dir)
+
+    def disk_full(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch, caplog.at_level(logging.WARNING):
+        patch.setattr(storage, "save", disk_full)
+        laptop.catch_up()
+        assert laptop.write_failed
+        laptop.catch_up()
+    assert caplog.text.count("could not write the merged data") == 1
+    assert len(laptop.session.day.tasks) == 3
+    assert len(load(data_dir=data_dir).day.tasks) == 2
+
+    laptop.catch_up()
+
+    assert not laptop.write_failed
+    assert len(load(data_dir=data_dir).day.tasks) == 3
+
+
+def test_a_merge_is_logged_with_counts_and_no_text(
+    data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # R11: one INFO line per merge that changes something.
+    laptop = _overwritten(data_dir)
+
+    with caplog.at_level(logging.INFO, logger="rature.core.app"):
+        laptop.catch_up()
+
+    assert (
+        "merged the data file: 1 added, 0 removed, 0 replaced, 0 renumbered"
+        in caplog.text
+    )
+    assert "from the" not in caplog.text
+
+
+def test_a_merge_that_changes_nothing_logs_nothing(
+    data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    before = _main_bytes(data_dir)
+    (data_dir / "data.json").write_bytes(before + b"\n")
+
+    with caplog.at_level(logging.INFO, logger="rature.core.app"):
+        assert laptop.reread()
+
+    assert "merged the data file" not in caplog.text
+
+
+@pytest.mark.parametrize(("minute", "noted"), [(4, False), (6, True)])
+def test_a_time_from_the_future_is_noted(
+    data_dir: Path, caplog: pytest.LogCaptureFixture, *, minute: int, noted: bool
+) -> None:
+    # docs/adr/0010: more than 5 minutes ahead, the sign of a clock set wrong.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    App.open(data_dir, clock=_on(MONDAY, 10, minute)).add("from ahead")
+
+    with caplog.at_level(logging.WARNING, logger="rature.core.app"):
+        laptop.catch_up()
+
+    assert ("time in the future" in caplog.text) is noted
+
+
+@pytest.mark.parametrize(("days", "kept"), [(30, True), (31, False)])
+def test_a_trace_leaves_the_file_thirty_days_after_its_date(
+    data_dir: Path, *, days: int, kept: bool
+) -> None:
+    # A9: the file-level traces are purged at every write, from the date of
+    # the day written.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    old = Trace(id="old", list=TraceList.RESERVE, at=datetime(2026, 8, 24, tzinfo=UTC))
+    laptop.session.removed.append(old)
+    laptop.clock = _on(MONDAY + timedelta(days=days))
+    laptop.ensure_day()
+
+    laptop.add("a month later")
+
+    assert (old in load(data_dir=data_dir).removed) is kept
+
+
+def test_a_deletion_the_other_device_overrode_leaves_the_undo_stack(
+    data_dir: Path,
+) -> None:
+    # SPECIFICATION.md §3.2: only entries still in the journal can be undone.
+    laptop = _device(data_dir)
+    plumber = laptop.add("call the plumber")
+    desktop = _device(data_dir)
+    before = _main_bytes(data_dir)
+    laptop.clock = _on(MONDAY, 11)
+    laptop.delete(plumber.id)
+    assert laptop.can_undo
+    (data_dir / "data.json").write_bytes(before)
+    desktop.clock = _on(MONDAY, 12)
+    desktop.strike(plumber.id)
+
+    laptop.catch_up()
+
+    assert [task.text for task in laptop.session.day.tasks] == ["call the plumber"]
+    assert not laptop.can_undo
+
+
+def test_a_task_back_from_tomorrow_leaves_the_undo_stack(data_dir: Path) -> None:
+    laptop = _device(data_dir)
+    plumber = laptop.add("call the plumber")
+    desktop = _device(data_dir)
+    before = _main_bytes(data_dir)
+    laptop.clock = _on(MONDAY, 11)
+    laptop.delete(plumber.id)
+    (data_dir / "data.json").write_bytes(before)
+    desktop.clock = _on(MONDAY, 12)
+    desktop.move_to_tomorrow(plumber.id)
+    laptop.clock = _on(MONDAY, 13)
+    laptop.catch_up()
+    assert laptop.can_undo
+
+    laptop.move_to_today(plumber.id)
+
+    assert not laptop.can_undo
 
 
 # Archives (docs/adr/0010, "Two versions at different dates", A5).
@@ -115,3 +358,54 @@ def test_a_second_archive_set_aside_keeps_the_first(data_dir: Path) -> None:
 
 def test_no_archive_on_disk_is_nothing_to_merge(data_dir: Path) -> None:
     assert storage.archived_day(MONDAY, data_dir=data_dir) is None
+
+
+def test_a_failed_change_the_file_already_holds_lifts_the_failure(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The other device made the same change later: nothing lives only in
+    # memory any more, and nothing is written.
+    laptop = _device(data_dir)
+    plumber = laptop.add("call the plumber")
+    desktop = _device(data_dir)
+    laptop.clock = _on(MONDAY, 11)
+
+    def disk_full(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", disk_full)
+        with pytest.raises(OSError, match="disk full"):
+            laptop.strike(plumber.id)
+    assert laptop.write_failed
+    desktop.clock = _on(MONDAY, 12)
+    desktop.strike(plumber.id)
+    writes = _count_writes(monkeypatch)
+
+    laptop.catch_up()
+
+    assert not laptop.write_failed
+    assert writes == []
+    assert laptop.session.day.tasks[0].done
+
+
+def test_a_day_the_merge_ends_joins_the_archives_waiting(data_dir: Path) -> None:
+    # docs/adr/0010, "Two versions at different dates": the laptop's
+    # Tuesday ends with the desktop's Wednesday, behind its own Monday.
+    wednesday = TUESDAY + timedelta(days=1)
+    laptop = _device(data_dir)
+    laptop.add("monday on the laptop")
+    desktop = _device(data_dir, wednesday)
+    laptop.clock = _on(TUESDAY)
+    laptop.ensure_day()
+    desktop.add("wednesday on the desktop")
+    laptop.clock = _on(wednesday)
+    laptop.catch_up()
+
+    laptop.add("wednesday on the laptop")
+
+    assert laptop.take_written_archives() == [MONDAY, TUESDAY]
+    assert _texts(load(data_dir=data_dir).day) == [
+        "wednesday on the desktop",
+        "wednesday on the laptop",
+    ]

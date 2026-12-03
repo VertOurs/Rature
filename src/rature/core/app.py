@@ -15,11 +15,11 @@ import logging
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from rature.core import export, recurrence, search, stats, storage
-from rature.core.merge import merge_days
+from rature.core.merge import changes, latest_time, merge, merge_days, purged
 from rature.core.migrations import FutureVersionError
 from rature.core.models import PreparedTask, RecurringItem, ReserveItem, Task
 
@@ -33,6 +33,10 @@ from rature.core.session import Day, LockedError, Session, reference_date
 from rature.core.storage import Store
 
 _logger = logging.getLogger(__name__)
+
+# docs/adr/0010, "A modification time per item": how far in this device's
+# future a time can be before the technical log notes it.
+_CLOCK_TOLERANCE = timedelta(minutes=5)
 
 
 class StartupOutcome(enum.Enum):
@@ -281,6 +285,9 @@ class App:
         self._fingerprint: str | None = None
         # A write failed and its change lives only in memory (§2.9).
         self._write_failed = False
+        # The failed write was a merge's, outside a gesture: the next read
+        # tries it again (docs/adr/0010, "When the merge writes").
+        self._merge_unsaved = False
         # Fresh data replaced memory since take_reloaded last ran.
         self._reloaded = False
         # Identifiers of this device's deletions since launch, most recent
@@ -558,6 +565,9 @@ class App:
         # writes only what is still missing, and a failed archive stops
         # everything after it.
         self._write_failed = True
+        # docs/adr/0010 and A9: the file-level traces are purged at every
+        # write, from the date of the day written, never from the clock.
+        self.session.removed = purged(self.session.removed, self.session.day.date)
         while self._pending_archives:
             day = self._pending_archives[0]
             _write_archive(day, self.data_dir, create_data_dir=not self._chosen)
@@ -569,6 +579,7 @@ class App:
             create_data_dir=not self._chosen,
         )
         self._write_failed = False
+        self._merge_unsaved = False
         self._look_for_conflict_copies()
 
     def _look_for_conflict_copies(self) -> None:
@@ -586,9 +597,13 @@ class App:
         return self._conflict_copies
 
     def reread(self) -> bool:
-        """Read the main file again, and take what changed (§2.9).
+        """Read the main file again, and merge what changed (§2.9).
 
-        Writes nothing but the backup any load makes of an older format.
+        docs/adr/0010, "When the merge writes": a changed file is merged
+        with memory, and the result written at once if it differs from the
+        file, pending archives first. A failed write of the merge keeps it
+        in memory and sets write_failed, as after a gesture; the next read
+        tries again, the file changed or not.
 
         Returns whether the file changed. An unchanged file leaves memory
         alone, a due rollover included: the gesture applies to the day on
@@ -611,20 +626,72 @@ class App:
             raise DataFileMissingError(path) from error
         digest = storage.fingerprint(content)
         if digest == self._fingerprint:
+            if self._merge_unsaved:
+                self._write_merge()
             return False
-        store = _parse(content, self.data_dir)
-        if self._write_failed:
-            # SPECIFICATION.md §2.9, known limits.
-            _logger.warning("fresh data replaced a change that could not be saved")
-        self._write_failed = False
-        self.session = store.into_session()
+        self._merge_in(_parse(content, self.data_dir), digest)
+        return True
+
+    def _merge_in(self, fresh: Store, digest: str) -> None:
+        """Merge the file's data into memory (docs/adr/0010), writing if needed."""
+        memory = Store.from_session(self.session)
+        merged = merge(memory, fresh)
+        changed = changes(memory, merged.store)
+        if changed:
+            # docs/adr/0010, "Technical log": counts only, never a text.
+            _logger.info(
+                "merged the data file: %d added, %d removed, %d replaced, "
+                "%d renumbered",
+                changed.added,
+                changed.removed,
+                changed.replaced,
+                changed.renumbered,
+            )
+        latest = latest_time(fresh)
+        if latest > self.clock() + _CLOCK_TOLERANCE:
+            _logger.warning("the data file holds a time in the future: %s", latest)
+        if merged.ended is not None:
+            self._add_pending_archive(merged.ended)
+        self.session = merged.store.into_session()
         self._fingerprint = digest
-        self._pending_archives.clear()
+        self._filter_undo_stack()
+        self._reloaded = True
+        # docs/adr/0010, "When the merge writes": compared on the data, not
+        # on the bytes. A merge equal to the file writes nothing, which ends
+        # the back and forth between two open devices; with no archive left
+        # to write, nothing then lives only in memory.
+        if merged.store.to_dict() != fresh.to_dict() or self._merge_unsaved:
+            self._write_merge()
+        elif not self._pending_archives:
+            self._write_failed = False
+        self.ensure_day()
+
+    def _write_merge(self) -> None:
+        # docs/adr/0010, "When the merge writes": a failed write outside a
+        # gesture is a gesture's failed write (§3.6 situation 3), never a
+        # reason to stop: the merge stays in memory, write_failed shows the
+        # banner, and the next read tries again.
+        try:
+            self._save()
+        except OSError:
+            if not self._merge_unsaved:
+                _logger.warning("could not write the merged data in %s", self.data_dir)
+            self._merge_unsaved = True
+
+    def _add_pending_archive(self, day: Day) -> None:
+        """Keep ``day`` to archive, merged with a pending day of its date."""
+        for index, pending in enumerate(self._pending_archives):
+            if pending.date == day.date:
+                self._pending_archives[index] = merge_days(pending, day)
+                return
+        self._pending_archives.append(day)
+        self._pending_archives.sort(key=lambda pending: pending.date)
+
+    def _filter_undo_stack(self) -> None:
+        # SPECIFICATION.md §3.2: only entries still in the journal can be
+        # undone. A merge, or a task back in the day, can take one out.
         journal = {entry.id for entry in self.session.day.deletions}
         self._undo_stack = [item for item in self._undo_stack if item in journal]
-        self._reloaded = True
-        self.ensure_day()
-        return True
 
     def examine(self, folder: Path) -> FolderPreview:
         """What joining folder would do, writing nothing (§3.17).
@@ -765,8 +832,9 @@ class App:
     def catch_up(self) -> None:
         """Take what changed elsewhere and a due rollover, on return of focus.
 
-        Writes nothing, like the timer (§3.1): an unchanged file with no
-        rollover due leaves memory untouched, so nothing needs rebuilding.
+        Writes only a merge that differs from the file (docs/adr/0010): an
+        unchanged file with no rollover due leaves memory untouched, so
+        nothing needs rebuilding, and a due rollover waits for a gesture.
         """
         self.reread()
         self.ensure_day()
@@ -811,6 +879,7 @@ class App:
             self.session = fresh
             _logger.info("a gesture no longer applies to the fresh data")
             raise GestureRefusedError from error
+        self._filter_undo_stack()
         self._save()
         return result
 
