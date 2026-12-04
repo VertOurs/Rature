@@ -911,7 +911,23 @@ lançable ici (SDK GNOME absent) : la CI tranche.
   `tests/test_core_overwriting_sync.py`.
 - **Par mutation** : 24 règles dégradées une à une (`merge.py`,
   `session.py`, `app.py`, `storage.py`). 20 tuées par les tests existants,
-  2 non applicables (motif ambigu), 2 survivantes : voir E5.
+  2 non applicables (motif ambigu), 2 survivantes, toutes deux dans
+  `app.py` : la fusion d'une archive en attente (à corriger, corrigé) et
+  la borne des 5 minutes (détail, non traité), voir E5.
+- **Mutations lancées d'abord contre le seul nouveau test de propriété**,
+  puis contre la suite complète : six règles. Quatre échouent dans le
+  nouveau test (copie privée débranchée, mémoire remplacée, trace qui
+  retire toujours, tâches préparées qui n'entrent plus dans la journée).
+  Deux y survivent et sont tuées par la suite complète, donc classées
+  « rien à corriger » : écrire même quand la fusion égale le fichier
+  (7 tests en échec, dont
+  `test_a_merge_equal_to_the_file_writes_nothing` et
+  `test_two_open_devices_settle_after_one_exchange` : réécrire des octets
+  identiques ne se voit pas dans un test qui compare des fichiers), et le
+  départage de deux entrées du journal des suppressions de même clé
+  (2 tests en échec, dont
+  `test_two_entries_of_one_deletion_that_differ_keep_one` : des gestes
+  réels ne produisent jamais deux entrées de même clé qui diffèrent).
 
 ### Seule perte trouvée : les archives (limite de D6, plus large que décrite)
 
