@@ -77,6 +77,12 @@ jobs:
       # Installs the Flutter SDK, the JDK and the Android SDK it needs.
       # Without a keystore, the release APK is signed with the debug key.
       - run: flet build apk --yes --verbose
+      # Git ignores what stage.py copies: check that the build took it.
+      - name: The build packaged core and the catalogues
+        run: |
+          find build/python-app -maxdepth 2 | sort
+          find build/python-app -path '*/rature/core/app.py*' | grep .
+          find build/python-app -path '*/locale/fr/LC_MESSAGES/rature.mo' | grep .
       - name: Size of the APK
         run: ls -l build/apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
