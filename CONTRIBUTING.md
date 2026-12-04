@@ -18,6 +18,9 @@ before writing code.
   through `Gtk.Template`; widgets are not built in Python.
 - Business logic never lives in `ui/`. A condition that decides product
   behaviour belongs in `core/`.
+- `android/` holds the Android companion, written with Flet on the same
+  `core`. Only `android/src/rature_android/view.py` imports Flet; the
+  modules beside it are plain Python, tested like `core/`.
 
 The rule and its rationale: `docs/adr/0002-core-ui-separation.md`.
 
@@ -76,6 +79,16 @@ pytest
 ```
 
 CI runs these plus a metadata-validation job and a Flatpak build.
+
+The Android companion has its own checks, run from `android/` with Flet
+installed (`ruff` already covers it from the root):
+
+```
+pip install --group android/pyproject.toml:build
+cd android
+mypy
+pytest --cov
+```
 
 ## Code style
 

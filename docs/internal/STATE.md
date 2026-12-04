@@ -18,8 +18,13 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   §2.10 et §3.18, roadmap redécoupée. A2 faite : `core` portable, sans
   changement visible sur le bureau (motifs de date à parties nommées au
   lieu de `%-d`, dossier d'état en paramètre de `App.open`,
-  `tests/test_core_is_portable.py`). Version : la fin du chantier donne
-  `3.0.0`, rien de publié avant.
+  `tests/test_core_is_portable.py`). A3 faite : dossier `android/`,
+  première tranche de la vue Jour avec Flet (lire, ajouter, rayer), sur
+  le `core` du bureau que `android/stage.py` copie au moment de la
+  construction ; ses contrôles se lancent depuis `android/`
+  (`CONTRIBUTING.md`), la CI ne les lance pas avant A4. Jusqu'à A5, la
+  tranche garde ses données dans le stockage privé de l'application.
+  Version : la fin du chantier donne `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
   Filen ne crée aucune copie de conflit, la synchro de l'ADR 0009 y perd

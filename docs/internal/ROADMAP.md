@@ -833,8 +833,10 @@ cadrage, sans rapport avec les étapes de même nom du chantier 10.
 - [x] A2. `core` portable : date sans `%-d`, dossiers de données et d'état
       en paramètres, test qui interdit dans `core` `%-d` et tout import
       propre au bureau
-- [ ] A3. Squelette `android/` et première tranche Jour : lire, ajouter,
-      rayer. Présentation en Python pur, testée à 100 % des branches
+- [x] A3. Squelette `android/` et première tranche Jour : lire, ajouter,
+      rayer. Présentation en Python pur, testée à 100 % des branches.
+      Jusqu'à A5, les données de la tranche vivent dans le stockage privé
+      de l'application : le dossier ne se choisit pas encore
 - [ ] A4. `.github/workflows/android.yml` : APK de test en artefact
 - [ ] A5. Choix du dossier, permission « Accès à tous les fichiers »,
       copie privée, relecture toutes les 5 secondes, passage du jour

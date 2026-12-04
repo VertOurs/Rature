@@ -114,9 +114,17 @@ size of the APK.
   application, its own `pyproject.toml` with its Android dependencies, and
   its tests.
 - `core` is never copied into the repository: the build of the APK takes
-  it from `src/rature/core`. How (a local dependency, or a copy at build
-  time) is settled when the first slice is built, and recorded here at
-  that step.
+  it from `src/rature/core`, by a copy at build time. `flet build`
+  packages one folder, `android/src`; `android/stage.py` copies `core`
+  there before a build, with `rature/i18n.py` (the locale helper of the
+  launcher, which imports no `gi` either) and the compiled catalogues of
+  `po/`. Git ignores the copies. A local dependency was the other way: it
+  needs a build backend, which the root `pyproject.toml` deliberately
+  does not have (Meson installs the desktop), and the desktop must not
+  change for the phone. A test checks that the companion imports nothing
+  of the desktop beyond what the script copies.
+- The companion carries the version of the desktop, in
+  `android/pyproject.toml`; `tests/test_versions.py` keeps them equal.
 - The Android identifier is `io.github.vertours.rature`.
 - The logic of each screen lives in a presentation module in pure Python,
   with no Flet import, tested at 100 % of its branches. The Flet view

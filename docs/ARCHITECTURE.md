@@ -53,6 +53,17 @@ rature/
 │   ├── i18n.py                 Launcher locale helpers (no gi)
 │   ├── logging_setup.py        Stderr handler, RATURE_LOG_LEVEL (no gi)
 │   └── main.py                 Process entry point
+├── android/                    The Android companion (ADR 0011), built by Flet
+│   ├── src/
+│   │   ├── main.py             Entry point `flet build` looks for
+│   │   └── rature_android/
+│   │       ├── companion.py    The open data, or the message that blocks
+│   │       ├── day.py          The Day view without its widgets
+│   │       ├── language.py     The phone's language, the desktop's catalogues
+│   │       └── view.py         The Flet view, the only module importing Flet
+│   ├── stage.py                Copies core, compiles the catalogues, before a build
+│   ├── tests/                  pytest, run from android/
+│   └── pyproject.toml          Flet settings, dependencies, tool configuration
 ├── data/
 │   ├── ui/                     One .ui per @Gtk.Template module, same name
 │   ├── icons/
@@ -305,6 +316,32 @@ unit tested directly. The rest of `ui/` is covered structurally
 (`tests/test_ui_wiring.py`), by tests on real widgets under
 `gtk4-broadwayd` (`tests/ui/`, run in the GNOME SDK), and by a human
 looking at the running app for everything visual (`CLAUDE.md` §6).
+
+### `android/`
+The Android companion ([ADR 0011](adr/0011-android-companion.md)): the Day
+view on a phone, on the same `core` as the desktop, hence the same rules
+and the same merge. It follows the split of `core/` and `ui/`:
+
+- `companion.py`, `day.py` and `language.py` are plain Python with no
+  Flet import, tested at 100 % of their branches. `Companion` opens the
+  data through `App.open`, with the folder of the private copy passed in,
+  runs every gesture, and keeps what the view must show afterwards: the
+  write-failure banner, a brief message, or the message that takes the
+  place of the views when a read fails. `DayPresenter` gives the Day view
+  its date, its rows and its gestures.
+- `view.py` is the only module that imports Flet. It draws the state
+  again after every gesture and decides nothing. Its tests build each
+  state without a screen; how it looks is checked on a phone.
+
+`core` has one home, `src/rature/core`. `flet build` packages the folder
+`android/src` and nothing else, so `stage.py` copies `core` and
+`rature/i18n.py` there before a build, and compiles the catalogues of
+`po/` next to them: the companion shows the desktop's translations, in
+the first language of the phone. Git ignores those copies, and the tests
+run `core` from `src/`. `android/tests/test_layout.py` checks that Flet
+stays in the view, that the companion imports nothing of the desktop
+beyond what `stage.py` copies, and that each of its visible texts is in
+every catalogue.
 
 ---
 
