@@ -131,8 +131,8 @@ On each other computer:
    empty day.
 2. In Rature, choose the same folder through **Data Folder…**, then
    **Use This Folder**. If this computer already had data, its data file
-   is set aside under a dated name, never deleted, and its archives stay
-   in its previous folder.
+   is copied under a dated name and left where it was, never deleted, and
+   its archives stay in its previous folder.
 
 Keep the temporary files a crash may leave behind on the computer where it
 happened. With Syncthing, add this line to the folder's `.stignore`. With

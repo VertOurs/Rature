@@ -49,6 +49,10 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 - A window closed when another data folder is chosen no longer goes on
   checking the day of the folder it showed, once a minute.
+- Leaving a synced folder for one that already holds data no longer
+  renames the previous folder's `data.json`: Rature now keeps a dated copy
+  beside it. The rename reached every other device syncing that folder,
+  which then lost its data file (#235).
 
 ## [2.3.0] - 2026-11-17
 
