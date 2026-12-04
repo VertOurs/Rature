@@ -3,7 +3,7 @@
 """The long-form date takes its pattern from the catalogue (SPECIFICATION.md §3.8).
 
 The expected texts written with strftime's "%-d" are deliberate: on the
-desktop's C library that GNU code gives the text Rature showed before the
+desktop's C library that code gives the text Rature showed before the
 portable patterns (docs/adr/0011-android-companion.md), so these tests
 prove the desktop shows the same date.
 """
@@ -83,7 +83,7 @@ def test_the_date_with_year_follows_the_catalogue_or_falls_back(
 _TWO_YEARS = [date(2027, 1, 1) + timedelta(days=offset) for offset in range(731)]
 
 
-def test_the_source_patterns_give_the_text_the_gnu_formats_gave() -> None:
+def test_the_source_patterns_give_the_text_the_earlier_formats_gave() -> None:
     # Each catalogue's own patterns: tests/test_translations.py.
     for day in _TWO_YEARS:
         assert long_date(day) == day.strftime("%A %-d %B")

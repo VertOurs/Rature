@@ -5,7 +5,8 @@
 docs/adr/0011-android-companion.md, "A portable core": the phone runs the
 same ``core`` as the desktop. Two things would tie it to the desktop
 without any test noticing on Linux: an import that only a desktop has, and
-a strftime code that only the GNU C library knows.
+a strftime code with a flag, an extension that the C and POSIX standards
+do not define.
 """
 
 import ast
@@ -39,12 +40,14 @@ PORTABLE_MODULES = frozenset(
 )
 
 # "%-d", "%_H", "%^a", "%#Z": a flag between the percent sign and the
-# letter is a GNU extension of strftime.
-_GNU_STRFTIME_FLAG = re.compile(r"%[-_^#][A-Za-z]")
+# letter is an extension of strftime, born in the GNU C library. The text
+# of each file is searched, comments included.
+_STRFTIME_FLAG = re.compile(r"%[-_^#][A-Za-z]")
 
 
 def _core_sources() -> list[Path]:
-    return sorted(CORE_DIR.rglob("*.py"))
+    """core, and the package's __init__, which importing core runs."""
+    return sorted([CORE_DIR.parent / "__init__.py", *CORE_DIR.rglob("*.py")])
 
 
 def _imported_modules(tree: ast.AST) -> set[str]:
@@ -80,16 +83,16 @@ def test_core_imports_only_itself_and_portable_standard_modules() -> None:
     assert not offenders, f"imports that tie core to one platform: {offenders}"
 
 
-def test_core_uses_no_gnu_only_strftime_code() -> None:
+def test_core_uses_no_strftime_code_with_a_flag() -> None:
     offenders = {
-        path.name: sorted(set(_GNU_STRFTIME_FLAG.findall(text)))
+        path.name: sorted(set(_STRFTIME_FLAG.findall(text)))
         for path in _core_sources()
-        if _GNU_STRFTIME_FLAG.search(text := path.read_text(encoding="utf-8"))
+        if _STRFTIME_FLAG.search(text := path.read_text(encoding="utf-8"))
     }
-    assert not offenders, f"GNU-only strftime codes in core: {offenders}"
+    assert not offenders, f"strftime codes with a flag in core: {offenders}"
 
 
-def test_the_gnu_strftime_check_sees_what_it_must() -> None:
-    assert _GNU_STRFTIME_FLAG.search('day.strftime("%A %-d %B")')
-    assert not _GNU_STRFTIME_FLAG.search('now.strftime("%Y%m%d-%H%M%S")')
-    assert not _GNU_STRFTIME_FLAG.search('"merged: %d added, %d removed"')
+def test_the_strftime_flag_check_sees_what_it_must() -> None:
+    assert _STRFTIME_FLAG.search('day.strftime("%A %-d %B")')
+    assert not _STRFTIME_FLAG.search('now.strftime("%Y%m%d-%H%M%S")')
+    assert not _STRFTIME_FLAG.search('"merged: %d added, %d removed"')
