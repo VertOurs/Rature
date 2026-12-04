@@ -31,19 +31,18 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 - "Start Empty" and "Save This Device's Data" no longer warn that the data
   of the other synced devices will be replaced: with the merge, their
   changes come back at their next sync.
-- The data format moves to version 5, in preparation for merging the data
-  across devices (ADR 0010): every task, prepared task, reserve item and
-  recurring task now records when it last changed, and an item that
-  leaves a list by a gesture leaves a trace there (a deleted day task is
-  traced by the deletion journal it already had). Opening a version 4
-  file migrates it, after the usual backup. Nothing changes on screen,
-  and a version 4 build refuses to write a version 5 file: update every
-  device on the same day.
+- The data format moves to version 5, which the merge needs (ADR 0010):
+  every task, prepared task, reserve item and recurring task now records
+  when it last changed, and an item that leaves a list by a gesture leaves
+  a trace there (a deleted day task is traced by the deletion journal it
+  already had). Opening a version 4 file migrates it, after the usual
+  backup. Nothing changes on screen, and a version 4 build refuses to
+  write a version 5 file: update every device on the same day.
 - The day rollover no longer depends on the moment it runs: two devices
   rolling the same day over create the same tasks and reserve items, under
-  the same identifiers, in preparation for the merge (ADR 0010). A change
-  to a recurring task that another device's rollover drew again is now
-  applied, instead of being refused with "This task changed on another
+  the same identifiers, for the merge to recognise them (ADR 0010). A
+  change to a recurring task that another device's rollover drew again is
+  now applied, instead of being refused with "This task changed on another
   device."
 
 ### Fixed

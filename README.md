@@ -145,9 +145,9 @@ computer: that setting stays on the computer where it is made.
 
 Rature reads the data again before every change, and every 5 seconds while
 its window is open, and merges what another computer wrote with what it
-holds, task by task: the most recent change to
-each one wins, and a change the sync tool overwrote comes back, even one
-made while Rature was closed. The design is in
+holds, task by task: the most recent change to each one wins, and a
+change the sync tool overwrote comes back, even one made while Rature was
+closed. The design is in
 [ADR 0010](docs/adr/0010-merge-across-devices.md). When both computers
 change the data before the sync tool has carried it across, a tool that
 keeps both versions creates a conflict copy, and Rature shows a banner
