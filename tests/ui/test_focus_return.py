@@ -289,8 +289,9 @@ def test_a_permission_error_stays_in_the_log(
 def test_a_merge_that_cannot_be_written_shows_the_write_failure(
     window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # docs/adr/0010, A6: as a gesture's failed write. The sync tool put an
-    # older file over the last gesture; the merge brings it back unwritten.
+    # docs/adr/0010, "When the merge writes": as a gesture's failed write.
+    # The sync tool put an older file over the last gesture; the merge
+    # brings it back unwritten.
     _add(window, "buy bread")
     before = (app.data_dir / "data.json").read_bytes()
     _add(window, "call the plumber")

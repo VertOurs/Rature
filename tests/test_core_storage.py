@@ -455,7 +455,7 @@ def test_remove_stale_temp_files_removes_an_archive_backup_left_halfway(
     tmp_path: Path,
 ) -> None:
     # archived_day backs an older archive up through _write_new, which
-    # writes this temporary name first (docs/adr/0010, A5).
+    # writes this temporary name first (docs/adr/0010).
     archive_dir = tmp_path / "archive"
     archive_dir.mkdir()
     stale = archive_dir / ".2026-08-24.json.v4.bak.4242.tmp"

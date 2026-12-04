@@ -510,9 +510,9 @@ class RatureWindow(Adw.ApplicationWindow):
                 self._write_failure_active = False
             success = True
         if self.app.write_failed:
-            # docs/adr/0010, A6: a merge written outside the gesture itself,
-            # on return of focus or before a refused gesture, failed as a
-            # gesture's write would have.
+            # docs/adr/0010, "When the merge writes": a merge written
+            # outside the gesture itself, on return of focus or before a
+            # refused gesture, failed as a gesture's write would have.
             self._write_failure_active = True
         # SPECIFICATION.md §3.5: the gesture that writes the rollover, even
         # if the main file then failed: the archive is on disk.

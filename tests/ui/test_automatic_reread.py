@@ -210,7 +210,8 @@ def test_a_folder_that_refuses_access_is_logged_once_without_a_banner(
 def test_a_merge_that_cannot_be_written_shows_the_write_failure(
     window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # docs/adr/0010, A6: as on return of focus (test_focus_return.py).
+    # docs/adr/0010, "When the merge writes": as on return of focus
+    # (test_focus_return.py).
     _add(window, "buy bread")
     before = (app.data_dir / "data.json").read_bytes()
     _add(window, "call the plumber")

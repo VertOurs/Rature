@@ -195,7 +195,7 @@ def merge_days(first: Day, second: Day) -> Day:
         last = max(first, second, key=lambda day: day.locked_modified)
         locked = last.locked
     else:
-        # CADRAGE-FUSION.md A3: on a tie, not frozen, unless both agree.
+        # docs/adr/0010, "The day": on a tie, not frozen, unless both agree.
         locked = first.locked and second.locked
     day = Day(
         date=first.date,

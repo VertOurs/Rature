@@ -705,8 +705,9 @@ class Session:
         created: list[Task] = []
         for template in due_on(day, self.recurring):
             task_id = _derived_id(day, "recurring", template.id)
-            # The return rule of R6, kept for its own sake: no trace of the
-            # day ever names a derived recurring task as the day opens.
+            # The return rule of docs/adr/0010, kept for its own sake: no
+            # trace of the day ever names a derived recurring task as the
+            # day opens.
             task = Task(
                 id=task_id,
                 num=self.day.counter,
@@ -762,7 +763,7 @@ class Session:
         # Step 7: the prepared list enters the new day after the recurring
         # tasks, as if dictated first thing. Numbers are given here (§2.4).
         # A prepared task has no trace of Tomorrow, hence none of the day:
-        # entering it consumed it. The return rule of R6 stays all the same.
+        # entering it consumed it. The return rule stays all the same.
         for prepared in self.tomorrow:
             self._enter_day(
                 prepared, self._back_in_the_day(prepared.id, prepared.modified)
@@ -807,10 +808,10 @@ class Session:
     def _trace_reserve_item(self, item_id: str, at: datetime) -> None:
         """Trace ``item_id`` in the reserve at ``at``, unless it is back.
 
-        CADRAGE-FUSION.md A1: no trace when the item is already in the
-        reserve with a time at least as recent, given back by a send-back
-        by hand. An older item is removed at once, as the merge would
-        remove it (docs/adr/0010, "Merging one item").
+        docs/adr/0010, "A deterministic day rollover": no trace when the
+        item is already in the reserve with a time at least as recent,
+        given back by a send-back by hand. An older item is removed at
+        once, as the merge would remove it ("Merging one item").
         """
         for item in self.reserve:
             if item.id == item_id:
@@ -833,9 +834,9 @@ class Session:
     def _tomorrow_traces_for(self, old: Day) -> list[Trace]:
         """The recent traces of Tomorrow, as traces of the day that opens.
 
-        CADRAGE-FUSION.md A4: a prepared task keeps its identifier when it
+        docs/adr/0010: a prepared task keeps its identifier when it
         enters the day, so a task deleted or sent back from Tomorrow here
-        must not come back through the other device's rollover. A4 hands
+        must not come back through the other device's rollover. It hands
         on the traces set during the ending day or after; which local day
         a UTC time falls in depends on a time zone the data does not hold
         (rule 2). Two days of margin cover every zone, UTC-12 to UTC+14,
@@ -881,7 +882,7 @@ class Session:
                 if key in seen:
                     kept = seen[key]
                     if task.priority and not kept.priority:
-                        # CADRAGE-FUSION.md A3: dated by the later of the
+                        # docs/adr/0010: dated by the later of the
                         # two, never by the clock; only when it changes.
                         kept.priority = True
                         kept.modified = max(kept.modified, task.modified)

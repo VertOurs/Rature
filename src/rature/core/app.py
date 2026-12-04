@@ -604,8 +604,9 @@ class App:
         # writes only what is still missing, and a failed archive stops
         # everything after it.
         self._write_failed = True
-        # docs/adr/0010 and A9: the file-level traces are purged at every
-        # write, from the date of the day written, never from the clock.
+        # docs/adr/0010, "Removals leave a trace": the file-level traces are
+        # purged at every write, from the date of the day written, never
+        # from the clock.
         self.session.removed = purged(self.session.removed, self.session.day.date)
         while self._pending_archives:
             day = self._pending_archives[0]
@@ -917,7 +918,7 @@ class App:
         self.ensure_day()
 
     def poll(self) -> None:
-        """The automatic re-read, every few seconds (docs/adr/0010, R10).
+        """The automatic re-read, every few seconds (docs/adr/0010).
 
         As catch_up, except that a file found unreadable or missing is
         ignored for 30 seconds, by this device's clock, the time for the

@@ -391,7 +391,7 @@ def _fail_next_save(app: App, monkeypatch: pytest.MonkeyPatch, text: str) -> Non
 def test_an_unsaved_gesture_is_merged_with_fresh_data(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # docs/adr/0010 (R9): fresh data is merged with memory, never put in its
+    # docs/adr/0010: fresh data is merged with memory, never put in its
     # place, so a gesture whose write failed reaches the file with the next.
     laptop = _device(data_dir)
     laptop.add("from the laptop")
