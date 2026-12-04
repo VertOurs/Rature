@@ -9,7 +9,8 @@ le fichier est retiré.
 ## 1. Reprise
 
 - Étape en cours : A5 (dossier, permission, copie privée, relecture,
-  passage du jour). A1 à A4 sont FAITES
+  passage du jour) : code et documents faits, relecture et CI à lire.
+  A1 à A4 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -482,6 +483,106 @@ trois règles) :
     c'est la version que l'APK embarque. `ci.yml` teste le `core` en 3.13
     et 3.14
 
+### A5. Dossier, permission, copie privée, relecture, passage du jour : en cours
+
+- Un écran à la fois, dans l'ordre de §3.18, décidé par `Companion.screen`
+  (présentation, sans Flet) :
+  1. **Permission** : sur Android, la vue lit « Accès à tous les
+     fichiers » avec `flet-permission-handler` au lancement, après
+     `Allow Access` et à chaque retour au premier plan. Sans elle, rien
+     n'est ouvert
+  2. **Dossier** : un champ, `Browse…` (sélecteur du système),
+     `Use This Folder`. Le choix va dans `settings.json`, dans le stockage
+     privé (`settings.py`)
+  3. **Message bloquant** : `Try Again` et `Choose a Folder…`
+  4. **La vue Jour**, avec le menu `Data Folder…`
+- Le dossier s'ouvre par `App.open(chosen=True)` : jamais créé, jamais de
+  journée vide née sur le téléphone, rien d'écrit dans un dossier qui ne
+  s'ouvre pas. C'est le `core` du bureau, sans une ligne changée
+- Copie privée : `state/` dans le stockage privé. Un test vérifie qu'elle
+  n'est jamais dans le dossier synchronisé, un autre qu'un changement
+  écrasé par l'outil de synchro revient au lancement suivant
+- Relecture : `App.poll` toutes les 5 secondes au premier plan (mêmes
+  30 secondes de patience que le bureau), `App.catch_up` au retour au
+  premier plan, rien derrière une autre application. Le passage du jour
+  vient avec, en mémoire à 04:00, écrit avec le geste suivant
+- Message bref `A new day has started.` quand le jour passe pendant que
+  l'application est ouverte
+- La vue Jour garde ses contrôles d'un affichage au suivant : un
+  changement venu d'ailleurs pendant la saisie ne touche ni au texte, ni
+  au focus, ni au clavier
+- `android/pyproject.toml` : `flet-permission-handler==1.1.4`,
+  `MANAGE_EXTERNAL_STORAGE`, Android 11 au minimum (`min_sdk_version =
+  30`), vérifiés par un test
+- Chaînes nouvelles, traduites dans les six catalogues, **à relire par
+  VertOurs** (le français d'abord) : `Rature needs access to your files.`,
+  `Its data lives in a folder that your sync tool keeps up to date. Allow
+  "All files access" for Rature.`, `Allow Access`, `Choose the data
+  folder`, `The folder that your sync tool keeps in sync with your other
+  devices.`, `Folder path`, `Browse…`, `The list is frozen.`. Leurs
+  références `#:` nomment le fichier sans numéro de ligne ; la prochaine
+  `rature-update-po` les complétera
+- Tests de A3 modifiés, et pourquoi : la tranche de A3 ouvrait un dossier
+  du stockage privé comme un premier lancement (décision 21, état
+  provisoire annoncé). La fiche le remplace en A5 par un dossier choisi :
+  ces tests partent maintenant d'un dossier écrit par un autre appareil.
+  Aucun n'est affaibli ; la suite du compagnon passe de 68 à 133 tests,
+  toujours à 100 % des branches hors `view.py`
+- Essai réel de la vue dans un navigateur (Chromium, 412 x 800, anglais et
+  français) : écran du dossier, chemin saisi à la main, ouverture du
+  jour, tâche écrite par un autre appareil arrivée en moins de
+  8 secondes pendant une saisie (le texte et le focus sont restés, la
+  phrase a pu être finie et ajoutée), menu, retour à l'écran du dossier
+  avec le chemin courant, message bloquant sur un chemin qui n'existe
+  pas. Aucune erreur dans la console. Non essayé ici : l'écran de
+  permission (Android seulement) et `Browse…` (indisponible dans un
+  navigateur), couverts par les tests de la vue avec des doubles
+- Documents : `SPECIFICATION.md` §3.18 (points 2 et 3 précisés, voir les
+  décisions), `docs/ARCHITECTURE.md`, `CHANGELOG.md`
+- Commits : `5d0eaf0` (réglage du dossier), `2bc9110` (dossier choisi),
+  `82dd0ad` (permission), `9a7f9a1` (relecture), `1f19661` (nouveau
+  jour), `54d63c1` (liste figée), puis les documents
+
+**DÉCISIONS À VALIDER**
+
+26. **Le choix du dossier est retenu même si le dossier ne s'ouvre pas.**
+    Le téléphone peut ainsi attendre les données : le message bloquant
+    reste, et `Try Again` ou le retour au premier plan les prend dès
+    qu'elles sont là. Option écartée : ne retenir le choix qu'après une
+    ouverture réussie, donc ressaisir le chemin à chaque lancement tant
+    que la synchro n'a rien apporté. Écrit dans §3.18
+27. **Au retour au premier plan, un message bloquant réessaie de
+    lui-même**, comme `Try Again`. Typique : on passe à l'outil de synchro,
+    on revient, la journée est là. Option écartée : attendre le bouton,
+    comme sur le bureau. La relecture des 5 secondes, elle, ne tourne pas
+    derrière le message. Écrit dans §3.18
+28. **Changer de dossier pendant que le bandeau d'échec d'écriture est
+    affiché abandonne ce qui n'était pas écrit.** Le bandeau l'a dit : ce
+    n'est pas une perte silencieuse. Option écartée : refuser de changer
+    de dossier tant que le bandeau est là
+29. **Un chemin qui n'est pas absolu vaut un dossier inaccessible**, sans
+    toucher au disque. **`Use This Folder` sur le dossier déjà ouvert**
+    ramène aux vues sans rien relancer (la pile d'annulation reste). Écrit
+    dans §3.18
+30. **La permission n'est demandée que sur Android** (`page.platform`).
+    Ailleurs, par exemple sous `flet run` sur un ordinateur pendant le
+    développement, la vue considère l'accès acquis
+31. **Tout état autre que « resume » met la relecture en pause**, l'état
+    « inactive » compris (volet des notifications, sélecteur de dossier).
+    À vérifier sur le téléphone : si Android n'envoyait pas « resume » au
+    retour, la relecture resterait en pause jusqu'au prochain lancement ;
+    un geste relit toujours avant d'écrire
+32. **Le texte de la liste figée (`The list is frozen.`) est fait en A5**
+    et non en A6 comme la relecture de A3 l'avait noté : depuis A5 une
+    liste figée sur le bureau arrive sur le téléphone
+33. **`flet-permission-handler` figure aussi dans le groupe `build`** de
+    `android/pyproject.toml` : les tests de la vue l'importent, et un
+    groupe n'apporte pas les dépendances du projet
+34. **La permission `INTERNET` reste déclarée**, par défaut de Flet.
+    Rature n'utilise aucun réseau, mais Flet peut en avoir besoin entre
+    son moteur et Python ; la retirer ne se décide pas sans téléphone.
+    Option écartée : la retirer à l'aveugle
+
 ### Checklist du test manuel (à compléter d'étape en étape)
 
 Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
@@ -502,8 +603,30 @@ cela n'est vérifiable dans une session cloud.
       téléphone en deux sens avec le dossier Filen de Rature, conflit
       réglé sur « le plus récent », exclusion de `.*.tmp`, exemption
       d'économie de batterie
-- [ ] Choisir ce dossier dans le compagnon : les tâches du bureau
-      s'affichent
+- [ ] Au premier lancement, l'écran de permission s'affiche ;
+      `Allow Access` ouvre l'écran « Accès à tous les fichiers » d'Android
+      pour Rature ; au retour, l'écran du dossier arrive sans autre geste
+- [ ] `Browse…` ouvre le sélecteur du système et remplit le champ d'un
+      vrai chemin (du genre `/storage/emulated/0/...`) ; sinon le saisir
+      à la main
+- [ ] `Use This Folder` sur le dossier synchronisé : les tâches du bureau
+      s'affichent. Sur un dossier encore vide : « The data file is
+      missing. », puis, la synchro faite, la journée arrive au retour
+      dans l'application
+- [ ] Fermer et relancer : le dossier est retenu, pas de nouvel écran
+- [ ] Une tâche ajoutée sur le bureau apparaît sans geste, application
+      ouverte (délai de la synchro plus 5 secondes), sans fermer le
+      clavier ni toucher au texte en cours de saisie
+- [ ] Passer à une autre application puis revenir : la liste est relue
+      aussitôt (décision 31)
+- [ ] Figer la liste sur le bureau : la saisie devient insensible et dit
+      « The list is frozen. »
+- [ ] Laisser l'application ouverte au-delà de 04:00 : « A new day has
+      started. », et la liste est celle du nouveau jour
+- [ ] Menu en haut à droite, `Data Folder…` : l'écran du dossier porte le
+      chemin courant, `Use This Folder` ramène à la liste
+- [ ] Retirer la permission dans les réglages d'Android : l'écran de
+      permission revient
 - [ ] Rayer sur le téléphone : la tâche est rayée sur le bureau après la
       synchro, et l'inverse
 - [ ] L'écriture marche vraiment dans le dossier synchronisé : après un
