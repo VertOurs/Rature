@@ -9,6 +9,7 @@ here (docs/adr/0011-android-companion.md).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from gettext import gettext as _
 from typing import TYPE_CHECKING
 
 from rature.core.dates import long_date
@@ -50,6 +51,17 @@ class DayPresenter:
     def can_add(self) -> bool:
         """False on a list frozen on the desktop: adding is refused (§2.1)."""
         return not self._companion.app.session.day.locked
+
+    @property
+    def entry_hint(self) -> str:
+        """What the empty entry says (§3.18).
+
+        The companion has no lock button: on a list frozen on the desktop,
+        the entry itself says so.
+        """
+        if not self.can_add:
+            return _("The list is frozen.")
+        return _("Add a task…")
 
     def add(self, text: str) -> bool:
         """Add a task; whether the entry empties (§3.2).

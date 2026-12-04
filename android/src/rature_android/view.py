@@ -53,7 +53,6 @@ class CompanionView:
         # only what they hold changes: the entry keeps its text, its focus
         # and the keyboard.
         self._entry = ft.TextField(
-            hint_text=_("Add a task…"),
             text_input_action=ft.TextInputAction.DONE,
             on_submit=self._on_add,
         )
@@ -227,6 +226,7 @@ class CompanionView:
             self._tasks.content = ft.Text(_("The list is empty."))
         self._banner.visible = self._companion.write_failed
         self._entry.disabled = not self._day.can_add
+        self._entry.hint_text = self._day.entry_hint
         self._day_bar.title = self._day.title
 
     def _write_failure_banner(self) -> ft.Container:

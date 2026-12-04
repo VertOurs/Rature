@@ -463,14 +463,26 @@ def test_an_add_that_meets_a_read_failure_asks_no_focus_of_the_removed_entry(
     assert focused == []
 
 
-def test_a_frozen_list_disables_the_entry(
-    view: CompanionView, companion: Companion
+def test_a_frozen_list_disables_the_entry_and_says_so(
+    view: CompanionView, page: _Page, companion: Companion
 ) -> None:
     companion.app.lock()
 
     view.show()
 
     assert view._entry.disabled
+    assert _shown(page) == [
+        "Monday 24 August",
+        *MENU,
+        "The list is empty.",
+        "The list is frozen.",
+    ]
+
+    companion.app.unlock()
+    view.show()
+
+    assert not view._entry.disabled
+    assert _shown(page) == EMPTY_DAY
 
 
 def test_a_failed_write_shows_the_banner_above_the_list_until_a_write_succeeds(

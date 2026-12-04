@@ -943,3 +943,7 @@ msgstr ""
 #: android/src/rature_android/view.py
 msgid "Allow Access"
 msgstr "Permitir el acceso"
+
+#: android/src/rature_android/day.py
+msgid "The list is frozen."
+msgstr "La lista está congelada."

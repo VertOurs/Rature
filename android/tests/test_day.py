@@ -28,6 +28,7 @@ def test_the_title_is_the_long_date_of_the_day(day: DayPresenter) -> None:
 def test_a_day_without_tasks_has_no_rows(day: DayPresenter) -> None:
     assert day.rows == []
     assert day.can_add
+    assert day.entry_hint == "Add a task…"
 
 
 def test_adding_writes_the_task_and_empties_the_entry(
@@ -94,6 +95,7 @@ def test_a_list_frozen_on_the_desktop_cannot_be_added_to(
     companion.app.lock()
 
     assert not day.can_add
+    assert day.entry_hint == "The list is frozen."
 
 
 def test_an_add_that_could_not_be_written_stays_in_the_entry(

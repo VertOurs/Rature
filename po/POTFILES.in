@@ -32,4 +32,5 @@ src/rature/ui/reserve_row.py
 src/rature/ui/task_row.py
 src/rature/ui/window.py
 android/src/rature_android/companion.py
+android/src/rature_android/day.py
 android/src/rature_android/view.py
