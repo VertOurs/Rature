@@ -819,7 +819,7 @@ def test_a_first_start_asks_for_the_folder_in_the_language_of_the_phone(
     assert _shown(device) == [
         "Rature",
         "Choisir le dossier de données",
-        "Le dossier que votre outil de synchronisation garde à jour avec vos "
+        "Le dossier que votre outil de synchronisation tient à jour sur vos "
         "autres appareils.",
         "Chemin du dossier",
         "Parcourir…",
