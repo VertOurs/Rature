@@ -91,11 +91,13 @@ def test_ordinary_commands_go_through(command: str) -> None:
     "path",
     [
         ".github/workflows/ci.yml",
+        ".github/workflows/other.yml",
         "pyproject.toml",
         "CLAUDE.md",
         "LICENSE",
         ".claude/settings.json",
         "build-aux/flatpak/io.github.vertours.Rature.json",
+        "docs/internal/CADRAGE-ANDROID.md",
         "docs/internal/CADRAGE-FILEN.md",
         "docs/internal/CADRAGE-FUSION.md",
         str(_ROOT / "docs" / "internal" / "MODE-AUTONOME.md"),
@@ -113,6 +115,7 @@ def test_protected_files_are_refused_in_the_cloud(path: str) -> None:
         "src/rature/core/session.py",
         "docs/internal/STATE.md",
         "docs/internal/JOURNAL-AUTONOME.md",
+        ".github/workflows/android.yml",
         "/var/lib/outside-the-repository.txt",
     ],
 )
