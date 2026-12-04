@@ -923,7 +923,85 @@ trois règles) :
     Changer d'image tient en une ligne du workflow, si VertOurs préfère
     le minimum ou la cible
 
-### Checklist du test manuel (à compléter d'étape en étape)
+### Ce qui n'a pas pu être testé
+
+La checklist du test manuel, complétée d'étape en étape, est dans la
+section 4, « Fin de session ».
+
+## 3. Idées
+
+Rien de codé (règle 9 de `CLAUDE.md`).
+
+- Noms de jour et de mois pris au catalogue sur le téléphone, si la date
+  en anglais gêne à l'usage (décision à valider 6)
+- Cache de `pip` et du SDK Flutter dans `android.yml`, si les 10 minutes
+  de construction gênent
+- Un APK par architecture pour la version publiée (décision à valider 22)
+- `retention-days` sur l'artefact de l'APK : 65 Mo gardés 90 jours à
+  chaque exécution, comme le bundle du job `flatpak` de `ci.yml`
+- Faire faire un geste au test de fumée (ajouter une tâche, puis relire
+  `data.json` par `adb`) : il prouverait l'écriture atomique dans le
+  stockage partagé d'Android, que seule la checklist manuelle couvre
+- Passer de `sdkmanager`, `avdmanager` et `emulator` à la commande
+  `android` qui les remplace, quand l'image du runner la fournira
+- Une clé de test stable pour l'APK de test (secret à créer par VertOurs),
+  si désinstaller à chaque essai gêne
+- `persist-credentials: false` sur les `actions/checkout` d'`android.yml`
+  (aucun job n'y pousse) ; à faire du même geste dans `ci.yml`, protégé
+- Faire attendre au test de fumée que le champ porte le chemin saisi,
+  une fois vu ce que `uiautomator dump` montre d'un champ rempli
+
+## 4. Fin de session
+
+Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
+
+1. **Fait** : les sept étapes de la fiche, A1 à A7, sont FAITES, chacune
+   avec sa barrière (contrôles verts, relecture indépendante traitée, CI
+   lue). Tout est sur `feat/android-companion`, dans la PR brouillon
+   [#247](https://github.com/VertOurs/Rature/pull/247). Rien n'est
+   fusionné, aucun tag, aucune release
+2. **À faire en premier** : installer l'APK de test (ci-dessous) et
+   dérouler la checklist. Rien de ce qui demande un vrai téléphone n'a
+   pu être vérifié ici : le rendu, l'écran de permission d'Android,
+   l'écriture dans le dossier synchronisé, l'outil de synchro. Le test
+   de fumée prouve seulement que l'APK démarre sur un émulateur et lit
+   un vrai `data.json`
+3. **À valider** : les décisions 1 à 44 de la section 2. Celles qui
+   pèsent le plus : 1 (pas de journée vide depuis le téléphone), 2 (pas
+   de suppression depuis la réserve), 6 (date en anglais si Android ne
+   fournit pas la locale), 7 (Android 11 au minimum), 22 (un seul APK de
+   145 Mo), 26 (dossier retenu même s'il ne s'ouvre pas), 34
+   (permissions réseau laissées dans l'APK), 35 (pas de bouton de retour
+   sur l'écran du dossier), 38 (icônes choisies sans téléphone), 41
+   (aucune action tierce pour l'émulateur)
+4. **À relire** : les chaînes nouvelles du compagnon dans les six
+   catalogues, le français d'abord (traductions à relire par VertOurs),
+   et les textes ajoutés à `SPECIFICATION.md` §2.10 et §3.18
+5. **CI et version** : les deux workflows sont verts sur `f25211e`, le
+   dernier commit qui touche au code ; les commits suivants ne changent
+   que des documents. Le job `ui` de `ci.yml` a échoué plusieurs fois
+   dans la journée sur `dl.flathub.org`, avant tout test : une relance
+   suffit en général (A5, A6). Version : la fin du chantier 11 donne
+   `3.0.0`, rien n'est publié avant. Avant la fusion, le contenu durable
+   de ce journal passe dans `STATE.md`, l'ADR 0011 ou la ROADMAP, et le
+   fichier est retiré
+
+### APK de test
+
+- Exécution verte du workflow « Android » sur `f25211e` :
+  <https://github.com/VertOurs/Rature/actions/runs/47408963423>, en bas
+  de page, artefact `rature-android-test-apk` (un zip de 65 Mo qui
+  contient `rature.apk` ; il faut être connecté à GitHub). Lien direct :
+  <https://github.com/VertOurs/Rature/actions/runs/47408963423/artifacts/15881143716>
+- Toutes les exécutions de la branche :
+  <https://github.com/VertOurs/Rature/actions/workflows/android.yml?query=branch%3Afeat%2Fandroid-companion>.
+  Chaque exécution verte porte un APK équivalent, mais signé d'une autre
+  clé de débogage : désinstaller l'ancien avant d'installer le nouveau
+  (A4)
+- Il contient tout le périmètre du chantier : permission, choix du
+  dossier, Jour et Réserve
+
+### Checklist du test manuel
 
 Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
 cela n'est vérifiable dans une session cloud.
@@ -1006,30 +1084,3 @@ cela n'est vérifiable dans une session cloud.
 - [ ] Noter la taille de l'APK et le délai de synchro observé
 - Non testable cette fois : `os.link` (sauvegarde avant migration), qui ne
   sert qu'au prochain changement de format. À essayer avant celui-ci
-
-## 3. Idées
-
-Rien de codé (règle 9 de `CLAUDE.md`).
-
-- Noms de jour et de mois pris au catalogue sur le téléphone, si la date
-  en anglais gêne à l'usage (décision à valider 6)
-- Cache de `pip` et du SDK Flutter dans `android.yml`, si les 10 minutes
-  de construction gênent
-- Un APK par architecture pour la version publiée (décision à valider 22)
-- `retention-days` sur l'artefact de l'APK : 65 Mo gardés 90 jours à
-  chaque exécution, comme le bundle du job `flatpak` de `ci.yml`
-- Faire faire un geste au test de fumée (ajouter une tâche, puis relire
-  `data.json` par `adb`) : il prouverait l'écriture atomique dans le
-  stockage partagé d'Android, que seule la checklist manuelle couvre
-- Passer de `sdkmanager`, `avdmanager` et `emulator` à la commande
-  `android` qui les remplace, quand l'image du runner la fournira
-- Une clé de test stable pour l'APK de test (secret à créer par VertOurs),
-  si désinstaller à chaque essai gêne
-- `persist-credentials: false` sur les `actions/checkout` d'`android.yml`
-  (aucun job n'y pousse) ; à faire du même geste dans `ci.yml`, protégé
-- Faire attendre au test de fumée que le champ porte le chemin saisi,
-  une fois vu ce que `uiautomator dump` montre d'un champ rempli
-
-## 4. Fin de session
-
-À écrire en fin de session.
