@@ -2257,8 +2257,11 @@ suppression.
    retenu même quand le dossier ne s'ouvre pas : le message bloquant
    prend alors la suite, le temps que l'outil de synchronisation apporte
    les données. Un champ vide ne choisit rien ; un chemin qui n'est pas
-   absolu vaut un dossier inaccessible. `Use This Folder` sur le dossier
-   déjà ouvert ramène aux vues sans rien relancer
+   absolu, ou que le système refuse, vaut un dossier inaccessible.
+   `Use This Folder` sur le dossier déjà ouvert ramène aux vues sans rien
+   relancer ; derrière un message bloquant, il vaut `Try Again` : ce
+   qu'une écriture ratée a laissé en mémoire n'est jamais abandonné pour
+   avoir rechoisi le même dossier
 3. **Message bloquant.** Les situations 1, 2 et 4 de §3.6, avec leurs
    titres et leurs détails, et deux boutons : `Try Again`, qui relit sans
    rien écrire, et `Choose a Folder…`. Aucune sortie qui écrit, et pas de
