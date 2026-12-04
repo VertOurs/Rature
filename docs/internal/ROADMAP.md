@@ -839,7 +839,7 @@ cadrage, sans rapport avec les étapes de même nom du chantier 10.
       APK de test en artefact, signé avec la clé de débogage
 - [x] A5. Choix du dossier, permission « Accès à tous les fichiers »,
       copie privée, relecture toutes les 5 secondes, passage du jour
-- [ ] A6. Jour complet et Réserve : dérayer, supprimer et annuler, tirer,
+- [x] A6. Jour complet et Réserve : dérayer, supprimer et annuler, tirer,
       renvoyer, priorité
 - [ ] A7. Facultative : test de fumée sur émulateur Android en CI
 - [ ] Test sur le téléphone par VertOurs : APK installé, permission,

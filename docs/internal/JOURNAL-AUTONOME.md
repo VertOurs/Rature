@@ -8,12 +8,12 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A6 (Jour complet et Réserve) : code et documents
-  faits, relecture traitée, CI à lire. A1 à A5 sont FAITES
-- Le job `ui` de `ci.yml` échoue depuis `ae2ab19`, avant tout test :
-  l'adresse `dl.flathub.org/repo/flathub.flatpakrepo` qu'il utilise
-  tourne en rond dans ses redirections (voir A5 et A6). La session n'a
-  pas le droit de toucher à `ci.yml` : à corriger par VertOurs
+- Étape en cours : A7 (facultative : test de fumée sur émulateur). A1 à
+  A6 sont FAITES
+- Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
+  `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
+  vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
+  puis le noter
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -656,7 +656,7 @@ trois règles) :
     `Cancel`, que la spécification ne prévoit pas. À juger sur le
     téléphone
 
-### A6. Jour complet et Réserve : en cours
+### A6. Jour complet et Réserve : FAITE
 
 - **Vue Jour** (`day.py`, `view.py`) : une ligne finit par l'étoile de
   priorité, le bouton qui raye ou déraye, puis le menu `More options` :
@@ -734,6 +734,18 @@ trois règles) :
 - Détails de la relecture, laissés : le sujet du commit `b4e9797`
   contient « and » ; déjà poussé, l'historique ne se réécrit pas, et la
   fusion en squash l'efface
+- **CI sur `bdbec6b`** :
+  - Workflow « Android » vert (exécution 47392890124) : contrôles du
+    compagnon, APK de 146 250 783 octets, artefact
+    `rature-android-test-apk` de 65 Mo gardé jusqu'au 4 mars 2027
+  - `ci.yml` vert (exécution 47392890196) à la deuxième tentative. À la
+    première, le job `ui` a échoué à l'installation du SDK GNOME, avant
+    tout test (`Failed to update org.gnome.Sdk … While fetching
+    https://dl.flathub.org/repo/objects/…`) ; relancé une fois comme le
+    veut `MODE-AUTONOME.md` §4, il passe. Les tests d'interface du bureau
+    ont donc tourné sur tout ce que A5 et A6 ont changé. Sur `af1120c`
+    (avant la relecture), même panne à l'ajout du dépôt Flathub, le
+    reste vert
 
 **DÉCISIONS À VALIDER**
 
