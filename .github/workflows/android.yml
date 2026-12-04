@@ -122,6 +122,9 @@ jobs:
       run:
         working-directory: android
     env:
+      # Android 14, without the Google services. Any version from the
+      # APK's minimum (Android 11) would do: this one is the one the job
+      # was proven on. The install step lists the others.
       IMAGE: system-images;android-34;default;x86_64
       # One place for avdmanager, which creates the device, and for the
       # emulator, which looks for it: their defaults differ on the runner.
@@ -148,6 +151,7 @@ jobs:
         run: |
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$tools/sdkmanager" --licenses > /dev/null
+          "$tools/sdkmanager" --list 2> /dev/null | grep -F ";default;x86_64" || true
           "$tools/sdkmanager" "emulator" "platform-tools" "$IMAGE" > /dev/null
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd -f -n smoke -k "$IMAGE"
