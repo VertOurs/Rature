@@ -699,8 +699,8 @@ du jour, tâche préparée, item de réserve, récurrente.
 - **Deux dates différentes** : la version la plus ancienne passe d'abord
   le jour jusqu'à la date de l'autre (§2.5), puis les deux fusionnent.
   Une archive qui existe déjà se fusionne au lieu d'être écrasée. Une
-  archive existante qui ne se lit pas (illisible, ou d'une version plus
-  récente) est renommée en `AAAA-MM-JJ.json.unreadable.bak` (puis `-2`,
+  archive existante illisible est renommée en
+  `AAAA-MM-JJ.json.unreadable.bak` (puis `-2`,
   `-3`), jamais écrasée, et la journée s'écrit à sa place ; de même pour
   une archive dont le contenu porte une autre date que son nom. *À valider
   par VertOurs* (étape E5). Une archive d'une version plus récente arrête
