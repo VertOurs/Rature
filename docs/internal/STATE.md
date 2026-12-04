@@ -25,10 +25,10 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Relecture automatique toutes les 5 secondes, fenêtre ouverte, avec 30
   secondes de patience pour un fichier en cours de livraison (étape E6).
   Seconde relecture complète le 4 décembre 2026 (journal, « Revue
-  Fable ») : corrections faites ; un bloquant à trancher par VertOurs
-  (perte possible dans les archives écrites sur les deux appareils avant
-  leur synchronisation, limite de D6), les décisions à valider et le test
-  sur deux PC avec Filen. Avancement détaillé et
+  Fable ») : corrections faites. Décisions validées par VertOurs le
+  même jour, limite des archives écrites sur les deux appareils avant
+  leur synchronisation acceptée pour `2.4.0`. Reste le test sur deux PC
+  avec Filen, et la fiche de cadrage à mettre d'accord (R3, A3, D6). Avancement détaillé et
   décisions à valider dans `docs/internal/JOURNAL-AUTONOME.md`, sur la
   branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert

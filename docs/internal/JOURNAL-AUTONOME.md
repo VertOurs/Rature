@@ -8,16 +8,16 @@ ROADMAP.
 
 - Branche `feat/merge-like-keepass`, PR brouillon #240 ; branche
   `fix/keep-left-folder-data`, PR brouillon #239. Toute la file E1 à E7
-  est FAITE et relue une seconde fois (section « Revue Fable »,
-  4 décembre 2026).
-- Plus aucune correction en attente. Il reste un bloquant à trancher
-  (perte possible dans les archives, D6) et les DÉCISIONS À VALIDER
-  (liste et recommandations dans « Revue Fable »), puis le test sur deux
-  PC avec Filen.
-- Ensuite : reporter les décisions validées dans `CADRAGE-FUSION.md` et
-  retirer les mentions « à valider » de l'ADR 0010 et de la spec, fusionner
-  #239, mettre #240 à jour depuis `main` (conflits attendus dans
-  `CHANGELOG.md` et `core/storage.py`), retirer ce journal, `2.4.0`.
+  est FAITE et relue une seconde fois (section « Revue Fable »).
+- **Décisions validées par VertOurs le 4 décembre 2026**, en bloc, selon
+  les recommandations de la revue : les 25 DÉCISIONS À VALIDER, et la
+  limite des archives écrasées acceptée pour `2.4.0`. Mentions « à
+  valider » retirées de l'ADR 0010 et de la spec, limite reformulée.
+- Reste : le test sur deux PC avec Filen (checklist de « Revue Fable »),
+  et, de la main de VertOurs, la fiche `CADRAGE-FUSION.md` (protégée en
+  session cloud) : R3, A3, et la phrase de D6 sur les archives. Ensuite
+  fusionner #239, mettre #240 à jour depuis `main` (conflits attendus
+  dans `CHANGELOG.md` et `core/storage.py`), retirer ce journal, `2.4.0`.
 
 ## Étapes
 
@@ -1110,6 +1110,26 @@ Aucune n'a été touchée. Recommandation entre parenthèses.
 25. E6, une fenêtre fermée arrête ses minuteries (valider, vrai défaut
     corrigé).
 26. E6, la vérification du passage du jour chaque minute reste (valider).
+
+### Validation du 4 décembre 2026
+
+VertOurs a répondu « ok avec tes recommandations », puis « go » sur le
+plan de commits : les décisions 2 à 26 ci-dessus sont validées, et le
+bloquant (décision 1) est levé par l'acceptation de la limite pour
+`2.4.0`. Fait dans la foulée : mentions « à valider » retirées de l'ADR
+0010 et de la spec, limite des archives reformulée dans les deux
+(fenêtre du passage du jour à la livraison des archives), section
+« Decisions validated after the second review » dans l'ADR.
+
+À reporter par VertOurs dans `CADRAGE-FUSION.md`, que le garde-fou
+protège ici :
+
+- R3 : à date égale, une tâche du jour se compare par son JSON canonique
+  sans le numéro, puis le plus grand numéro gagne
+- A3 : `locked` à date égale, non figée, sauf si les deux versions sont
+  figées
+- D6, limite : deux PC qui archivent la même journée avant d'avoir reçu
+  l'archive de l'autre
 
 ### Checklist du test sur deux PC
 
