@@ -9,7 +9,7 @@ fusion dans `main`.
 
 - Branche `feat/filen-installer`, PR brouillon
   « feat: add a Filen setup script for synced folders ».
-- G1 FAITE. G2 (tests) EN COURS, puis G3 (documents).
+- G1 et G2 FAITES. G3 (documents) EN COURS.
 
 ## Référence avant toute modification
 
@@ -149,12 +149,12 @@ Non vérifiable ici : une vraie installation, `sudo dnf` ou `apt-get`
 réels, le module sur un vrai NixOS (Nix n'est pas installé dans la
 session, `filen.nix` n'a même pas été évalué).
 
-### G2. Tests : EN COURS (barrière : relecture et CI à passer)
+### G2. Tests : FAITE
 
 Commits : `1b7dca6` (bogue trouvé par les tests), `f3e1fb4` (tests), puis
 les compléments.
 
-`tests/test_contrib_filen.py`, 74 tests : les 15 cas du prototype
+`tests/test_contrib_filen.py`, 81 tests : les 15 cas du prototype
 (`test_01` à `test_15`), sha512 faux, manifeste sans sha512 lisible,
 `--uninstall`, fichier marqué contre fichier non marqué, familles,
 processeurs, Filen déjà présent, ligne `Exec`, aide et version,
@@ -179,10 +179,47 @@ interrompu, `--proto =https`, dossier du paquet lisible par `apt`,
 gestionnaire de paquets qui sort en 0 sans rien installer) et un test
 resserré.
 
+Relecture indépendante (sous-agent) : aucun bloquant, aucune fuite du bac
+à sable trouvée, les 15 cas vérifient ce qu'ils disent. Quatre « à
+corriger », tous traités :
+
+1. les paquets (`build-aux/copr`, `mageia`, `aur`) lancent toute la suite
+   sans le groupe `dev` : voir la décision 11 ci-dessous
+2. `--uninstall` ne retire pas une AppImage que le script n'a pas rangée :
+   test ajouté
+3. relance sur une installation AppImage (aucun second téléchargement,
+   fichier inchangé) : test ajouté
+4. code mort retiré de la classe du bac à sable
+
+Détails traités : contenu du fichier étranger vérifié sur NixOS, message
+et nombre d'appels pour un fichier absent du manifeste, commentaire sur le
+bogue de `sha512sum`, dossier temporaire vide après chaque sortie en
+erreur, variables d'environnement passées par `Computer.run`, noms de
+tests, codes de sortie vérifiés partout.
+
+Détails laissés : `--uninstall` et `--help` lancés en root ne sont pas
+testés ; le test de `filen.nix` compare trois lignes exactes, faute de Nix.
+
+CI : run 47319906669 vert sur `ab147ce`, les sept jobs, sans relance.
+
+**DÉCISION À VALIDER**
+
+11. **`shellcheck` et `shfmt` absents** : les deux tests de contrôle sont
+    ignorés quand l'outil n'est pas installé, sauf en CI (variable `CI`),
+    où son absence est un échec. Raison : les paquets COPR, Mageia et AUR
+    lancent toute la suite par `meson test` avec `pytest` pour seule
+    dépendance de test, et la fiche (F1) ne dit rien de `build-aux/`.
+    Écarté : ajouter les deux outils aux dépendances de construction des
+    trois paquets (une dépendance de plus à valider, et `shfmt` n'est pas
+    empaqueté partout). Ce n'est pas un `skip` pour passer au vert : la CI
+    exécute toujours les deux contrôles.
+
 Tests existants modifiés : aucun.
 
 Non vérifiable ici : `filen.nix` n'est pas évalué (pas de Nix) ; un test
 garde seulement ses trois lignes utiles.
+
+### G3. Documents : EN COURS
 
 ## Idées
 
