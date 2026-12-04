@@ -5,7 +5,7 @@
 Run by .github/workflows/android.yml once the test APK is installed on a
 booted emulator: the application starts, takes the folder a user would
 choose, and shows a task that `core` read from a data file written by the
-desktop's own code (docs/adr/0011-android-companion.md).
+desktop's own code (docs/ARCHITECTURE.md, section `android/`).
 
 A black box: no test code in the APK, no root. The screen is read with
 `uiautomator dump`, which sees the texts Flutter exposes to accessibility.
