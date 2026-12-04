@@ -42,6 +42,10 @@ _logger = logging.getLogger(__name__)
 # SPECIFICATION.md §3.1: the day may roll over while the app stays open.
 _ENSURE_DAY_INTERVAL_SECONDS = 60
 
+# docs/adr/0010, "Automatic re-read": what another device wrote shows within
+# seconds, focused or not, with no file watching (ADR 0009).
+_REREAD_INTERVAL_SECONDS = 5
+
 
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/window.ui")
 class RatureWindow(Adw.ApplicationWindow):
@@ -164,6 +168,11 @@ class RatureWindow(Adw.ApplicationWindow):
         self._timer_id = GLib.timeout_add_seconds(
             _ENSURE_DAY_INTERVAL_SECONDS, self._on_ensure_day_tick
         )
+        # A permission error on every tick is logged once, not every 5 s.
+        self._reread_failing = False
+        self._reread_id = GLib.timeout_add_seconds(
+            _REREAD_INTERVAL_SECONDS, self._on_reread_tick
+        )
 
     def _install_shortcuts(self) -> None:
         # SPECIFICATION.md §3.11. AdwShortcutsDialog, not GtkShortcutsWindow
@@ -222,7 +231,10 @@ class RatureWindow(Adw.ApplicationWindow):
         self.split_view.set_show_content(True)
 
     def _on_destroy(self, _window: Gtk.Window) -> None:
-        GLib.source_remove(self._timer_id)
+        if self._timer_id:
+            GLib.source_remove(self._timer_id)
+        if self._reread_id:
+            GLib.source_remove(self._reread_id)
         if self._refresh_source_id:
             GLib.source_remove(self._refresh_source_id)
         if self._catch_up_source_id:
@@ -273,7 +285,17 @@ class RatureWindow(Adw.ApplicationWindow):
 
         self._catch_up_source_id = GLib.idle_add(catch_up_once)
 
+    def _left_application(self) -> bool:
+        # gtk_window_destroy lets go of the application, but not of the
+        # window: the timers' callbacks hold it, so "destroy" never comes.
+        # A window closed for another folder (§3.17) must leave the folder
+        # it showed alone: each timer ends at its next tick.
+        return self.get_application() is None
+
     def _on_ensure_day_tick(self) -> bool:
+        if self._left_application():
+            self._timer_id = 0
+            return GLib.SOURCE_REMOVE
         if self._row_editor_open():
             self._catch_up_waiting = True
             return GLib.SOURCE_CONTINUE
@@ -283,6 +305,39 @@ class RatureWindow(Adw.ApplicationWindow):
         # on the minute, and a rebuild would destroy a row mid-drag.
         self._perform(self.app.ensure_day, clear_banner_on_success=False)
         return GLib.SOURCE_CONTINUE
+
+    def _on_reread_tick(self) -> bool:
+        # docs/adr/0010, "Automatic re-read": as on return of focus, but
+        # never under an open menu or rename, nor during a drag, which a
+        # rebuild would cut short, nor behind a message of §3.6, which
+        # reads again on its own terms. The next tick reads, with the 30
+        # seconds of App.poll that a catch-up on closing would not have.
+        if self._left_application():
+            self._reread_id = 0
+            return GLib.SOURCE_REMOVE
+        dragging = any(
+            row_class.dragged() is not None
+            for row_class in (TaskRow, ReserveRow, PreparedRow)
+        )
+        if (
+            self._row_editor_open()
+            or dragging
+            or self.get_application().read_failure_shown
+        ):
+            return GLib.SOURCE_CONTINUE
+        self._perform(self._poll, clear_banner_on_success=False)
+        return GLib.SOURCE_CONTINUE
+
+    def _poll(self) -> None:
+        try:
+            self.app.poll()
+        except OSError:
+            # As on return of focus: no gesture was lost, no banner.
+            if not self._reread_failing:
+                _logger.warning("could not read the data file again", exc_info=True)
+            self._reread_failing = True
+        else:
+            self._reread_failing = False
 
     def _refresh_archive_windows(self, archived_date: date) -> None:
         # SPECIFICATION.md §3.5 and §3.14: a day was just archived, the only
@@ -424,8 +479,9 @@ class RatureWindow(Adw.ApplicationWindow):
         # disabling the control; per §3.6's "Refus métier" they are a bug,
         # logged and swallowed, never shown.
         #
-        # clear_banner_on_success=False is for the timer tick, which writes
-        # nothing: §3.6 only lifts the banner on a write that reached disk.
+        # clear_banner_on_success=False is for the timer tick and the return
+        # of focus, which write no gesture: §3.6 only lifts the banner on a
+        # gesture's write that reached disk.
         try:
             action()
         except OSError:
@@ -453,6 +509,11 @@ class RatureWindow(Adw.ApplicationWindow):
             if clear_banner_on_success:
                 self._write_failure_active = False
             success = True
+        if self.app.write_failed:
+            # docs/adr/0010, "When the merge writes": a merge written
+            # outside the gesture itself, on return of focus or before a
+            # refused gesture, failed as a gesture's write would have.
+            self._write_failure_active = True
         # SPECIFICATION.md §3.5: the gesture that writes the rollover, even
         # if the main file then failed: the archive is on disk.
         for archived_date in self.app.take_written_archives():

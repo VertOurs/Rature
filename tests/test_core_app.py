@@ -5,7 +5,7 @@
 import logging
 import os
 import stat
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -21,6 +21,9 @@ from rature.core.migrations import FutureVersionError
 from rature.core.session import LockedError
 from rature.core.stats import DayCounts
 from rature.core.storage import Store, load, save
+
+# Any moment will do: these tests do not look at modification times.
+_GESTURE_TIME = datetime(2026, 8, 24, 12, 0, tzinfo=UTC)
 
 PARIS = timezone(timedelta(hours=2))
 
@@ -100,7 +103,7 @@ def test_open_survives_a_permission_restriction_failure(
 def test_open_loads_an_existing_file(data_dir: Path) -> None:
     now = datetime(2026, 8, 24, 14, 0, 0, tzinfo=PARIS)
     session = App.open(data_dir, clock=clock_at(now)).session
-    session.add("keep me")
+    session.add("keep me", now=_GESTURE_TIME)
     save(Store.from_session(session), data_dir=data_dir)
 
     app = App.open(data_dir, clock=clock_at(now))

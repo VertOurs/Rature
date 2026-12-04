@@ -90,6 +90,11 @@ class RatureApplication(Adw.Application):
         window.present()
         self._release_after_dialogs()
 
+    @property
+    def read_failure_shown(self) -> bool:
+        """Whether a message of §3.6 about a failed read is open."""
+        return self._failing_window is not None
+
     def report_read_failure(self, window: RatureWindow, error: Exception) -> None:
         """A re-read failed while running: the messages of §3.6, on the window.
 
@@ -278,15 +283,15 @@ class RatureApplication(Adw.Application):
         if window is None:
             message = _("Start from an empty day?")
             detail = _(
-                "This empty day will also replace the data "
-                "on your other synced devices."
+                "Changes made on your other synced devices "
+                "will come back at their next sync."
             )
             confirm_label = _("Start Empty")
         else:
             message = _("Save this device's data?")
             detail = _(
-                "It will also replace the data on your other synced devices. "
-                "Recent changes made on them may be lost."
+                "Changes made on your other synced devices "
+                "will come back at their next sync."
             )
             confirm_label = _("Save This Device's Data")
         self._ask(

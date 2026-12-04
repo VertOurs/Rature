@@ -522,7 +522,9 @@ en CI ; la release suivante ne demande aucun commit de rattrapage.
 Décisions déjà prises le 30 octobre 2026 :
 
 - Pas de moteur de fusion, pas de verrou exclusif (un téléphone reste
-  ouvert en permanence)
+  ouvert en permanence). Le moteur de fusion est revu le 1er décembre
+  2026 : fusion façon KeePass (ADR 0010, « Fusion façon KeePass »
+  ci-dessous)
 - Avant chaque écriture, relire le fichier ; s'il a changé, recharger puis
   rejouer le geste sur les données fraîches
 - Le téléphone (chantier 11) est le cas de référence, pas un ajout tardif
@@ -616,7 +618,8 @@ automatiquement, journée vide, bandeau) change avec le point 7 :
 de la date et de la source, aucun horodatage d'exécution, sérialisation
 stable). Avec l'écriture différée, il ne protège plus que
 `archive/<D>.json`, et seulement quand `data.json` est déjà en conflit.
-Noté dans « Repoussé volontairement ».
+Noté dans « Repoussé volontairement ». Réintégré le 1er décembre 2026 :
+la fusion en a besoin (ADR 0010).
 
 ### Découpage
 
@@ -739,33 +742,84 @@ Clôture :
       l'écriture des vraies données. Le 13 novembre 2026
 - [x] Copies de conflit de pCloud reconnues, README et spec à jour
       (ADR 0009, addendum du 17 novembre 2026)
-- [ ] La semaine d'usage réel du critère de fin se fait avec pCloud
-      (fonction Sync, pas `~/pCloudDrive`), choix de VertOurs du
-      17 novembre 2026, à la place de Syncthing. Commencée le
-      17 novembre 2026, fonction Sync sur `~/Rature-sync`. Le même jour,
-      faute de temps, VertOurs remplace la semaine par une séance ciblée
-      entre les deux PC, sur `2.3.0` : scénario dans
-      `docs/internal/SEANCE-SYNC.md`. Le chantier 10 se clôt sur son
-      résultat, avant d'ouvrir le chantier 11. Défaut relevé en la
-      préparant : quitter un dossier synchronisé pour un dossier qui
-      contient des données renomme `data.json` sur tous les appareils
-      (issue #235)
+- La semaine d'usage réel avec pCloud, choisie le 17 novembre 2026 puis
+  remplacée le même jour par une séance ciblée entre les deux PC, est
+  abandonnée le 1er décembre 2026 : VertOurs passe à Filen, qui ne crée
+  aucune copie de conflit, et la synchro de l'ADR 0009 y perd des
+  changements. Le chantier 10 se poursuit par la fusion ci-dessous. Défaut
+  relevé en préparant la séance : quitter un dossier synchronisé pour un
+  dossier qui contient des données renomme `data.json` sur tous les
+  appareils (issue #235, étape E7)
+
+### Fusion façon KeePass
+
+Décision de VertOurs du 1er décembre 2026, cadrage validé le 3 décembre
+2026 (`docs/internal/CADRAGE-FUSION.md`, ADR 0010). Travail en sessions
+autonomes (`docs/internal/MODE-AUTONOME.md`) sur une seule branche,
+`feat/merge-like-keepass`, une PR en brouillon, fusionnée en une fois
+après le test sur deux PC. Sortie prévue en `2.4.0`.
+
+- [x] E1. ADR 0010, `SPECIFICATION.md` (§2.5, §2.9, §3.1, §3.17), cette
+      roadmap. Aucun code
+- [x] E2. Format v5 et migration 4 → 5, `modified` posé par chaque
+      geste, traces des retraits. Aucune fusion encore
+- [x] E3. Passage du jour déterministe
+- [x] E4. Fusion pure dans un module `core` dédié
+- [x] E5. Branchement dans `App` : relecture qui fusionne, archives
+      fusionnées, copie privée, journal technique
+- [x] E6. Relecture automatique dans `ui/`, toutes les 5 secondes
+- [ ] E7. Issue #235, sur sa propre branche `fix/keep-left-folder-data`,
+      depuis `origin/main`, PR séparée
+- [ ] Test sur deux PC avec Filen, par VertOurs, avant la fusion dans
+      `main`
 
 **Critère de fin** : deux machines de bureau sur le même dossier, gestes
 alternés et quasi simultanés pendant une semaine d'usage réel. Rien de
 perdu, aucune écriture sans relecture préalable, chaque conflit signalé.
+Depuis la fusion (ADR 0010), l'essai se fait avec Filen, qui ne crée pas
+de copie de conflit : « chaque conflit signalé » ne vaut que pour
+Syncthing et pCloud.
+
+**Idées relevées pendant la fusion**, rien de codé (règle 9 de
+`CLAUDE.md`) :
+
+- Archives écrites sur les deux appareils avant d'être synchronisées :
+  l'outil de synchronisation n'en garde qu'une (limite de l'ADR 0010), et
+  ce que seul l'autre appareil avait rayé ce jour-là disparaît de
+  l'historique. La fenêtre va du passage du jour de chaque appareil à la
+  livraison des archives, pas seulement « au même moment ». Piste : garder
+  dans la copie privée les journées archivées récemment et les fusionner
+  à nouveau avec l'archive du disque à la relecture. Prévu en `2.4.1`,
+  issue #242.
+- Appareil resté fermé plus de trois jours avec une liste Demain non
+  vide, l'autre utilisé chaque jour : ses tâches préparées peuvent
+  réapparaître dans la journée (marge de deux jours des traces de Demain,
+  ADR 0010). Doublon sans perte. Piste : appliquer les traces de Demain de
+  la version la plus récente avant de passer le jour sur la plus ancienne.
+- Retirer la vérification du passage du jour chaque minute : la relecture
+  de 5 secondes passe aussi le jour, sauf quand la lecture échoue ou
+  pendant un glisser-déposer. À faire avec ses tests d'interface.
+- Limiter le débit des lignes du journal technique de `core/` pendant une
+  relecture en échec : une toutes les 5 secondes aujourd'hui.
+- Compter les 30 secondes de la relecture automatique à une horloge
+  monotone : un recul de l'horloge les allonge d'autant. Aucune donnée en
+  jeu.
+- La relecture automatique n'attend pas les dialogues (Data Folder…,
+  jonction, formulaire de récurrente), et la vue des récurrentes ne garde
+  pas son défilement à la reconstruction.
+- Le message de §3.6 (situation 1) nomme `data.json` même quand c'est une
+  archive qui vient d'une version plus récente.
 
 ---
 
 ## Chantier 11 : compagnon Android, Jour et Réserve
 
-- [ ] ADR 0010 : réouverture de « Application Android dédiée » et
+- [ ] ADR 0011 : réouverture de « Application Android dédiée » et
       « Version mobile » sous une forme limitée. Argument : le même
       `rature.core` (Python pur, sans `gi`) plus une interface légère, pas
       une deuxième base
-- [ ] À revoir dans l'ADR 0010 : ce chantier supposait Syncthing sur
-      Android (cadrage du chantier 10, point 1). La semaine d'usage réel
-      du chantier 10 se fait avec pCloud ; l'outil côté téléphone est à
+- [ ] À revoir dans l'ADR 0011 : ce chantier supposait Syncthing sur
+      Android (cadrage du chantier 10, point 1). Le chantier 10 s'est fait avec pCloud, puis Filen (ADR 0010) ; l'outil côté téléphone est à
       choisir, et son comportement à vérifier, pas de mémoire. Aucune
       source ne montre que l'application Android de pCloud synchronise un
       dossier local dans les deux sens (ses notes de version ne citent que
@@ -781,7 +835,7 @@ perdu, aucune écriture sans relecture préalable, chaque conflit signalé.
         compte dans l'application, contraire à `SPECIFICATION.md` §2.9
         (Rature ne synchronise rien elle-même), et dépendance nouvelle
 
-      À vérifier sur le téléphone, en ouverture de l'ADR 0010 : la
+      À vérifier sur le téléphone, en ouverture de l'ADR 0011 : la
       synchronisation dans les deux sens de FolderSync avec pCloud, le nom
       de ses copies de conflit, et l'accès du compagnon au dossier
       (stockage limité d'Android). Si la piste 1 échoue, rouvrir le choix
@@ -820,15 +874,13 @@ Noté ici pour ne pas y penser pendant les chantiers.
 - **Synchronisation avec Todoist ou un autre service tiers.** Abandonnée
   le 30 octobre 2026 : dépendance externe, et le besoin est couvert par le
   compagnon Android du chantier 11.
-- **Passage du jour déterministe.** Sorti du chantier 10 à son cadrage,
-  le 31 octobre 2026. Deux appareils qui passent le même jour écriraient
-  des fichiers identiques, que Syncthing ne met pas en conflit.
-  Conditions : identifiants créés par `roll_over` dérivés de la date et
-  de leur source (récurrentes, tâches renvoyées en réserve, tâches qui
-  entrent dans la journée), aucun horodatage d'exécution, sérialisation
-  stable. Avec l'écriture différée du passage du jour, il ne protège plus
-  que `archive/<D>.json`, et seulement quand `data.json` est déjà en
-  conflit. À revoir si l'usage réel montre des conflits d'archives.
+- **Fusion des copies de conflit** de Syncthing et pCloud. Candidate,
+  relevée au cadrage de la fusion le 1er décembre 2026 (ADR 0010) : la
+  fusion de `data.json` pourrait aussi absorber ces copies. Aujourd'hui
+  le bandeau reste, Rature ne les lit pas.
+- **Fusion en rejoignant un dossier.** Hors périmètre de la fusion
+  (ADR 0010) : rejoindre un dossier qui a déjà des données reste « prendre
+  ses données ».
 - **Étiquettes temporelles ou catégories** (« cet après-midi », « à faire
   après »). Abandonnée le 8 septembre 2026 : ce sont des catégories, que
   la méthode exclut par construction (`CLAUDE.md` §1) et que
@@ -856,7 +908,8 @@ Noté ici pour ne pas y penser pendant les chantiers.
   §2.7.2 interdit ; le besoin rejoint le motif de ce cas tranché (une
   désactivation ne doit jamais passer par une liste de jours vide). Non
   retenue au cadrage de la priorité (7.2), ni en v3 (30 octobre 2026) ;
-  demanderait sa propre migration de format 4 → 5. Rien de codé.
+  demanderait sa propre migration de format (5 → 6 depuis la fusion).
+  Rien de codé.
 - **Version mobile complète de l'application.** Écartée le 24 août 2026,
   confirmé le 30 octobre 2026 : le chantier 11 n'ouvre qu'un compagnon
   limité aux vues Jour et Réserve, sur le même `core`. Le coût d'une
@@ -886,3 +939,6 @@ chantier 10 ; « Application Android dédiée », « Version mobile » et
 compagnon (une version mobile complète reste écartée, ci-dessus) ;
 « Tests d'interface réels sous `gtk4-broadwayd` en CI » entrent au
 chantier 9.
+
+Sortie le 1er décembre 2026 : « Passage du jour déterministe » entre au
+chantier 10, avec la fusion (ADR 0010).

@@ -11,8 +11,44 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Added
+
+- Rature merges the data across devices, like KeePass (ADR 0010): a data
+  file changed by another computer is merged with what Rature holds, task
+  by task, instead of replacing it, and the result is written at once. The
+  most recent change to each item wins, and a change the sync tool
+  overwrote comes back. Each computer also keeps a private copy of what it
+  last wrote, outside the synced folder, and merges it at startup: a
+  change overwritten while Rature was closed comes back too. An archive
+  written on both computers is merged rather than overwritten.
+- While its window is open, focused or not, Rature reads the data again
+  every 5 seconds: a change made on another computer shows within seconds
+  of its arrival. A data file the sync tool is still writing gets 30
+  seconds before the error message.
+
+### Changed
+
+- "Start Empty" and "Save This Device's Data" no longer warn that the data
+  of the other synced devices will be replaced: with the merge, their
+  changes come back at their next sync.
+- The data format moves to version 5, which the merge needs (ADR 0010):
+  every task, prepared task, reserve item and recurring task now records
+  when it last changed, and an item that leaves a list by a gesture leaves
+  a trace there (a deleted day task is traced by the deletion journal it
+  already had). Opening a version 4 file migrates it, after the usual
+  backup. Nothing changes on screen, and a version 4 build refuses to
+  write a version 5 file: update every device on the same day.
+- The day rollover no longer depends on the moment it runs: two devices
+  rolling the same day over create the same tasks and reserve items, under
+  the same identifiers, for the merge to recognise them (ADR 0010). A
+  change to a recurring task that another device's rollover drew again is
+  now applied, instead of being refused with "This task changed on another
+  device."
+
 ### Fixed
 
+- A window closed when another data folder is chosen no longer goes on
+  checking the day of the folder it showed, once a minute.
 - Leaving a synced folder for one that already holds data no longer
   renames the previous folder's `data.json`: Rature now keeps a dated copy
   beside it. The rename reached every other device syncing that folder,

@@ -743,23 +743,17 @@ msgstr "Réessayer"
 msgid "Start from an empty day?"
 msgstr "Repartir d'une journée vide ?"
 
-#: src/rature/ui/application.py:281 src/rature/ui/data_folder.py:175
-msgid "This empty day will also replace the data on your other synced devices."
+#: src/rature/ui/application.py:281 src/rature/ui/application.py:288
+#: src/rature/ui/data_folder.py:175
+msgid ""
+"Changes made on your other synced devices will come back at their next sync."
 msgstr ""
-"Cette journée vide remplacera aussi les données de vos autres appareils "
-"synchronisés."
+"Les modifications faites sur vos autres appareils synchronisés reviendront à "
+"leur prochaine synchronisation."
 
 #: src/rature/ui/application.py:286
 msgid "Save this device's data?"
 msgstr "Enregistrer les données de cet appareil ?"
-
-#: src/rature/ui/application.py:288
-msgid ""
-"It will also replace the data on your other synced devices. Recent changes "
-"made on them may be lost."
-msgstr ""
-"Elles remplaceront aussi les données de vos autres appareils synchronisés. "
-"Les modifications récentes faites sur ceux-ci peuvent être perdues."
 
 #. SPECIFICATION.md §3.6 situation 4.
 #: src/rature/ui/application.py:303

@@ -6,6 +6,7 @@ import copy
 import json
 import logging
 import os
+import shutil
 import stat
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -181,8 +182,8 @@ V1_ARCHIVE = {
 }
 
 
-def test_version_four_is_current() -> None:
-    assert CURRENT_VERSION == 4
+def test_version_five_is_current() -> None:
+    assert CURRENT_VERSION == 5
 
 
 def _with_priority(entries: list[dict]) -> list[dict]:
@@ -316,7 +317,7 @@ V3_ARCHIVE = {
 
 def test_a_version_3_main_file_gains_an_empty_tomorrow_list() -> None:
     original = copy.deepcopy(V3_MAIN)
-    migrated = migrate(copy.deepcopy(V3_MAIN))
+    migrated = migrate(copy.deepcopy(V3_MAIN), target=4)
     assert migrated == {**original, "version": 4, "tomorrow": []}
 
 
@@ -327,7 +328,7 @@ def test_the_tomorrow_migration_leaves_its_input_untouched() -> None:
 
 
 def test_a_version_3_archive_only_gets_the_version_bump() -> None:
-    migrated = migrate(copy.deepcopy(V3_ARCHIVE))
+    migrated = migrate(copy.deepcopy(V3_ARCHIVE), target=4)
     assert migrated == {**V3_ARCHIVE, "version": 4}
     assert "tomorrow" not in migrated
 
@@ -344,7 +345,7 @@ def test_a_version_3_file_opens_with_nothing_prepared(tmp_path: Path) -> None:
     assert app.session.reserve[0].priority
     app.add("trigger a save")
     on_disk = json.loads((tmp_path / "data.json").read_text(encoding="utf-8"))
-    assert on_disk["version"] == 4
+    assert on_disk["version"] == CURRENT_VERSION
     assert on_disk["tomorrow"] == []
 
 
@@ -353,7 +354,7 @@ def test_a_version_3_file_opens_with_nothing_prepared(tmp_path: Path) -> None:
 
 def test_a_version_1_main_file_migrates_to_4_with_no_loss() -> None:
     original = copy.deepcopy(V1_MAIN)
-    assert migrate(copy.deepcopy(V1_MAIN)) == {
+    assert migrate(copy.deepcopy(V1_MAIN), target=4) == {
         **original,
         "version": 4,
         "tasks": _with_priority(original["tasks"]),
@@ -381,9 +382,15 @@ def test_an_older_archive_file_loads(tmp_path: Path, archive: dict) -> None:
     # setdefault: a version 3 archive already carries its priorities.
     expected = {
         **archive,
-        "version": 4,
-        "tasks": [{"priority": False, **task} for task in archive["tasks"]],
+        "version": 5,
+        "tasks": [
+            {"priority": False, **task, "modified": "1970-01-01T00:00:00+00:00"}
+            for task in archive["tasks"]
+        ],
         "deletions": [{"priority": False, **e} for e in archive["deletions"]],
+        "removed": [],
+        "order_modified": "1970-01-01T00:00:00+00:00",
+        "locked_modified": "1970-01-01T00:00:00+00:00",
     }
     del expected["version"]
     assert Day.from_dict(expected) == day
@@ -413,7 +420,7 @@ def test_a_version_1_file_is_migrated_and_injects_as_before(tmp_path: Path) -> N
     archived = storage.load_archive(date(2026, 8, 24), data_dir=tmp_path)
     assert [task.id for task in archived.tasks] == ["t1", "t2"]
     on_disk = json.loads((tmp_path / "data.json").read_text(encoding="utf-8"))
-    assert on_disk["version"] == 4
+    assert on_disk["version"] == CURRENT_VERSION
     assert on_disk["tomorrow"] == []
     assert on_disk["recurring"][0]["every_other_week_from"] is None
     assert not any(item["priority"] for item in on_disk["reserve"])
@@ -550,3 +557,63 @@ def test_an_older_main_file_passes_the_strict_reading(
     assert [item.id for item in store.reserve] == ["r1"]
     assert [item.id for item in store.recurring] == ["w1"]
     assert store.tomorrow == []
+
+
+# Step 4 -> 5: what the merge needs (docs/adr/0010), T9 of
+# docs/internal/CADRAGE-FUSION.md, on files written by a released version.
+
+V4_DIR = Path(__file__).parent / "data" / "formats" / "v2.1.1"
+EPOCH_TEXT = "1970-01-01T00:00:00+00:00"
+
+
+def _v4(name: str) -> dict:
+    return json.loads((V4_DIR / name).read_text(encoding="utf-8"))
+
+
+def test_a_real_version_4_main_file_gains_the_merge_fields_and_loses_nothing() -> None:
+    original = _v4("data.json")
+    migrated = migrate(copy.deepcopy(original))
+    assert migrated == {
+        **original,
+        "version": 5,
+        **{
+            key: [{**entry, "modified": EPOCH_TEXT} for entry in original[key]]
+            for key in ("tasks", "reserve", "tomorrow", "recurring")
+        },
+        "removed": [],
+        "order_modified": EPOCH_TEXT,
+        "locked_modified": EPOCH_TEXT,
+        "reserve_order_modified": EPOCH_TEXT,
+        "tomorrow_order_modified": EPOCH_TEXT,
+    }
+    store = storage.Store.from_dict(migrated)
+    assert store.to_dict() == migrated
+
+
+def test_two_migrations_of_the_same_file_are_identical() -> None:
+    for name in ("data.json", "archive/2026-08-26.json"):
+        first = migrate(_v4(name))
+        assert json.dumps(first) == json.dumps(migrate(_v4(name)))
+
+
+def test_a_real_version_4_archive_gains_the_days_fields_only() -> None:
+    original = _v4("archive/2026-08-26.json")
+    migrated = migrate(copy.deepcopy(original))
+    assert "reserve_order_modified" not in migrated
+    assert migrated["removed"] == []
+    assert all(task["modified"] == EPOCH_TEXT for task in migrated["tasks"])
+    assert migrated["deletions"] == original["deletions"]
+
+
+def test_a_real_version_4_folder_opens_and_writes_version_5(tmp_path: Path) -> None:
+    shutil.copytree(V4_DIR, tmp_path / "data")
+    app = App.open(
+        tmp_path / "data", clock=lambda: datetime(2026, 8, 27, 18, 0, tzinfo=PARIS)
+    )
+    assert app.startup is StartupOutcome.LOADED
+    app.add("trigger a save")
+    on_disk = json.loads((tmp_path / "data" / "data.json").read_text(encoding="utf-8"))
+    assert on_disk["version"] == 5
+    # The backup before migration keeps the version 4 file byte for byte.
+    backup = tmp_path / "data" / "data.json.v4.bak"
+    assert backup.read_bytes() == (V4_DIR / "data.json").read_bytes()

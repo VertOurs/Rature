@@ -728,23 +728,17 @@ msgstr "Reprovi"
 msgid "Start from an empty day?"
 msgstr "Ĉu komenci per malplena tago?"
 
-#: src/rature/ui/application.py:281 src/rature/ui/data_folder.py:175
-msgid "This empty day will also replace the data on your other synced devices."
+#: src/rature/ui/application.py:281 src/rature/ui/application.py:288
+#: src/rature/ui/data_folder.py:175
+msgid ""
+"Changes made on your other synced devices will come back at their next sync."
 msgstr ""
-"Ĉi tiu malplena tago ankaŭ anstataŭigos la datumojn en viaj aliaj "
-"sinkronigitaj aparatoj."
+"Ŝanĝoj faritaj en viaj aliaj sinkronigitaj aparatoj revenos ĉe ilia venonta "
+"sinkronigo."
 
 #: src/rature/ui/application.py:286
 msgid "Save this device's data?"
 msgstr "Ĉu konservi la datumojn de ĉi tiu aparato?"
-
-#: src/rature/ui/application.py:288
-msgid ""
-"It will also replace the data on your other synced devices. Recent changes "
-"made on them may be lost."
-msgstr ""
-"Ili ankaŭ anstataŭigos la datumojn en viaj aliaj sinkronigataj aparatoj. "
-"Lastatempaj ŝanĝoj faritaj en ili eble perdiĝos."
 
 #. SPECIFICATION.md §3.6 situation 4.
 #: src/rature/ui/application.py:303

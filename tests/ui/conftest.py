@@ -76,3 +76,7 @@ def window(application: RatureApplication, app: App) -> Iterator[RatureWindow]:
     yield main_window
     main_window.destroy()
     process_events()
+    # The application outlives the test. A message of §3.6 left open, by
+    # the test or by a read that a faked focus starts as the window goes,
+    # would keep the next test's from opening.
+    application._failing_window = None
