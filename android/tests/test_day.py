@@ -2,14 +2,16 @@
 # SPDX-FileCopyrightText: 2026 VertOurs
 """The Day view without its widgets: read, add, strike (SPECIFICATION.md §3.18)."""
 
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
 from rature.core import storage
+from rature_android import settings
 from rature_android.companion import Companion
 from rature_android.day import DayPresenter, Row
-from support import other_device
+from support import MONDAY, on, other_device
 
 
 @pytest.fixture
@@ -77,6 +79,7 @@ def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
             text="buy bread",
             struck=True,
             priority=False,
+            can_go_back=False,
         ),
         Row(
             task_id=day.rows[1].task_id,
@@ -84,6 +87,7 @@ def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
             text="call the plumber",
             struck=False,
             priority=False,
+            can_go_back=True,
         ),
         Row(
             task_id=day.rows[2].task_id,
@@ -91,6 +95,7 @@ def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
             text="water the plants",
             struck=False,
             priority=False,
+            can_go_back=True,
         ),
     ]
     assert _written(folder) == [
@@ -158,6 +163,48 @@ def test_a_struck_task_keeps_its_priority_and_can_change_it(
     day.set_priority(day.rows[0].task_id, priority=False)
 
     assert (day.rows[0].struck, day.rows[0].priority) == (True, False)
+
+
+def test_sending_back_writes_it_and_moves_the_task_to_the_end_of_the_reserve(
+    day: DayPresenter, companion: Companion, folder: Path
+) -> None:
+    companion.app.add_to_reserve("sort the photos")
+    day.add("call the plumber")
+    day.add("buy bread")
+
+    day.send_back(day.rows[0].task_id)
+
+    assert [(row.num, row.text) for row in day.rows] == [(2, "buy bread")]
+    written = storage.load(data_dir=folder)
+    assert [task.text for task in written.day.tasks] == ["buy bread"]
+    assert [item.text for item in written.reserve] == [
+        "sort the photos",
+        "call the plumber",
+    ]
+
+
+def test_a_struck_task_is_not_offered_to_go_back_to_the_reserve(
+    day: DayPresenter,
+) -> None:
+    day.add("call the plumber")
+    assert day.rows[0].can_go_back
+
+    day.strike(day.rows[0].task_id)
+
+    assert not day.rows[0].can_go_back
+
+
+def test_a_recurring_task_is_not_offered_to_go_back_to_the_reserve(
+    private: Path, folder: Path, tmp_path: Path
+) -> None:
+    other_device(folder, tmp_path).add_recurring("water the plants", list(range(7)))
+    settings.write_folder(private, folder)
+    tuesday = Companion(private=private, clock=on(MONDAY + timedelta(days=1)))
+    tuesday.set_access(granted=True)
+
+    (row,) = DayPresenter(tuesday).rows
+
+    assert (row.text, row.can_go_back) == ("water the plants", False)
 
 
 def test_deleting_writes_it_and_removes_the_row(

@@ -27,6 +27,8 @@ class Row:
     text: str
     struck: bool
     priority: bool
+    # Whether the line offers to send the task back to the reserve (§3.2).
+    can_go_back: bool
 
 
 class DayPresenter:
@@ -50,6 +52,7 @@ class DayPresenter:
                 text=task.text,
                 struck=task.done,
                 priority=task.priority,
+                can_go_back=task.can_go_back_to_reserve,
             )
             for task in self._companion.app.session.view()
         ]
@@ -97,6 +100,10 @@ class DayPresenter:
         self._companion.perform(
             lambda app: app.set_priority(task_id, priority=priority)
         )
+
+    def send_back(self, task_id: str) -> None:
+        """Send an active task back to the end of the reserve (§2.5)."""
+        self._companion.perform(lambda app: app.send_to_reserve(task_id))
 
     def delete(self, task_id: str) -> None:
         """Delete without a confirmation (§2.3): the undo is what protects."""
