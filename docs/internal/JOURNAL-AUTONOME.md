@@ -8,9 +8,8 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A4 (`.github/workflows/android.yml`, APK de test) :
-  relecture traitée, CI du dernier commit à lire. A1, A2 et A3 sont
-  FAITES
+- Étape en cours : A5 (dossier, permission, copie privée, relecture,
+  passage du jour). A1 à A4 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -350,7 +349,7 @@ trois règles) :
     une. Sans danger pour la suite : une copie privée liée à ce dossier
     est ignorée dès qu'un autre dossier est ouvert
 
-### A4. Workflow `android.yml`, APK de test : en cours
+### A4. Workflow `android.yml`, APK de test : FAITE
 
 - Fichier créé : `.github/workflows/android.yml`, le seul de `.github/`
   qu'une session peut créer. Deux jobs :
@@ -441,6 +440,18 @@ trois règles) :
 - Détails laissés : le contrôle porte sur le dossier que la construction
   empaquette, pas sur l'APK lui-même (voir « Non vérifié ici ») ; la
   rétention de l'artefact reste celle par défaut (section « Idées »)
+- CI du commit `fdd2613`, après les corrections :
+  - workflow « Android » (47377606610) : `companion` et `apk` verts, les
+    six catalogues trouvés dans le dossier empaqueté. Artefact
+    `rature-android-test-apk`, 65 Mo, gardé jusqu'au 4 mars 2027 :
+    <https://github.com/VertOurs/Rature/actions/runs/47377606610>
+  - workflow « CI » (47377606547) : `flatpak` et `ui` rouges au premier
+    essai sur la panne connue de la machine (`Failed to update
+    org.gnome.Sdk: Invalid cross-device link`, avant toute construction
+    et tout test), verts après une relance des jobs en échec ; les autres
+    jobs verts dès le premier essai
+- Critère de la fiche : CI verte, APK téléchargeable (artefact
+  ci-dessus), taille notée (145 Mo)
 
 **DÉCISIONS À VALIDER**
 
