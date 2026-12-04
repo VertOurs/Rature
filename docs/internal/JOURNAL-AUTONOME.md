@@ -8,8 +8,8 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A3 (squelette `android/`, première tranche Jour),
-  relecture traitée, CI à lire. A1 et A2 sont FAITES
+- Étape en cours : A4 (`.github/workflows/android.yml`, APK de test).
+  A1, A2 et A3 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -232,7 +232,7 @@ trois règles) :
     les six catalogues découle donc de la fiche et du critère de A2, pas
     d'un plantage constaté
 
-### A3. Squelette `android/` et première tranche Jour : en cours
+### A3. Squelette `android/` et première tranche Jour : FAITE
 
 - `android/` : `pyproject.toml` (Flet 1.1.4, identifiant
   `io.github.vertours.rature`), `stage.py`, `src/main.py`,
@@ -279,7 +279,15 @@ trois règles) :
   compare une source de plus, `android/pyproject.toml`. Rien de retiré
 - Commits : `805a8c0` (projet et `stage.py`), `2af6a4f` (`companion`),
   `fc90da8` (`day`), `96d9984` (`language`), `98202d2` (vue), `378e0da`
-  (documents), `6a7aa2a` (journal), puis les corrections de la relecture
+  (documents), `6a7aa2a` (journal), puis les corrections de la relecture :
+  `76c3d96`, `ed520d4`, `ff660a2`, `219c1dc`, `853c3fa`, `5905189`,
+  `0b5e37d`
+- CI : verte au premier passage sur `0b5e37d` (exécution `47371954664`,
+  les sept jobs). Sur `6a7aa2a` (exécution `47371447472`), le job `ui` a
+  échoué sur la panne connue du runner (« Invalid cross-device link »
+  pendant la mise à jour de `org.gnome.Sdk`, avant tout test) ; pas de
+  relance, le commit suivant porte le même code et passe. La CI ne lance
+  pas encore les tests du compagnon : c'est A4
 - **Relecture indépendante** : aucun bloquant, quatre « à corriger » et
   neuf détails. Vingt-huit mutations essayées par le relecteur, vingt-cinq
   tuées ; les trois survivantes étaient dans la vue (point 2).
