@@ -6,14 +6,17 @@ ROADMAP.
 
 ## Reprise
 
-- Branche `feat/merge-like-keepass`, PR brouillon #240. Deuxième session
-  autonome lancée le 3 décembre 2026 à 18 h 40.
-- E1, E2 et E7 FAITES (E7 sur `fix/keep-left-folder-data`, PR #239).
-  E3 FAITE (CI verte sur `2ea7495`).
-- E4 FAITE (CI verte sur `ce901df`). E5 (branchement dans `App`) et E6
-  (relecture automatique) FAITES (CI verte sur `dbd0c91`, run
-  47193913787). Toute la file d'étapes est faite ; reste le test sur deux
-  PC par VertOurs et les décisions à valider.
+- Branche `feat/merge-like-keepass`, PR brouillon #240 ; branche
+  `fix/keep-left-folder-data`, PR brouillon #239. Toute la file E1 à E7
+  est FAITE et relue une seconde fois (section « Revue Fable »,
+  4 décembre 2026).
+- Plus aucune correction en attente : il reste les DÉCISIONS À VALIDER
+  (liste et recommandations dans « Revue Fable »), puis le test sur deux
+  PC avec Filen.
+- Ensuite : reporter les décisions validées dans `CADRAGE-FUSION.md` et
+  retirer les mentions « à valider » de l'ADR 0010 et de la spec, fusionner
+  #239, mettre #240 à jour depuis `main` (conflits attendus dans
+  `CHANGELOG.md` et `core/storage.py`), retirer ce journal, `2.4.0`.
 
 ## Étapes
 
@@ -874,6 +877,268 @@ CHANGELOG, `STATE.md`. Détails non traités :
   l'item (A3) : fait en E3
 - deux lectures d'horloge par geste dans `App`, aucun test `App` sur
   l'horloge de `modified` : à revoir en E5
+
+## Revue Fable (4 décembre 2026)
+
+Relecture complète par un modèle qui n'a pas écrit le code, session du
+4 décembre 2026 au matin. Lu : `CLAUDE.md`, la fiche (A1 à A10 compris),
+`MODE-AUTONOME.md`, l'ADR 0010, la spec, ce journal, puis tout le diff de
+`origin/main...feat/merge-like-keepass` et la PR #239.
+
+### Contrôles de référence
+
+Venv neuf, mêmes outils. `ruff check`, `ruff format --check`, `mypy` :
+verts. `pytest --cov --ignore=tests/ui` : 1161 réussis, 8 ignorés, puis
+les 13 tests de traduction une fois `gettext` installé (`apt-get update`
+puis `apt-get install gettext`). Couverture 99 % : seules les 3 lignes de
+`core/storage.py` réservées à un test ignoré sous root. `tests/ui/` non
+lançable ici (SDK GNOME absent) : la CI tranche.
+
+### Ce qui a été rejoué
+
+- **Sur le papier** : scénario Filen (fichier écrasé, PC ouvert puis PC
+  fermé), deux PC qui passent le même jour, suppression contre
+  modification (journée, réserve, tirage), migration 4 → 5, copie privée
+  au démarrage (même date, date plus ancienne, plusieurs jours d'écart).
+- **Par simulation, hors dépôt puis dans le dépôt** : deux `App`, chacun
+  son dossier de données et sa copie privée, un outil de synchro qui
+  copie des fichiers entiers, le plus récent écrasant l'autre (modèle de
+  Filen). Gestes aléatoires, fermetures, nuits, sauts de plusieurs jours,
+  livraisons partielles. 800 graines, 120 pas chacune : les deux PC
+  finissent toujours sur les mêmes fichiers et la même mémoire, en
+  quatre échanges au plus (aucun aller-retour), et **aucune tâche n'est
+  perdue dans `data.json`**. Version courte gardée dans le dépôt :
+  `tests/test_core_overwriting_sync.py`.
+- **Par mutation** : 24 règles dégradées une à une (`merge.py`,
+  `session.py`, `app.py`, `storage.py`). 20 tuées par les tests existants,
+  2 non applicables (motif ambigu), 2 survivantes : voir E5.
+
+### Seule perte trouvée : les archives (limite de D6, plus large que décrite)
+
+Dans environ une simulation sur dix, une tâche rayée disparaît de
+l'historique : les deux PC archivent la même journée avant que l'archive
+de l'autre soit livrée, et l'outil de synchro n'en garde qu'une. Avec une
+synchro idéale des archives (fusion), zéro perte sur 400 graines : c'est
+donc bien le seul canal. La fiche l'accepte (D6 : « deux PC qui écrivent
+la même archive au même moment, sans se voir »), mais la fenêtre réelle
+va du passage du jour de chaque PC à la livraison des archives, pas
+seulement « au même moment ». Cas concret : un PC hors ligne le soir, on
+y raye des tâches ; le lendemain matin les deux PC passent le jour avant
+de s'être synchronisés. Les tâches rayées sur un seul PC restent non
+rayées dans l'archive gardée (ou absentes si elles avaient été ajoutées
+là), et l'item de réserve correspondant est bien retiré. Rien n'est
+touché : c'est une limite écrite dans la fiche. **À décider par
+VertOurs** : l'accepter telle quelle pour `2.4.0` (recommandé, avec la
+formulation de l'ADR à élargir) ou la traiter avant. Piste notée dans la
+ROADMAP.
+
+### Relecture par étape
+
+**E1, documents.** ADR fidèle à la fiche (D1 à D14, R1 à R11, A1 à A10
+retrouvés).
+
+- à corriger, corrigé (`5bafebe`) : l'ADR 0010 renvoyait deux fois à
+  la section « Idées » de ce journal, qui disparaît avant la fusion dans
+  `main`. Les idées sont dans la ROADMAP (« Fusion façon KeePass »),
+  l'ADR y renvoie. Cases E1 à E6 de la ROADMAP cochées (E7 se cochera à
+  la fusion de #239)
+- détail, reporté : les mentions « To be validated by VertOurs » et
+  « (step E4) » de l'ADR et de la spec sont à retirer quand les décisions
+  seront validées ; pas avant
+
+**E2, format v5 et migration.** Migration déterministe, sans perte, T9
+réel (fichier de `2.1.1`, dossier complet ouvert puis réécrit, sauvegarde
+`.v4.bak` identique à l'octet).
+
+- détail, corrigé (`f1f456e`) : le CHANGELOG disait encore « in
+  preparation for » la fusion, dans la section qui la livre
+- signalé, rien à corriger : après la migration tout est daté de 1970.
+  Deux fichiers v4 qui avaient déjà divergé avant la mise à jour se
+  départagent donc par le JSON canonique : vérifié, la version non rayée
+  d'une tâche l'emporte sur la version rayée. Ce n'est pas une
+  régression (la v4 perdait un fichier entier), mais c'est une ligne de
+  plus dans la checklist : synchro terminée sur les deux PC avant la
+  mise à jour
+
+**E3, passage du jour déterministe.** T5 (trois moments, deux fuseaux),
+T12 et la partie d'E3 de T6 testent vraiment ; 5 mutations sur 5 tuées.
+
+- signalé, limite déjà notée ici (marge d'A4) et précisée : un PC fermé
+  plus de trois jours avec une liste Demain non vide, l'autre utilisé
+  chaque jour, voit ses tâches préparées réapparaître dans la journée au
+  redémarrage (la copie privée repasse les jours d'un coup). Doublon sans
+  perte. Noté dans la ROADMAP
+- signalé : deux PC qui passent les jours en mémoire par des chemins
+  différents (l'un resté ouvert deux nuits, l'autre ouvert après)
+  diffèrent tant que rien n'est écrit, puis convergent à la première
+  écriture : une tâche préparée peut alors passer de la journée à la
+  réserve sous les yeux. Déterministe, sans perte
+
+**E4, fusion pure.** T1 à T3 testent vraiment (60 graines, gestes sur
+toutes les listes, garde-fou sur le générateur) ; 9 mutations sur 9
+tuées.
+
+- à corriger, corrigé (`44364f8`, retouché par `b82daa4`) : T1 à T3 vérifient la symétrie,
+  l'idempotence et la convergence, pas l'absence de perte, et seulement
+  sur la fusion nue. Test de propriété ajouté au niveau d'`App`
+  (`tests/test_core_overwriting_sync.py`, 15 graines, environ 5 secondes) :
+  deux PC, copie privée, outil qui écrase ; à la fin, mêmes fichiers,
+  même mémoire, et chaque tâche ajoutée encore quelque part. Vérifié par
+  mutation : copie privée débranchée, 12 graines en échec ; mémoire
+  remplacée au lieu d'être fusionnée, 22 en échec
+
+**E5, branchement dans `App`.** Relecture, écriture seulement si le
+résultat diffère, copie privée, archives : conformes à R7 à R9, R11, A5,
+A6, A9.
+
+- à corriger, corrigé (`ecb55b2`) : aucune assertion ne voyait la fusion
+  d'une archive en attente avec la journée terminée par une fusion
+  (`_add_pending_archive`) : remplacer l'une par l'autre laissait tous
+  les tests verts. Test ajouté, la mutation échoue désormais
+- à corriger, corrigé (`b727812`) : la spec §2.9 disait à la fois qu'une
+  archive d'une version plus récente est renommée et qu'elle arrête
+  l'écriture. Elle arrête l'écriture (code et ADR)
+- détail, corrigé (`9ad78e5`) : des commentaires du code citaient les
+  numéros de la fiche (A3, A6, R6, R10), parfois comme des parties de
+  l'ADR, qui n'a pas ces repères. Remplacés par les sections de l'ADR
+- détail, non traité : la borne exacte des 5 minutes de l'avertissement
+  d'horloge n'est pas testée (`>` contre `>=`), sans conséquence
+- textes d'A7 : une seule chaîne, marquée `_()`, présente dans les six
+  catalogues, `msgfmt --check` vert. Le français est correct (« Les
+  modifications faites sur vos autres appareils synchronisés reviendront
+  à leur prochaine synchronisation. »), aucune faute à corriger. Reste à
+  VertOurs de juger le ton
+
+**E6, relecture automatique.** `App.poll` et sa tolérance testés dans
+`core/` avec une horloge injectée ; la minuterie ne contient aucune
+logique de fusion. Tests d'interface lus, non lancés ici (CI).
+
+- rien à corriger. Rappel : le rendu et le comportement réel (menu
+  ouvert, glisser-déposer, focus de la zone de saisie pendant une
+  reconstruction) restent à contrôler à la main, checklist d'E6
+
+**E7, issue #235 (PR #239).** Contrôles verts sur la branche (780
+réussis). Copie au lieu du renommage, jamais d'écrasement, fichier
+temporaire nettoyé au démarrage, tests du cas de l'issue.
+
+- rien à corriger
+- signalé : #239 et #240 se contredisent à la fusion dans
+  `CHANGELOG.md` et `core/storage.py` (motifs des fichiers temporaires) :
+  fusionner #239 d'abord, puis mettre #240 à jour depuis `main`. Les deux
+  branches ont un commit de retard sur `main` (#241)
+
+### Niveau vitrine
+
+Code lisible, noms et docstrings cohérents, aucun code mort trouvé,
+aucune donnée personnelle (textes fictifs, pas de nom de machine ni de
+chemin). ADR, spec, `ARCHITECTURE.md`, README et CHANGELOG d'accord entre
+eux après les corrections ci-dessus. Le README ne cite pas Filen.
+
+### CI
+
+- `feat/merge-like-keepass` : verte sur `5bafebe` (run 47282943438, sept
+  jobs, `ui` compris, sans relance). Deux commits suivent (`b82daa4`,
+  retouche du nouveau test, et ce journal) : leur CI est notée dans la
+  description de la PR #240
+- `fix/keep-left-folder-data` : inchangée, verte sur `db12d48`
+  (run 47168395865)
+
+### Décisions à valider, avec recommandation
+
+Aucune n'a été touchée. Recommandation entre parenthèses.
+
+1. Limite des archives écrasées, ci-dessus (accepter pour `2.4.0`,
+   élargir la phrase de l'ADR).
+2. E3, marge de deux jours pour les traces de Demain (valider).
+3. E3, origine d'une trace de journée lue dans Demain (valider).
+4. E3, une trace dérivée retire aussitôt un item plus ancien (valider,
+   nécessaire à T2).
+5. E3, `created` d'un item neuf reste la date de la journée qui s'ouvre
+   (valider).
+6. E3, traces dérivées dédoublonnées (valider).
+7. E4, égalité d'ordre comparée sur les éléments gardés (valider).
+8. E4, amende R3 : égalité d'une tâche du jour sans le numéro, puis le
+   plus grand numéro (valider et corriger la fiche).
+9. E4, amende A3 : deux versions figées à date égale restent figées
+   (valider et corriger la fiche).
+10. E4, une seule version par identifiant en entrant dans une liste
+    (valider).
+11. E4, traces et journal écrits dans un ordre fixe (valider).
+12. E4, deux entrées au journal pour une tâche supprimée sur les deux PC
+    (valider ; la compter une fois dans les statistiques peut attendre).
+13. E4, le journal des suppressions vaut trace pour la règle du retour
+    (valider).
+14. E5, archive illisible mise de côté, la journée s'écrit (valider).
+15. E5, âge de la copie privée compté à la date de la journée (valider).
+16. E5, copie privée fusionnée seulement avec un fichier qui se charge
+    (valider).
+17. E5, nouvel essai à la relecture réservé aux fusions non écrites
+    (valider).
+18. E5, une fusion égale au fichier n'écrit jamais (valider).
+19. E5, passage du jour appliqué après l'écriture de la fusion (valider).
+20. E6, tolérance de 30 secondes dans `App.poll` (valider).
+21. E6, les 30 secondes repartent après toute lecture réussie (valider).
+22. E6, menu, renommage ou glisser-déposer font sauter le tour (valider).
+23. E6, aucun tour derrière un message de §3.6 (valider).
+24. E6, dossier qui refuse l'accès : pas de bannière (valider).
+25. E6, une fenêtre fermée arrête ses minuteries (valider, vrai défaut
+    corrigé).
+26. E6, la vérification du passage du jour chaque minute reste (valider).
+
+### Checklist du test sur deux PC
+
+Avant :
+
+- [ ] sauvegarder `data.json` et `archive/` des deux PC
+- [ ] laisser Filen finir sur les deux PC : même `data.json` des deux
+      côtés, Rature fermé partout
+- [ ] installer la nouvelle version sur les deux PC le même jour
+
+Migration :
+
+- [ ] premier lancement : rien ne manque à l'écran, `data.json.v4.bak`
+      existe
+- [ ] après un geste, `private-copy.json` existe dans
+      `~/.var/app/io.github.vertours.Rature/.local/state/rature/`, droits
+      `-rw-------`
+
+Fusion :
+
+- [ ] les deux PC ouverts : rayer sur l'un, ajouter sur l'autre avant la
+      synchro ; après quelques secondes, les deux montrent les deux
+      changements, sans redonner le focus
+- [ ] scénario Filen, PC fermé : un geste sur le PC 1, le fermer, écraser
+      son fichier par celui du PC 2 ; à la réouverture le geste revient
+- [ ] supprimer une tâche sur le PC 1, la renommer ensuite sur le PC 2
+      avant la synchro : elle survit, renommée
+- [ ] une heure sans geste, les deux PC ouverts : la date de modification
+      de `data.json` ne bouge pas
+
+Passage du jour :
+
+- [ ] les deux PC passent le même matin : mêmes tâches récurrentes, pas
+      de doublon, une seule archive de la veille
+- [ ] rayer une tâche tard sur le PC 1 hors ligne ; le lendemain elle ne
+      revient pas en réserve via le PC 2. Regarder aussi l'archive de la
+      veille : c'est la limite des archives écrasées
+
+Relecture automatique et interface :
+
+- [ ] un menu « ⋯ » ou un renommage ouvert n'est pas interrompu ; le
+      changement arrive au plus 5 secondes après
+- [ ] un glisser-déposer n'est pas interrompu
+- [ ] du texte en cours de saisie dans la zone d'ajout survit à une
+      reconstruction venue de l'autre PC ; défilement gardé
+- [ ] aucun message « The data file cannot be read » pendant une synchro
+      normale ; un fichier invalide le montre après une trentaine de
+      secondes
+- [ ] lire les trois dialogues d'A7, en anglais et en français
+
+#235 (PR #239) :
+
+- [ ] quitter un dossier synchronisé pour un autre qui a déjà des
+      données : `data.json` reste dans l'ancien dossier, une copie datée
+      à côté, et l'autre PC ne voit rien disparaître
 
 ## Idées
 
