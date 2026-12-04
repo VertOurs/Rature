@@ -10,6 +10,7 @@ visible texts are in the desktop's catalogues.
 import ast
 import gettext
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -81,6 +82,17 @@ def test_the_companion_runs_only_what_stage_brings_of_the_desktop() -> None:
         if outside:
             foreign[path.name] = outside
     assert not foreign, f"not in the APK: {foreign}"
+
+
+def test_what_stage_brings_beside_core_needs_the_standard_library_only() -> None:
+    # tests/test_core_is_portable.py holds core itself to a shorter list.
+    beside_core = [
+        REPO / "src" / "rature" / name for name in stage.SHARED if name.endswith(".py")
+    ]
+    assert beside_core
+    for path in beside_core:
+        roots = {name.split(".")[0] for name in _imported_names(path)}
+        assert roots <= sys.stdlib_module_names, (path.name, roots)
 
 
 def test_flet_is_pinned_to_one_exact_version() -> None:
