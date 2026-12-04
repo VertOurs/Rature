@@ -8,8 +8,8 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A2 (`core` portable), relecture traitée, CI en cours.
-  A1 est FAITE
+- Étape en cours : A3 (squelette `android/`, première tranche Jour). A1
+  et A2 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous
 
@@ -146,11 +146,14 @@ trois règles) :
 14. **La langue suit celle du téléphone** (§2.10), là où le bureau suit
     `LANGUAGE` et `LC_MESSAGES`
 
-### A2. `core` portable : en cours (relecture traitée, CI à lire)
+### A2. `core` portable : FAITE
 
 - Commits : `f5062ef` (dates), `edb7a9f` (dossier d'état), `cad9abc`
   (test de portabilité), `db61c66` (journal), puis les corrections de la
-  relecture
+  relecture : `d75cff7`, `8f5ac34`, `a452f19`, `4a115ce`, `482ed23`
+- CI : verte au premier passage sur `db61c66` (exécution `47364545880`)
+  et sur `482ed23` (exécution `47365311885`), les sept jobs, `ui` et
+  `flatpak` compris
 - **Dates.** `%-d` n'existe plus dans `core`. Les deux motifs du catalogue
   nomment leurs parties entre accolades (`{weekday} {day} {month}`,
   `{day} {month} {year}`) ; `strftime` ne fournit plus que les noms et
