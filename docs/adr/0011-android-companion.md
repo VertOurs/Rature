@@ -3,8 +3,8 @@
 - **Date**: 2026-12-04
 - **Status**: accepted. Reopens "Dedicated Android application" and
   "Mobile version", both set aside until the planning of version 3, in a
-  limited form. Settles the "Open risk" of ADR 0009. ADR 0010 stands
-  unchanged.
+  limited form. Decides the "Open risk" of ADR 0009, which a test on a
+  real phone still has to confirm. ADR 0010 stands unchanged.
 
 ## Context
 
@@ -63,8 +63,19 @@ in the code: Rature names no tool and talks to none.
 
 The companion asks for the Android permission `MANAGE_EXTERNAL_STORAGE`
 ("All files access") at its first launch. It gives a real file path to a
-folder another application writes, so the atomic write (`os.replace`,
-ADR 0003) and the private copy of ADR 0010 work as they do on the desktop.
+folder another application writes: the atomic write (`os.replace`,
+ADR 0003) and the private copy of ADR 0010 are then expected to work as
+they do on the desktop. The permission exists on Android 11 and later,
+which becomes the minimum version of the companion.
+
+**To validate on a real phone.** Nothing was tested on Android when this
+was decided, and ADR 0009 asked for that test before any commitment. On
+the synchronised folder, `core` relies on three calls: `os.replace` for
+every write, `fsync` on the folder after it, and `os.link` for the backup
+before a migration (`SPECIFICATION.md` §2.7.10), which the phone meets at
+the next change of format. Android's shared storage may refuse one of
+them, hard links first. The first slice and the manual test exist to find
+out. If one fails, this ADR is amended before anything is worked around.
 
 **Accepted consequence**: the Play Store restricts this permission. The
 companion is distributed as an APK only, as the desktop stays out of
@@ -77,6 +88,12 @@ undo; draw from the reserve, send back to the reserve; priority.
 
 Out of scope: Tomorrow, editing the recurring tasks, archives, statistics,
 drag and drop, and any setting other than the data folder.
+
+The scoping sheet does not name every case. Those settled while writing
+the specification wait for VertOurs's validation, and are listed in
+`SPECIFICATION.md` §2.10: renaming and freezing are left out, nothing is
+deleted from the reserve, and the companion never starts from an empty
+day.
 
 The day rollover runs on the phone as on the desktop (same `core`,
 ADR 0010, "A deterministic day rollover"). It is an obligation, not an
@@ -170,13 +187,11 @@ packages), the repository of rclone and the releases of Round Sync.
   `open_app_settings()`.
 - rclone supports Filen since 1.73. The latest release of Round Sync that
   names its rclone is on 1.68.
-- Not checked again by the session that wrote this ADR, whose network
-  could not reach their sites: what FolderSync and the Filen application
-  do. The scoping sheet records them as checked on the same day:
-  FolderSync lists Filen among its services and offers a two-way
-  synchronisation, with no action by default when both sides changed,
-  adjustable per folder pair; the Filen application has no folder
-  synchronisation on mobile.
+- Taken from the scoping sheet, which records them as checked on the same
+  day, and not checked again on their source here: FolderSync lists Filen
+  among its services and offers a two-way synchronisation, with no action
+  by default when both sides changed, adjustable per folder pair; the
+  Filen application has no folder synchronisation on mobile.
 
 ## Alternatives rejected
 

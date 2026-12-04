@@ -8,7 +8,7 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A2 (`core` portable). A1 est écrite et relue
+- Étape en cours : A2 (`core` portable). A1 est FAITE
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous
 
@@ -66,11 +66,25 @@ Appris au passage, utile aux étapes suivantes (même source) :
 - `page.on_app_lifecycle_state_change` et `page.app_visible` pour le
   premier plan ; `FilePicker.get_directory_path()` pour choisir un dossier
 
-### A1. ADR, spécification, roadmap : EN COURS
+### A1. ADR, spécification, roadmap : FAITE
 
-- `docs/adr/0011-android-companion.md`, addendum à l'ADR 0009 (risque
-  ouvert levé), `SPECIFICATION.md` §2.10 et §3.18, `ROADMAP.md`
-  (chantier 11 redécoupé), `STATE.md`
+- Commits : `3bf361a` (documents), `54eb504` (journal), puis les
+  corrections de la relecture
+- `docs/adr/0011-android-companion.md`, `SPECIFICATION.md` §2.10 et
+  §3.18 (et les chaînes du compagnon en §3.8), `ROADMAP.md` (chantier 11
+  redécoupé), `STATE.md`
+- Hors de la liste de A1, par cohérence avec les addenda précédents : un
+  addendum à l'ADR 0009, qui renvoie son « risque ouvert » à l'ADR 0011.
+  Le risque est tranché, pas encore validé sur un téléphone
+- Relecture indépendante : aucun bloquant, six « à corriger » et onze
+  détails, tous traités. Le plus important : l'ADR et la spec disaient
+  l'écriture atomique acquise sur Android alors que rien n'y a été
+  essayé ; `os.replace`, `fsync` du dossier et `os.link` (sauvegarde avant
+  migration) sont maintenant des limites à valider (§2.10, checklist)
+- CI : premier passage en échec sur le job `ui`, panne connue du runner
+  (« Invalid cross-device link » pendant la mise à jour de
+  `org.gnome.Sdk`), sans rapport avec des documents ; jobs relancés une
+  fois, comme le prévoit `MODE-AUTONOME.md` §4
 - Où se retrouve chaque décision : D1 à D11 dans l'ADR 0011, section par
   section, dans l'ordre de la fiche ; D2, D3, D4, D10 et D11 aussi en
   §2.10 ; l'interface en §3.18
@@ -103,6 +117,55 @@ trois règles) :
    (§2.10, limites connues) : même repli que le bureau. Option écartée :
    traduire les noms de jour et de mois dans le catalogue (19 chaînes
    par langue, et un comportement différent du bureau)
+
+7. **Android 11 au minimum** (§2.10). La permission de D3 n'existe pas
+   avant. Option écartée : un autre accès aux fichiers pour Android 10 et
+   moins, soit un second chemin de code à tester
+8. **Version future et dossier inutilisable : un message qui reste, pas
+   une fermeture** (§2.10, §3.18). Le bureau affiche une alerte puis
+   quitte (§3.6 situations 1 et 4) ; le compagnon garde le message, avec
+   `Try Again` et `Choose a Folder…`, sans rien écrire. Option écartée :
+   fermer l'application, ce qu'Android déconseille et qui laisse l'écran
+   sans explication
+9. **Pas de dossier par défaut, choix gardé dans le stockage privé**
+   (§2.10). Sans dossier choisi, rien n'est affiché ni écrit. Option
+   écartée : un dossier local par défaut, donc des données locales à
+   « rejoindre » ensuite (les dialogues de §3.17)
+10. **`Send back to the reserve` dans le menu de ligne** (§3.18), un
+    bouton de ligne sur le bureau : la ligne d'un téléphone ne garde qu'un
+    bouton, celui qui raye
+11. **Nouveau jour en message bref** (§3.18), une bannière à fermer sur le
+    bureau
+12. **`Data Folder…` dans un menu de l'en-tête** (§3.18), seule entrée
+13. **Neuf chaînes nouvelles** (§3.8, lignes « Compagnon Android »), à
+    traduire dans les six catalogues quand le code les portera :
+    traductions à relire par VertOurs
+14. **La langue suit celle du téléphone** (§2.10), là où le bureau suit
+    `LANGUAGE` et `LC_MESSAGES`
+
+### Checklist du test manuel (à compléter d'étape en étape)
+
+Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
+cela n'est vérifiable dans une session cloud.
+
+- [ ] Installer l'APK de l'artefact (source inconnue autorisée), accorder
+      « Accès à tous les fichiers »
+- [ ] Installer et régler l'outil de synchro (D2) : un dossier du
+      téléphone en deux sens avec le dossier Filen de Rature, conflit
+      réglé sur « le plus récent », exclusion de `.*.tmp`, exemption
+      d'économie de batterie
+- [ ] Choisir ce dossier dans le compagnon : les tâches du bureau
+      s'affichent
+- [ ] Rayer sur le téléphone : la tâche est rayée sur le bureau après la
+      synchro, et l'inverse
+- [ ] L'écriture marche vraiment dans le dossier synchronisé : après un
+      geste, pas de bandeau « Changes could not be saved to disk. », et
+      aucun fichier `.data.json.*.tmp` ne reste dans le dossier
+      (`os.replace` et `fsync` du dossier)
+- [ ] La date de l'en-tête est celle du jour, dans quelle langue
+- [ ] Noter la taille de l'APK et le délai de synchro observé
+- Non testable cette fois : `os.link` (sauvegarde avant migration), qui ne
+  sert qu'au prochain changement de format. À essayer avant celui-ci
 
 ## 3. Idées
 

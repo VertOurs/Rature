@@ -9,7 +9,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 - **4 décembre 2026 : compagnon Android, chantier 11 ouvert.** Cadrage
   validé par VertOurs le même jour (`docs/internal/CADRAGE-ANDROID.md`),
   travail en session autonome selon `docs/internal/MODE-AUTONOME.md`, sur
-  la branche `feat/android-companion`, étapes A1 à A7 dans `ROADMAP.md`.
+  la branche `feat/android-companion`, étapes A1 à A7 du chantier 11 dans
+  `ROADMAP.md`.
   L'avancement étape par étape, les décisions à valider et la checklist
   du test sur le téléphone sont dans
   `docs/internal/JOURNAL-AUTONOME.md`, sur cette branche. A1 faite :
@@ -94,7 +95,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   La semaine d'usage réel, remplacée le 17 novembre 2026 par une séance
   ciblée entre les deux PC, est abandonnée le 1er décembre 2026 au profit
   de la fusion ; issue #235 ouverte en préparant la séance. Le
-  chantier 11 supposait Syncthing sur Android : à revoir dans l'ADR 0011.
+  chantier 11 supposait Syncthing sur Android : revu dans l'ADR 0011 (un
+  outil tiers et un vrai dossier local).
   **Reste à la charge de VertOurs** : essai dans le Flatpak du chemin du
   portail (`/run/user/…/doc/…`) face à `samefile` (choisir le dossier
   courant doit être refusé), l'outil de synchro (Filen depuis le

@@ -360,7 +360,9 @@ identifier.
 
 ## Addendum (2026-12-04): Android
 
-The open risk above is settled by
+The open risk above is decided by
 [ADR 0011](0011-android-companion.md): the Android companion reaches the
-synchronised folder with "All files access", which gives a real path and
-keeps the atomic replacement. The Storage Access Framework is rejected.
+synchronised folder with "All files access", which gives a real path, and
+the Storage Access Framework is rejected. The validation this ADR asked
+for is still to come: the atomic replacement on a real phone, with the
+first build of the companion.

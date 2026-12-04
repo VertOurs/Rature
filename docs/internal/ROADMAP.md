@@ -825,12 +825,14 @@ dossier local qu'un outil tiers garde synchronisé (`SPECIFICATION.md`
 Travail en sessions autonomes (`docs/internal/MODE-AUTONOME.md`) sur une
 seule branche, `feat/android-companion`, une PR en brouillon. Le prototype
 jetable prévu à l'origine est remplacé par une première tranche gardée
-(étape A3).
+(étape A3). Les étapes A1 à A7 ci-dessous sont celles de la fiche de
+cadrage, sans rapport avec les étapes de même nom du chantier 10.
 
 - [x] A1. ADR 0011, `SPECIFICATION.md` (§2.10, §3.18), cette roadmap.
       Aucun code
-- [ ] A2. `core` portable : date sans `%-d`, dossier d'état en paramètre,
-      test qui interdit dans `core` tout import propre au bureau
+- [ ] A2. `core` portable : date sans `%-d`, dossiers de données et d'état
+      en paramètres, test qui interdit dans `core` `%-d` et tout import
+      propre au bureau
 - [ ] A3. Squelette `android/` et première tranche Jour : lire, ajouter,
       rayer. Présentation en Python pur, testée à 100 % des branches
 - [ ] A4. `.github/workflows/android.yml` : APK de test en artefact
