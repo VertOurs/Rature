@@ -867,8 +867,8 @@ pour la synchronisation de l'ADR 0010. Cadrage validé le 4 décembre 2026
 - [x] G1. `setup-filen.sh` et le module `filen.nix`
 - [x] G2. Tests `pytest` en bac à sable, `shellcheck` et `shfmt`
 - [x] G3. Documentation et CHANGELOG
-- [ ] Test manuel sur un PC sous Fedora et un PC sous NixOS, par
-      VertOurs
+- [x] Test manuel sur un PC sous Fedora et un PC sous NixOS, par
+      VertOurs (4 décembre 2026)
 
 **Critère de fin** : sur les deux PC, Filen se lance seul et caché à
 l'ouverture de session, posé par le script et par le module.

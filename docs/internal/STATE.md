@@ -37,15 +37,16 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   autonome sur la branche `feat/filen-installer`, étapes G1 à G3 :
   `contrib/filen/setup-filen.sh`, `contrib/filen/filen.nix`, leur README,
   et `tests/test_contrib_filen.py` (bac à sable, `shellcheck`, `shfmt`).
-  Reste à VertOurs : les décisions à valider et le test manuel sur un PC
-  sous Fedora et un PC sous NixOS, listés dans la pull request #244.
+  Test manuel validé par VertOurs le 4 décembre 2026, sur un PC sous
+  Fedora et un PC sous NixOS. Les onze décisions prises par la session
+  sont décrites dans la pull request #244 ; son journal est retiré.
   Version : mineure, celle qui suit `2.4.0`.
-  Test NixOS 26.11 (Lenovo, 4 décembre) : Filen plantait au démarrage,
+  Test NixOS 26.11 (4 décembre) : Filen plantait au démarrage,
   construit par nixpkgs avec Electron 45 alors qu'il vise Electron 43
   (`app.isUnityRunning()` retiré en Electron 44). `filen.nix` le
   construit désormais avec `electron_43-bin` quand l'Electron par défaut
-  est 44 ou plus. Le même correctif, appliqué en overlay sur le Lenovo,
-  fait démarrer Filen.
+  est 44 ou plus. Le même correctif, appliqué en overlay sur le PC de
+  test, fait démarrer Filen.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation
