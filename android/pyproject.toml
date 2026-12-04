@@ -48,7 +48,8 @@ src = ["src", "../src", ".", "tests"]
 # The view goes through Flet's own types.
 [tool.mypy]
 files = ["src/rature_android", "stage.py"]
-mypy_path = ["src", "../src"]
+# As for pytest below: core is read from its one home.
+mypy_path = ["../src", "src"]
 python_version = "3.13"
 strict = true
 
