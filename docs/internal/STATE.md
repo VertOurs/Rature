@@ -15,7 +15,10 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   du test sur le téléphone sont dans
   `docs/internal/JOURNAL-AUTONOME.md`, sur cette branche. A1 faite :
   ADR 0011 (`docs/adr/0011-android-companion.md`), `SPECIFICATION.md`
-  §2.10 et §3.18, roadmap redécoupée. Version : la fin du chantier donne
+  §2.10 et §3.18, roadmap redécoupée. A2 faite : `core` portable, sans
+  changement visible sur le bureau (motifs de date à parties nommées au
+  lieu de `%-d`, dossier d'état en paramètre de `App.open`,
+  `tests/test_core_is_portable.py`). Version : la fin du chantier donne
   `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
@@ -118,8 +121,9 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   **Reste à la charge de VertOurs** : rien.
 - **Pour toute nouvelle langue** : l'ajouter à `po/LINGUAS`, créer le
   `.po` (`msginit`) avant `meson setup --reconfigure build`, Meson ne
-  suivant pas ce fichier. Traduire les deux formats de date
-  (`core/dates.py`) et le contexte `statistics column`. Le runtime
+  suivant pas ce fichier. Traduire les deux motifs de date
+  (`core/dates.py`, parties nommées entre accolades depuis le chantier 11)
+  et le contexte `statistics column`. Le runtime
   Flatpak n'embarque que les locales du système : contrôle visuel sur une
   build hôte.
 - **`2.0.0` est publiée** (29 octobre 2026, sur `//51`) : cinq langues en

@@ -830,7 +830,7 @@ cadrage, sans rapport avec les étapes de même nom du chantier 10.
 
 - [x] A1. ADR 0011, `SPECIFICATION.md` (§2.10, §3.18), cette roadmap.
       Aucun code
-- [ ] A2. `core` portable : date sans `%-d`, dossiers de données et d'état
+- [x] A2. `core` portable : date sans `%-d`, dossiers de données et d'état
       en paramètres, test qui interdit dans `core` `%-d` et tout import
       propre au bureau
 - [ ] A3. Squelette `android/` et première tranche Jour : lire, ajouter,

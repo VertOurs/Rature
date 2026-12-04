@@ -8,7 +8,8 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A2 (`core` portable). A1 est FAITE
+- Étape en cours : A3 (squelette `android/`, première tranche Jour). A1
+  et A2 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous
 
@@ -84,7 +85,9 @@ Appris au passage, utile aux étapes suivantes (même source) :
 - CI : premier passage en échec sur le job `ui`, panne connue du runner
   (« Invalid cross-device link » pendant la mise à jour de
   `org.gnome.Sdk`), sans rapport avec des documents ; jobs relancés une
-  fois, comme le prévoit `MODE-AUTONOME.md` §4
+  fois, comme le prévoit `MODE-AUTONOME.md` §4 : verts à la deuxième
+  tentative. Même panne, même relance et même issue sur le commit des
+  corrections (`b0e9301`, exécution `47361580499`)
 - Où se retrouve chaque décision : D1 à D11 dans l'ADR 0011, section par
   section, dans l'ordre de la fiche ; D2, D3, D4, D10 et D11 aussi en
   §2.10 ; l'interface en §3.18
@@ -142,6 +145,49 @@ trois règles) :
     traductions à relire par VertOurs
 14. **La langue suit celle du téléphone** (§2.10), là où le bureau suit
     `LANGUAGE` et `LC_MESSAGES`
+
+### A2. `core` portable : FAITE
+
+- Commits : `refactor(core): name the parts of a date…`,
+  `refactor(core): take the state folder as a parameter`,
+  `test(core): keep core portable`, puis les documents
+- **Dates.** `%-d` n'existe plus dans `core`. Les deux motifs du catalogue
+  nomment leurs parties entre accolades (`{weekday} {day} {month}`,
+  `{day} {month} {year}`) ; `strftime` ne fournit plus que les noms et
+  l'année, avec des codes du C standard. Les `msgid` changent donc dans
+  les six catalogues, convertis à la main, traductions inchangées au mot
+  près (aucune relecture de traduction à faire)
+- **Preuve que le bureau affiche le même texte** : pour la source et pour
+  le vrai catalogue de chacune des six langues, 731 jours consécutifs
+  comparés à l'ancien format GNU (`tests/test_core_dates.py`,
+  `tests/test_translations.py`). Les tests de l'export texte, qui
+  comparent à `strftime("%A %-d %B")`, passent sans avoir été touchés
+- **Dossiers.** Le dossier de données était déjà un paramètre partout. Le
+  dossier d'état (copie privée) le devient : `state_dir` sur les quatre
+  fonctions de `storage` et sur `App.open` et `App.start_empty`. Sans
+  lui, le dossier XDG comme avant : le bureau n'appelle rien autrement
+- **Test de portabilité** (`tests/test_core_is_portable.py`) : `core`
+  n'importe que lui-même et une courte liste de modules standard
+  portables ; aucun code `strftime` à drapeau GNU
+- **Tests existants modifiés, et pourquoi** (D8 change ce qu'ils
+  vérifient, la syntaxe des motifs du catalogue) :
+  `tests/test_core_dates.py`, quatre tests qui injectaient un format
+  `strftime` à la place du catalogue injectent le même motif en parties
+  nommées, textes attendus inchangés ;
+  `tests/test_translations.py::test_translated_date_formats_keep_the_source_codes`
+  compare désormais les parties nommées au lieu des codes `strftime`.
+  Aucun seuil touché, aucun test retiré
+- Contrôles locaux : `ruff`, `mypy` verts ; 1310 tests réussis, 8 ignorés
+  (root), couverture 99,86 %, même écart qu'à la référence
+
+**DÉCISION À VALIDER**
+
+15. **Des parties nommées plutôt qu'un format `strftime` corrigé.** La
+    fiche demande « un formatage portable ». Option écartée : garder
+    `%A %-d %B` dans le catalogue et remplacer `%-d` à la main avant
+    `strftime`, ce qui laissait `%-d` dans `core`, que le test de A2 doit
+    interdire. Autre option écartée : `%A {day} %B`, qui mélange deux
+    syntaxes pour les traducteurs
 
 ### Checklist du test manuel (à compléter d'étape en étape)
 
