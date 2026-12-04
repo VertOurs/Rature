@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
 
-"""XDG paths, atomic writes and day archiving. Holds no business logic."""
+"""Data paths, atomic writes and day archiving. Holds no business logic.
+
+Every function takes its folder as a parameter and falls back on the XDG
+one, the desktop's. A device without XDG folders passes its own
+(docs/adr/0011-android-companion.md).
+"""
 
 from __future__ import annotations
 
@@ -432,16 +437,22 @@ class PrivateCopy:
     store: Store
 
 
-def private_copy_path() -> Path:
-    return xdg_state_dir() / _PRIVATE_COPY
+def private_copy_path(*, state_dir: Path | None = None) -> Path:
+    return (state_dir or xdg_state_dir()) / _PRIVATE_COPY
 
 
-def keep_private_copy(store: Store, *, data_dir: Path, written_at: datetime) -> None:
+def keep_private_copy(
+    store: Store,
+    *,
+    data_dir: Path,
+    written_at: datetime,
+    state_dir: Path | None = None,
+) -> None:
     """Write the private copy of what was just written to data_dir.
 
     Atomic and private, as the main file: it holds the same texts.
     """
-    target = xdg_state_dir()
+    target = state_dir or xdg_state_dir()
     target.mkdir(parents=True, exist_ok=True, mode=0o700)
     copy = {
         "data_dir": str(data_dir),
@@ -451,13 +462,14 @@ def keep_private_copy(store: Store, *, data_dir: Path, written_at: datetime) -> 
     _atomic_write_json(target / _PRIVATE_COPY, copy)
 
 
-def read_private_copy() -> PrivateCopy:
+def read_private_copy(*, state_dir: Path | None = None) -> PrivateCopy:
     """The private copy, its data migrated as the main file's are.
 
     Raises FileNotFoundError without one, and ValueError, KeyError,
     TypeError or FutureVersionError for one that does not load.
     """
-    raw = check.mapping(json.loads(private_copy_path().read_bytes()), "copy")
+    content = private_copy_path(state_dir=state_dir).read_bytes()
+    raw = check.mapping(json.loads(content), "copy")
     check.exact_keys(raw, _PRIVATE_COPY_KEYS)
     return PrivateCopy(
         data_dir=Path(check.text(raw, "data_dir")),
@@ -466,8 +478,8 @@ def read_private_copy() -> PrivateCopy:
     )
 
 
-def forget_private_copy() -> None:
-    private_copy_path().unlink(missing_ok=True)
+def forget_private_copy(*, state_dir: Path | None = None) -> None:
+    private_copy_path(state_dir=state_dir).unlink(missing_ok=True)
 
 
 def set_aside_path(now: datetime, *, data_dir: Path | None = None) -> Path:
