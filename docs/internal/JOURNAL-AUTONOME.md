@@ -10,7 +10,8 @@ ROADMAP.
   `fix/keep-left-folder-data`, PR brouillon #239. Toute la file E1 à E7
   est FAITE et relue une seconde fois (section « Revue Fable »,
   4 décembre 2026).
-- Plus aucune correction en attente : il reste les DÉCISIONS À VALIDER
+- Plus aucune correction en attente. Il reste un bloquant à trancher
+  (perte possible dans les archives, D6) et les DÉCISIONS À VALIDER
   (liste et recommandations dans « Revue Fable »), puis le test sur deux
   PC avec Filen.
 - Ensuite : reporter les décisions validées dans `CADRAGE-FUSION.md` et
@@ -929,7 +930,7 @@ lançable ici (SDK GNOME absent) : la CI tranche.
   `test_two_entries_of_one_deletion_that_differ_keep_one` : des gestes
   réels ne produisent jamais deux entrées de même clé qui diffèrent).
 
-### Seule perte trouvée : les archives (limite de D6, plus large que décrite)
+### Bloquant : perte possible dans les archives (limite de D6, plus large que décrite)
 
 Dans environ une simulation sur dix, une tâche rayée disparaît de
 l'historique : les deux PC archivent la même journée avant que l'archive
@@ -943,7 +944,9 @@ y raye des tâches ; le lendemain matin les deux PC passent le jour avant
 de s'être synchronisés. Les tâches rayées sur un seul PC restent non
 rayées dans l'archive gardée (ou absentes si elles avaient été ajoutées
 là), et l'item de réserve correspondant est bien retiré. Rien n'est
-touché, et ce n'est pas un « à corriger » reporté : D6 accepte cette
+touché. Classé **bloquant** (perte de données, conception), donc laissé
+à VertOurs comme la consigne de revue le demande ; ce n'est pas un « à
+corriger » reporté : D6 accepte cette
 limite en toutes lettres, la lever demanderait un mécanisme nouveau
 (copie privée des archives) que la fiche exclut (« les archives n'ont pas
 de copie privée »), donc une décision de la fiche à changer. **À décider par
@@ -1068,8 +1071,10 @@ eux après les corrections ci-dessus. Le README ne cite pas Filen.
 
 Aucune n'a été touchée. Recommandation entre parenthèses.
 
-1. Limite des archives écrasées, ci-dessus (accepter pour `2.4.0`,
-   élargir la phrase de l'ADR).
+1. Bloquant, archives écrasées, ci-dessus : seule perte de données
+   trouvée (accepter pour `2.4.0` en élargissant la phrase de l'ADR, ou
+   la traiter avant la fusion dans `main` ; les deux demandent une
+   décision de VertOurs sur D6).
 2. E3, marge de deux jours pour les traces de Demain (valider).
 3. E3, origine d'une trace de journée lue dans Demain (valider).
 4. E3, une trace dérivée retire aussitôt un item plus ancien (valider,
