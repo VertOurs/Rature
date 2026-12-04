@@ -9,9 +9,11 @@ le fichier est retiré.
 ## 1. Reprise
 
 - Étape en cours : A6 (Jour complet et Réserve) : code et documents
-  faits, relecture et CI à lire. A1 à A5 sont FAITES
-- Le job `ui` de `ci.yml` échoue depuis `ae2ab19` sur une panne de
-  `dl.flathub.org`, avant tout test (voir A5) : à relire à chaque push
+  faits, relecture traitée, CI à lire. A1 à A5 sont FAITES
+- Le job `ui` de `ci.yml` échoue depuis `ae2ab19`, avant tout test :
+  l'adresse `dl.flathub.org/repo/flathub.flatpakrepo` qu'il utilise
+  tourne en rond dans ses redirections (voir A5 et A6). La session n'a
+  pas le droit de toucher à `ci.yml` : à corriger par VertOurs
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -690,8 +692,14 @@ trois règles) :
   maintenant les infobulles des boutons d'icône et les destinations de
   la barre, donc leurs listes attendues s'allongent ; `Row` gagne
   `priority` et `can_go_back`, que le test des lignes nomme ; la saisie
-  du jour s'appelle `_day_entry` depuis que la réserve a la sienne.
-  Aucun n'est affaibli
+  du jour s'appelle `_day_entry` depuis que la réserve a la sienne. Les
+  gestionnaires de la vue ne reçoivent plus l'événement (`_on_add` lit sa
+  zone de saisie, `_on_strike` a laissé la place à `_do`, commun à tous
+  les gestes de ligne) : les tests remplissent donc la zone puis
+  appellent le gestionnaire, et cliquent le vrai bouton de la ligne au
+  lieu d'appeler `_on_strike`. L'assertion `struck.trailing is None`
+  disparaît : une ligne rayée porte maintenant le bouton qui déraye (la
+  décision 18 prend fin). Aucun n'est affaibli
 - Essai réel dans un navigateur (Chromium, 412 x 800) : rayer et
   dérayer, étoile de priorité, renvoi en réserve (la priorité suit),
   passage à la Réserve, ajout, envoi au jour (nouveau numéro, l'ancien
@@ -704,6 +712,28 @@ trois règles) :
   `2f3f144` (priorité), `ee7567b` (renvoi en réserve), `c03c2a3`
   (présentation de la réserve), `f1a3904` (vue Jour complète), `106e2ae`
   (vue Réserve et barre), puis les documents
+
+- **Relecture indépendante** (sous-agent neuf, `git diff
+  c75ddd5..af1120c`, chaque commit rejoué hors du dépôt) : aucun
+  bloquant, aucun écart avec la fiche ni la spécification, `core`
+  inchangé, les 43 chaînes du compagnon présentes dans les six
+  catalogues, huit scénarios joués sans défaut (onglet conservé après
+  l'écran du dossier et un message bloquant, envoi au jour sur une liste
+  figée ailleurs, suppression non écrite puis annulée, passage du jour
+  depuis la Réserve, bonne ligne touchée). Deux points à corriger,
+  traités : la justification des tests modifiés, complétée ci-dessus ;
+  `STATE.md`, `ROADMAP.md` et l'état du journal, mis à jour à la clôture
+- Détails de la relecture, traités : l'étoile de priorité prend la
+  couleur d'accent, comme §3.2 le demande (`fix(android): give the
+  priority marker the accent colour`) ; un test fixe le refus de
+  `Send to the day` sur une liste figée entre-temps sur le bureau, un
+  autre que tous les autres gestes du Jour restent permis sur une liste
+  figée ; docstring de `test_day.py`, lignes redondantes des tests,
+  paragraphe de `docs/ARCHITECTURE.md` replié ; deux lignes ajoutées à
+  la checklist
+- Détails de la relecture, laissés : le sujet du commit `b4e9797`
+  contient « and » ; déjà poussé, l'historique ne se réécrit pas, et la
+  fusion en squash l'efface
 
 **DÉCISIONS À VALIDER**
 
@@ -725,6 +755,10 @@ trois règles) :
     §3.18 l'écrit, et non un bouton comme sur le bureau : la ligne ne
     garde qu'un bouton. Rien à valider de plus que la spécification,
     sinon à l'usage
+40. **Pas de bouton `Undo delete` dans la vue Réserve** : rien ne s'y
+    supprime. Une suppression faite dans le Jour s'annule donc depuis le
+    Jour. Option écartée : garder le bouton dans les deux vues. Écrit
+    dans §3.18
 
 ### Checklist du test manuel (à compléter d'étape en étape)
 
@@ -791,6 +825,10 @@ cela n'est vérifiable dans une session cloud.
       insensible, la saisie de la réserve reste utilisable
 - [ ] Commencer une phrase dans le Jour, passer à la Réserve, revenir :
       la phrase est toujours là
+- [ ] Après un geste en bas d'une longue liste, la liste garde-t-elle sa
+      position ? (Elle est reconstruite à chaque affichage.)
+- [ ] Ouvrir un menu de ligne, attendre qu'un changement arrive du
+      bureau : le menu ouvert vise-t-il toujours la bonne tâche ?
 - [ ] Les icônes se comprennent-elles sans leur texte (décision 38) ?
       Boutons et menu de ligne assez grands pour le doigt ? Un texte long
       passe-t-il à la ligne sans pousser les boutons hors de l'écran ?
