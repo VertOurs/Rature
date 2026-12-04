@@ -24,14 +24,14 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Device's Data » revus (A7, catalogue français à relire par VertOurs).
   Relecture automatique toutes les 5 secondes, fenêtre ouverte, avec 30
   secondes de patience pour un fichier en cours de livraison (étape E6).
-  Seconde relecture complète le 4 décembre 2026 (journal, « Revue
-  Fable ») : corrections faites. Décisions validées par VertOurs le
+  Seconde relecture complète le 4 décembre 2026 : corrections faites. Décisions validées par VertOurs le
   même jour, limite des archives écrites sur les deux appareils avant
   leur synchronisation acceptée pour `2.4.0`. Fiche de cadrage mise d'accord
   (R3, A3, D6), correctif des archives suivi dans l'issue #242, prévu en
-  `2.4.1`. Reste le test sur deux PC avec Filen. Avancement détaillé et
-  décisions dans `docs/internal/JOURNAL-AUTONOME.md`, sur la
-  branche.
+  `2.4.1`. Reste le test sur deux PC avec Filen, checklist dans la
+  description de la pull request #240. Le journal de la session autonome
+  est retiré de la branche : ses décisions sont dans l'ADR 0010 et la
+  fiche de cadrage, ses idées dans la ROADMAP.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation
