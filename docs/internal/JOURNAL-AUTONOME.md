@@ -149,7 +149,40 @@ Non vérifiable ici : une vraie installation, `sudo dnf` ou `apt-get`
 réels, le module sur un vrai NixOS (Nix n'est pas installé dans la
 session, `filen.nix` n'a même pas été évalué).
 
-### G2. Tests : EN COURS
+### G2. Tests : EN COURS (barrière : relecture et CI à passer)
+
+Commits : `1b7dca6` (bogue trouvé par les tests), `f3e1fb4` (tests), puis
+les compléments.
+
+`tests/test_contrib_filen.py`, 74 tests : les 15 cas du prototype
+(`test_01` à `test_15`), sha512 faux, manifeste sans sha512 lisible,
+`--uninstall`, fichier marqué contre fichier non marqué, familles,
+processeurs, Filen déjà présent, ligne `Exec`, aide et version,
+`shellcheck` et `shfmt -i 2 -ci -d` sur `contrib/`.
+
+Bac à sable (point 6 de la relecture de G1) : un dossier personnel
+inventé, un dossier qui tient lieu de `/` (`SETUP_FILEN_SYSROOT`), et un
+`PATH` fermé : des liens vers les seuls outils réels dont le script a
+besoin, et de faux `id`, `uname`, `curl`, `sudo`, `dnf`, `apt-get`. Un
+Filen installé sur le PC qui lance les tests reste invisible, rien n'est
+installé, aucun accès réseau. Les tests tournent aussi bien en root (la
+session cloud) qu'en utilisateur (la CI).
+
+Bogue trouvé par les tests et corrigé (`1b7dca6`) : `sha512sum` échappe sa
+sortie quand le nom du fichier contient une barre oblique inverse, la
+comparaison échouait donc dans un dossier temporaire ainsi nommé. Le
+fichier est maintenant lu sur l'entrée standard.
+
+Mutations du script rejouées à la main (36, hors dépôt) : toutes
+détectées après quatre tests ajoutés (reste d'un téléchargement
+interrompu, `--proto =https`, dossier du paquet lisible par `apt`,
+gestionnaire de paquets qui sort en 0 sans rien installer) et un test
+resserré.
+
+Tests existants modifiés : aucun.
+
+Non vérifiable ici : `filen.nix` n'est pas évalué (pas de Nix) ; un test
+garde seulement ses trois lignes utiles.
 
 ## Idées
 
