@@ -2282,9 +2282,11 @@ n'est pas affiché. En pied, la zone de saisie `Add a task…`.
 
 Une ligne : le numéro (`task.num`, jamais recalculé), le texte, barré si
 la tâche est rayée, l'icône de priorité si elle est prioritaire, le bouton
-qui raye ou déraye, puis le menu de ligne. Supprimer n'est jamais un
-bouton de ligne (§2.2, §3.2) : c'est la dernière entrée du menu, après
-`Mark as priority` ou `Remove priority` et `Send back to the reserve`.
+qui raye ou déraye, puis le menu de ligne, avec les textes du bureau
+(`Priority`, `Strike through`, `Undo the strike`, `More options`).
+Supprimer n'est jamais un bouton de ligne (§2.2, §3.2) : c'est la
+dernière entrée du menu, après `Mark as priority` ou `Remove priority` et
+`Send back to the reserve`.
 Cette dernière n'existe que là où §3.2 l'autorise : tâche en cours, non
 issue d'une récurrente. Sur le bureau c'est un bouton de ligne ; sur un
 écran de téléphone, la ligne ne garde qu'un bouton, celui qui raye.
@@ -2299,7 +2301,10 @@ réserve dans son ordre, sans date (§3.3).
 Une ligne : le texte, l'icône de priorité, le bouton `Send to the day`,
 insensible quand la liste du jour est figée, puis le menu de ligne :
 `Mark as priority` ou `Remove priority`. En pied, la zone de saisie
-`Add to the reserve…`. Pas de suppression depuis la réserve (§2.10).
+`Add to the reserve…`. Pas de suppression depuis la réserve (§2.10), donc
+pas de bouton `Undo delete` dans cette vue. Chaque vue a sa propre zone de
+saisie : ce qui est tapé dans l'une y reste pendant que l'autre est à
+l'écran.
 
 **Vues vides.** `The list is empty.` et `The reserve is empty.`, sans
 icône ; la zone de saisie reste utilisable.
