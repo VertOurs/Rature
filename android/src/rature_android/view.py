@@ -10,6 +10,7 @@ on a phone: nothing here can be tested without a screen.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from gettext import gettext as _
 from pathlib import Path
@@ -25,6 +26,9 @@ from rature_android.language import device_language, use_language
 _LOCALE_DIR = Path(__file__).resolve().parent.parent / "locale"
 
 _MARGIN = 16
+
+# SPECIFICATION.md §2.10: the data is read again every 5 seconds.
+_POLL_SECONDS = 5
 
 
 class CompanionView:
@@ -68,6 +72,18 @@ class CompanionView:
         self._page.on_app_lifecycle_state_change = self._on_lifecycle
         await self._read_access()
         self.show()
+        self._page.run_task(self._poll_forever)
+
+    async def _poll_forever(self) -> None:
+        while True:
+            await asyncio.sleep(_POLL_SECONDS)
+            self._tick()
+
+    def _tick(self) -> None:
+        # Drawn again only when something changed: a redraw under the
+        # finger is never free.
+        if self._companion.poll():
+            self.show()
 
     async def _read_access(self) -> None:
         granted = True
@@ -266,7 +282,11 @@ class CompanionView:
     async def _on_lifecycle(self, event: ft.AppLifecycleStateChangeEvent) -> None:
         if event.state is ft.AppLifecycleState.RESUME:
             await self._read_access()
+            self._companion.resume()
             self.show()
+        else:
+            # On its way out or behind another application (§2.10).
+            self._companion.pause()
 
     def _on_choose_folder(self) -> None:
         self._companion.choose_folder()

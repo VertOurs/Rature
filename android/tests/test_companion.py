@@ -10,6 +10,7 @@ fails shows the banner, a brief message or the blocking message (§3.6).
 
 import json
 import logging
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,7 @@ from rature.core import storage
 from rature.core.migrations import CURRENT_VERSION
 from rature_android import settings
 from rature_android.companion import Companion, Screen, device_clock
-from support import MONDAY, on, other_device, sync_brings
+from support import MONDAY, Clock, on, other_device, sync_brings
 
 
 def _texts(companion: Companion) -> list[str]:
@@ -519,3 +520,225 @@ def test_a_command_the_view_should_not_offer_is_logged_and_never_shown(
     assert companion.take_notice() is None
     assert companion.blocked is None
     assert not companion.write_failed
+
+
+# Reading again: every 5 seconds in the foreground, and on the way back.
+
+
+def _started(private: Path, folder: Path, clock: Clock) -> Companion:
+    settings.write_folder(private, folder)
+    companion = Companion(private=private, clock=clock)
+    companion.set_access(granted=True)
+    return companion
+
+
+def test_the_poll_brings_what_another_device_wrote(
+    companion: Companion, folder: Path, tmp_path: Path
+) -> None:
+    other_device(folder, tmp_path).add("from the desktop")
+
+    assert companion.poll()
+
+    assert _texts(companion) == ["from the desktop"]
+    assert not companion.poll(), "nothing new the second time"
+
+
+def test_the_poll_of_an_unchanged_file_changes_nothing(
+    companion: Companion, folder: Path
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    before = (folder / "data.json").read_bytes()
+
+    assert not companion.poll()
+
+    assert (folder / "data.json").read_bytes() == before
+
+
+def test_nothing_is_read_behind_another_application(
+    companion: Companion, folder: Path, tmp_path: Path
+) -> None:
+    companion.pause()
+    other_device(folder, tmp_path).add("from the desktop")
+
+    assert not companion.poll()
+    assert _texts(companion) == []
+
+    companion.resume()
+
+    assert _texts(companion) == ["from the desktop"], "read on the way back"
+    assert not companion.poll()
+
+
+@pytest.mark.parametrize("screen", [Screen.PERMISSION, Screen.FOLDER, Screen.BLOCKED])
+def test_the_poll_reads_nothing_behind_another_screen(
+    companion: Companion,
+    folder: Path,
+    tmp_path: Path,
+    screen: Screen,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if screen is Screen.PERMISSION:
+        companion.set_access(granted=False)
+    elif screen is Screen.FOLDER:
+        companion.choose_folder()
+    else:
+        with monkeypatch.context() as patch:
+            patch.setattr(storage, "read_main", _refuse)
+            companion.perform(lambda app: app.add("call the plumber"))
+    assert companion.screen is screen
+    other_device(folder, tmp_path).add("from the desktop")
+
+    assert not companion.poll()
+
+    assert companion.screen is screen
+    assert _texts(companion) == []
+
+
+def test_the_poll_gives_the_sync_tool_30_seconds_to_finish_writing(
+    private: Path, folder: Path
+) -> None:
+    clock = Clock()
+    companion = _started(private, folder, clock)
+    written = (folder / "data.json").read_bytes()
+    (folder / "data.json").write_text("{ half written")
+
+    assert not companion.poll()
+    clock.wait(seconds=29)
+    assert not companion.poll()
+    assert companion.screen is Screen.VIEWS
+
+    clock.wait(seconds=2)
+
+    assert companion.poll()
+    assert companion.screen is Screen.BLOCKED
+    assert companion.blocked is not None
+    assert companion.blocked.title == "The data file cannot be read."
+
+    (folder / "data.json").write_bytes(written)
+    companion.load()
+
+    assert companion.screen is Screen.VIEWS
+
+
+def test_the_return_to_the_foreground_does_not_wait_30_seconds(
+    companion: Companion, folder: Path
+) -> None:
+    (folder / "data.json").write_text("{ half written")
+
+    companion.resume()
+
+    assert companion.screen is Screen.BLOCKED
+
+
+def test_the_return_to_the_foreground_tries_again_behind_a_blocking_message(
+    private: Path, tmp_path: Path
+) -> None:
+    empty = tmp_path / "Sync" / "Rature"
+    empty.mkdir(parents=True)
+    companion = _launched(private)
+    companion.use_folder(str(empty))
+    sync_brings(empty, tmp_path, "from the desktop")
+    companion.pause()
+
+    companion.resume()
+
+    assert companion.screen is Screen.VIEWS
+    assert _texts(companion) == ["from the desktop"]
+
+
+def test_the_return_to_the_foreground_leaves_the_other_screens_alone(
+    companion: Companion, folder: Path, tmp_path: Path
+) -> None:
+    companion.choose_folder()
+    other_device(folder, tmp_path).add("from the desktop")
+
+    companion.resume()
+
+    assert companion.screen is Screen.FOLDER
+    assert _texts(companion) == []
+
+
+def test_a_folder_that_refuses_the_poll_shows_nothing_and_is_logged_once(
+    companion: Companion,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="rature_android.companion"):
+        with monkeypatch.context() as patch:
+            patch.setattr(storage, "read_main", _refuse)
+            assert not companion.poll()
+            assert not companion.poll()
+        assert caplog.text.count("could not read the data file again") == 1
+        assert companion.screen is Screen.VIEWS
+        assert not companion.write_failed
+
+        assert not companion.poll(), "readable again"
+        monkeypatch.setattr(storage, "read_main", _refuse)
+        assert not companion.poll()
+
+    assert caplog.text.count("could not read the data file again") == 2
+
+
+def test_a_change_the_sync_tool_overwrote_is_written_back_by_the_poll(
+    companion: Companion, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = (folder / "data.json").read_bytes()
+    companion.perform(lambda app: app.add("written on the phone"))
+    (folder / "data.json").write_bytes(before)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", _refuse)
+        assert companion.poll()
+    assert companion.write_failed, "the banner: the merge is only in memory"
+
+    assert companion.poll(), "written this time: the banner goes"
+
+    assert not companion.write_failed
+    assert [task.text for task in storage.load(data_dir=folder).day.tasks] == [
+        "written on the phone"
+    ]
+
+
+# The day rolls over on the phone as on the desktop.
+
+
+def test_the_day_rolls_over_at_four_in_memory_and_is_written_with_a_gesture(
+    private: Path, folder: Path
+) -> None:
+    clock = Clock(hour=23)
+    companion = _started(private, folder, clock)
+    companion.perform(lambda app: app.add("call the plumber"))
+    before = (folder / "data.json").read_bytes()
+    tuesday = MONDAY + timedelta(days=1)
+
+    clock.wait(hours=4, minutes=59)
+    assert not companion.poll(), "03:59, still Monday"
+    clock.wait(minutes=2)
+
+    assert companion.poll()
+    assert companion.app.session.day.date == tuesday
+    assert _names(folder) == ["data.json"]
+    assert (folder / "data.json").read_bytes() == before, "nothing written yet"
+    assert not companion.poll()
+
+    companion.perform(lambda app: app.add("buy bread"))
+
+    assert storage.load(data_dir=folder).day.date == tuesday
+    assert _names(folder / "archive") == [f"{MONDAY.isoformat()}.json"]
+
+
+def test_a_day_passed_on_another_device_arrives_with_the_poll(
+    private: Path, folder: Path, tmp_path: Path
+) -> None:
+    clock = Clock(hour=23)
+    companion = _started(private, folder, clock)
+    tuesday = MONDAY + timedelta(days=1)
+    desktop = other_device(folder, tmp_path, hour=11)
+    desktop.clock = on(tuesday, 9)
+    desktop.ensure_day()
+    desktop.add("written on Tuesday")
+
+    assert companion.poll()
+
+    assert companion.app.session.day.date == tuesday
+    assert _texts(companion) == ["written on Tuesday"]

@@ -16,7 +16,7 @@ from __future__ import annotations
 import enum
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from gettext import gettext as _
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -91,6 +91,12 @@ class Companion:
         self._app: App | None = None
         self.blocked: Blocked | None = None
         self._notice: str | None = None
+        # On screen or not: nothing is read behind another application.
+        self._foreground = True
+        # The day the views last showed, to tell when it has moved on.
+        self._shown_date: date | None = None
+        # The re-read already logged that the folder refuses access.
+        self._reread_failing = False
 
     @property
     def screen(self) -> Screen:
@@ -208,6 +214,59 @@ class Companion:
             self.blocked = self._read_failure(error)
         else:
             self.blocked = None
+            self._changed_under_the_views()
+
+    def pause(self) -> None:
+        """The application left the foreground: nothing is read behind it."""
+        self._foreground = False
+
+    def resume(self) -> None:
+        """Back in the foreground: read at once (§2.10).
+
+        The user is looking, so without the 30 seconds of the poll. Behind
+        a blocking message, it is Try Again without the gesture.
+        """
+        self._foreground = True
+        if self.screen is Screen.BLOCKED:
+            self.load()
+        elif self.screen is Screen.VIEWS:
+            self._read_again(self.app.catch_up)
+
+    def poll(self) -> bool:
+        """The re-read of every 5 seconds; whether the views changed (§2.10).
+
+        Only in the foreground, and only under the views: a blocking
+        message reads again on its own terms. The day rolls over here too,
+        in memory, at 04:00 or at the first read after it (§2.5).
+        """
+        if not self._foreground or self.screen is not Screen.VIEWS:
+            return False
+        return self._read_again(self.app.poll)
+
+    def _read_again(self, read: Callable[[], None]) -> bool:
+        banner = self.app.write_failed
+        try:
+            read()
+        except _READ_FAILURES as error:
+            self.blocked = self._read_failure(error)
+            return True
+        except OSError:
+            # As on the desktop: no gesture was lost, so no banner. The
+            # next gesture meets the same error and shows it.
+            if not self._reread_failing:
+                _logger.warning("could not read the data file again", exc_info=True)
+            self._reread_failing = True
+            return False
+        self._reread_failing = False
+        changed = self._changed_under_the_views()
+        return changed or self.app.write_failed != banner
+
+    def _changed_under_the_views(self) -> bool:
+        """Whether the data or the day moved since the views last drew them."""
+        app = self.app
+        moved_on = app.session.day.date != self._shown_date
+        self._shown_date = app.session.day.date
+        return app.take_reloaded() or moved_on
 
     def perform(self, gesture: Callable[[App], object]) -> bool:
         """Run one gesture; whether it was applied and written (§3.6).
@@ -215,6 +274,7 @@ class Companion:
         A gesture that fails is never silent: the banner, a brief message
         or the blocking message says what happened.
         """
+        done = False
         try:
             gesture(self.app)
         except OSError:
@@ -230,8 +290,11 @@ class Companion:
             # and never shown (§3.6, "Refus métier").
             _logger.exception("refused business command")
         else:
-            return True
-        return False
+            done = True
+        # The view draws again after every gesture: what the gesture's own
+        # read brought is on screen with it.
+        self._changed_under_the_views()
+        return done
 
     def _read_failure(self, error: Exception) -> Blocked:
         """The message of §3.6 for a read that failed, situations 1 and 2."""

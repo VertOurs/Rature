@@ -20,7 +20,7 @@ from rature_android import settings
 from rature_android import view as view_module
 from rature_android.companion import Companion
 from rature_android.view import CompanionView
-from support import MONDAY, on, other_device, sync_brings
+from support import MONDAY, Clock, on, other_device, sync_brings
 
 PERMISSION_SCREEN = [
     "Rature",
@@ -51,6 +51,10 @@ class _Page:
         self.controls: list[ft.Control] = []
         self.dialogs: list[ft.Control] = []
         self.updates = 0
+        self.tasks: list[object] = []
+
+    def run_task(self, handler: object) -> None:
+        self.tasks.append(handler)
 
     def add(self, *controls: ft.Control) -> None:
         self.controls.extend(controls)
@@ -91,10 +95,14 @@ class _Permission:
         return self.status
 
 
+def _lifecycle(page: _Page, state: ft.AppLifecycleState) -> None:
+    event = SimpleNamespace(state=state)
+    asyncio.run(page.on_app_lifecycle_state_change(event))  # type: ignore[operator]
+
+
 def _resume(page: _Page) -> None:
     """The application comes back to the foreground."""
-    event = SimpleNamespace(state=ft.AppLifecycleState.RESUME)
-    asyncio.run(page.on_app_lifecycle_state_change(event))  # type: ignore[operator]
+    _lifecycle(page, ft.AppLifecycleState.RESUME)
 
 
 def _texts(control: object) -> list[str]:
@@ -253,8 +261,7 @@ def test_leaving_the_foreground_redraws_nothing(page: _Page, private: Path) -> N
     _on_android(page, private, _Permission(PermissionStatus.GRANTED))
     updates = page.updates
 
-    event = SimpleNamespace(state=ft.AppLifecycleState.PAUSE)
-    asyncio.run(page.on_app_lifecycle_state_change(event))  # type: ignore[operator]
+    _lifecycle(page, ft.AppLifecycleState.PAUSE)
 
     assert page.updates == updates
 
@@ -505,6 +512,101 @@ def test_a_brief_message_is_shown_once(
 
     (snack_bar,) = page.dialogs
     assert _texts(snack_bar) == ["This task changed on another device."]
+
+
+# Reading again.
+
+
+def test_the_start_leaves_the_poll_running(view: CompanionView, page: _Page) -> None:
+    asyncio.run(view.start())
+
+    assert page.tasks == [view._poll_forever]
+
+
+def test_the_poll_waits_five_seconds_between_two_reads(
+    view: CompanionView,
+    page: _Page,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asyncio.run(view.start())
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 1:
+            other_device(folder, tmp_path).add("from the desktop")
+        if len(waits) == 3:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    updates = page.updates
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(view._poll_forever())
+
+    assert waits == [5, 5, 5]
+    assert "from the desktop" in _shown(page)
+    assert page.updates == updates + 1, "the second read found nothing new"
+
+
+def test_a_change_made_elsewhere_shows_without_a_gesture_and_keeps_the_entry(
+    view: CompanionView, page: _Page, folder: Path, tmp_path: Path
+) -> None:
+    asyncio.run(view.start())
+    (body,) = page.controls
+    view._entry.value = "half a senten"
+    other_device(folder, tmp_path).add("from the desktop")
+
+    view._tick()
+
+    assert _shown(page) == [
+        "Monday 24 August",
+        *MENU,
+        "1",
+        "from the desktop",
+        "Add a task…",
+    ]
+    assert page.controls == [body]
+    assert view._entry.value == "half a senten"
+
+
+def test_nothing_is_read_while_the_application_is_behind_another(
+    view: CompanionView, page: _Page, folder: Path, tmp_path: Path
+) -> None:
+    asyncio.run(view.start())
+    _lifecycle(page, ft.AppLifecycleState.INACTIVE)
+    _lifecycle(page, ft.AppLifecycleState.PAUSE)
+    other_device(folder, tmp_path).add("from the desktop")
+    updates = page.updates
+
+    view._tick()
+
+    assert page.updates == updates
+    assert _shown(page) == EMPTY_DAY
+
+    _resume(page)
+
+    assert "from the desktop" in _shown(page)
+
+
+def test_a_file_unreadable_for_too_long_shows_the_blocking_message_by_itself(
+    page: _Page, picker: _Picker, private: Path, folder: Path
+) -> None:
+    clock = Clock()
+    settings.write_folder(private, folder)
+    companion = Companion(private=private, clock=clock)
+    view = CompanionView(page, companion, picker=picker, permission=None)  # type: ignore[arg-type]
+    asyncio.run(view.start())
+    (folder / "data.json").write_text("{ half written")
+
+    view._tick()
+    assert _shown(page) == EMPTY_DAY
+    clock.wait(seconds=31)
+    view._tick()
+
+    assert _shown(page)[1] == "The data file cannot be read."
 
 
 # The blocking message.
