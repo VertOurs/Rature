@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import flet as ft
 import pytest
+from flet_permission_handler import Permission, PermissionStatus
 
 import stage
 from rature.core import storage
@@ -21,6 +22,13 @@ from rature_android.companion import Companion
 from rature_android.view import CompanionView
 from support import MONDAY, on, other_device, sync_brings
 
+PERMISSION_SCREEN = [
+    "Rature",
+    "Rature needs access to your files.",
+    "Its data lives in a folder that your sync tool keeps up to date. "
+    'Allow "All files access" for Rature.',
+    "Allow Access",
+]
 FOLDER_SCREEN = [
     "Rature",
     "Choose the data folder",
@@ -37,6 +45,8 @@ class _Page:
     """What the view uses of a Flet page."""
 
     def __init__(self) -> None:
+        self.platform = ft.PagePlatform.LINUX
+        self.on_app_lifecycle_state_change: object = None
         self.appbar: ft.AppBar | None = None
         self.controls: list[ft.Control] = []
         self.dialogs: list[ft.Control] = []
@@ -60,6 +70,31 @@ class _Picker:
 
     async def get_directory_path(self) -> str | None:
         return self.answer
+
+
+class _Permission:
+    """Android's "All files access", as the test decided it stands."""
+
+    def __init__(self, status: PermissionStatus | None = None) -> None:
+        self.status = status
+        # What the user answers on Android's own screen.
+        self.answer = status
+        self.requested: list[Permission] = []
+
+    async def get_status(self, permission: Permission) -> PermissionStatus | None:
+        assert permission is Permission.MANAGE_EXTERNAL_STORAGE
+        return self.status
+
+    async def request(self, permission: Permission) -> PermissionStatus | None:
+        self.requested.append(permission)
+        self.status = self.answer
+        return self.status
+
+
+def _resume(page: _Page) -> None:
+    """The application comes back to the foreground."""
+    event = SimpleNamespace(state=ft.AppLifecycleState.RESUME)
+    asyncio.run(page.on_app_lifecycle_state_change(event))  # type: ignore[operator]
 
 
 def _texts(control: object) -> list[str]:
@@ -135,16 +170,93 @@ def picker() -> _Picker:
 @pytest.fixture
 def view(page: _Page, picker: _Picker, companion: Companion) -> CompanionView:
     """The view of a companion started on its folder."""
-    return CompanionView(page, companion, picker=picker)  # type: ignore[arg-type]
+    return CompanionView(page, companion, picker=picker, permission=None)  # type: ignore[arg-type]
 
 
 @pytest.fixture
 def first_launch(page: _Page, picker: _Picker, private: Path) -> CompanionView:
     """The view of a device that never chose a folder, started."""
     companion = Companion(private=private, clock=on(MONDAY))
-    view = CompanionView(page, companion, picker=picker)  # type: ignore[arg-type]
-    view.start()
+    view = CompanionView(page, companion, picker=picker, permission=None)  # type: ignore[arg-type]
+    asyncio.run(view.start())
     return view
+
+
+# The permission screen.
+
+
+def _on_android(page: _Page, private: Path, permission: _Permission) -> CompanionView:
+    companion = Companion(private=private, clock=on(MONDAY))
+    view = CompanionView(page, companion, picker=_Picker(), permission=permission)  # type: ignore[arg-type]
+    asyncio.run(view.start())
+    return view
+
+
+@pytest.mark.parametrize(
+    "status",
+    [None, PermissionStatus.DENIED, PermissionStatus.PERMANENTLY_DENIED],
+)
+def test_without_the_access_the_permission_screen_comes_first(
+    page: _Page, private: Path, folder: Path, status: PermissionStatus | None
+) -> None:
+    settings.write_folder(private, folder)
+
+    _on_android(page, private, _Permission(status))
+
+    assert _shown(page) == PERMISSION_SCREEN
+
+
+def test_allow_access_asks_android_and_goes_on_once_granted(
+    page: _Page, private: Path, folder: Path
+) -> None:
+    settings.write_folder(private, folder)
+    permission = _Permission(PermissionStatus.DENIED)
+    _on_android(page, private, permission)
+    permission.answer = PermissionStatus.GRANTED
+
+    _click(_button(page, "Allow Access"))
+
+    assert permission.requested == [Permission.MANAGE_EXTERNAL_STORAGE]
+    assert _shown(page) == EMPTY_DAY
+
+
+def test_an_access_refused_on_the_screen_of_android_stays_on_the_permission_screen(
+    page: _Page, private: Path
+) -> None:
+    permission = _Permission(PermissionStatus.DENIED)
+    _on_android(page, private, permission)
+
+    _click(_button(page, "Allow Access"))
+
+    assert permission.requested == [Permission.MANAGE_EXTERNAL_STORAGE]
+    assert _shown(page) == PERMISSION_SCREEN
+
+
+def test_the_access_is_read_again_at_each_return_to_the_foreground(
+    page: _Page, private: Path
+) -> None:
+    permission = _Permission(PermissionStatus.DENIED)
+    _on_android(page, private, permission)
+    permission.status = PermissionStatus.GRANTED
+
+    _resume(page)
+
+    assert _shown(page) == FOLDER_SCREEN, "granted in the settings of Android"
+
+    permission.status = PermissionStatus.DENIED
+    _resume(page)
+
+    assert _shown(page) == PERMISSION_SCREEN
+
+
+def test_leaving_the_foreground_redraws_nothing(page: _Page, private: Path) -> None:
+    _on_android(page, private, _Permission(PermissionStatus.GRANTED))
+    updates = page.updates
+
+    event = SimpleNamespace(state=ft.AppLifecycleState.PAUSE)
+    asyncio.run(page.on_app_lifecycle_state_change(event))  # type: ignore[operator]
+
+    assert page.updates == updates
 
 
 # The folder screen.
@@ -203,7 +315,7 @@ def test_use_this_folder_on_an_empty_field_stays_on_the_folder_screen(
 def test_the_menu_leads_to_the_folder_screen_which_carries_the_current_path(
     view: CompanionView, page: _Page, folder: Path
 ) -> None:
-    view.start()
+    asyncio.run(view.start())
 
     _click(_button(page, "Data Folder…"))
 
@@ -227,7 +339,7 @@ def test_the_menu_leads_to_the_folder_screen_which_carries_the_current_path(
 def test_a_launch_on_a_chosen_folder_shows_the_day(
     view: CompanionView, page: _Page
 ) -> None:
-    view.start()
+    asyncio.run(view.start())
 
     assert _shown(page) == EMPTY_DAY
     assert page.updates == 1
@@ -522,6 +634,20 @@ def test_a_first_start_asks_for_the_folder_in_the_language_of_the_phone(
         "Utiliser ce dossier",
     ]
     assert not private.exists(), "nothing is written before a folder is chosen"
+
+
+def test_on_android_the_start_asks_for_the_access_first(
+    private: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FLET_APP_STORAGE_DATA", str(private))
+    monkeypatch.setattr(view_module, "PermissionHandler", _Permission)
+    device = _Device()
+    device.platform = ft.PagePlatform.ANDROID
+
+    asyncio.run(view_module.main(device))  # type: ignore[arg-type]
+
+    assert _shown(device) == PERMISSION_SCREEN
+    assert not private.exists()
 
 
 def test_a_device_that_names_no_language_starts_in_english(

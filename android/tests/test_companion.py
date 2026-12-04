@@ -33,15 +33,71 @@ def _refuse(*_args: object, **_kwargs: object) -> str:
     raise PermissionError("access removed")
 
 
+def _launched(private: Path, hour: int = 10) -> Companion:
+    """A companion at launch, once Android has said the access is granted."""
+    companion = Companion(private=private, clock=on(MONDAY, hour))
+    companion.set_access(granted=True)
+    return companion
+
+
+# The access to the files comes first.
+
+
+def test_without_access_the_companion_shows_the_permission_screen_and_opens_nothing(
+    private: Path, folder: Path
+) -> None:
+    settings.write_folder(private, folder)
+    before = (folder / "data.json").read_bytes()
+    companion = Companion(private=private, clock=on(MONDAY))
+
+    assert companion.screen is Screen.PERMISSION
+
+    companion.set_access(granted=False)
+
+    assert companion.screen is Screen.PERMISSION
+    assert companion.folder == folder
+    with pytest.raises(RuntimeError, match="no data is open"):
+        _ = companion.app
+    assert _names(private) == ["settings.json"]
+    assert (folder / "data.json").read_bytes() == before
+
+
+def test_access_once_granted_opens_the_chosen_folder_without_another_gesture(
+    private: Path, folder: Path, tmp_path: Path
+) -> None:
+    other_device(folder, tmp_path).add("from the desktop")
+    settings.write_folder(private, folder)
+    companion = Companion(private=private, clock=on(MONDAY))
+    companion.set_access(granted=False)
+
+    companion.set_access(granted=True)
+
+    assert companion.screen is Screen.VIEWS
+    assert _texts(companion) == ["from the desktop"]
+
+
+def test_access_taken_back_shows_the_permission_screen_and_keeps_the_open_data(
+    companion: Companion,
+) -> None:
+    opened = companion.app
+
+    companion.set_access(granted=False)
+
+    assert companion.screen is Screen.PERMISSION
+
+    companion.set_access(granted=True)
+
+    assert companion.screen is Screen.VIEWS
+    assert companion.app is opened
+
+
 # Choosing the folder.
 
 
 def test_a_device_that_never_chose_shows_the_folder_screen_and_touches_nothing(
     private: Path,
 ) -> None:
-    companion = Companion(private=private, clock=on(MONDAY))
-
-    companion.start()
+    companion = _launched(private)
 
     assert companion.screen is Screen.FOLDER
     assert companion.folder is None
@@ -57,7 +113,7 @@ def test_using_a_folder_opens_the_data_the_desktop_wrote(
     private: Path, folder: Path, tmp_path: Path
 ) -> None:
     other_device(folder, tmp_path).add("from the desktop")
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     assert companion.use_folder(str(folder))
 
@@ -72,7 +128,7 @@ def test_using_a_folder_opens_the_data_the_desktop_wrote(
 def test_the_path_is_taken_without_the_spaces_around_it(
     private: Path, folder: Path
 ) -> None:
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     assert companion.use_folder(f"  {folder}\n")
 
@@ -81,7 +137,7 @@ def test_the_path_is_taken_without_the_spaces_around_it(
 
 
 def test_an_empty_path_chooses_nothing(private: Path) -> None:
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     assert not companion.use_folder("   ")
 
@@ -93,10 +149,9 @@ def test_an_empty_path_chooses_nothing(private: Path) -> None:
 def test_the_choice_is_kept_in_the_private_storage_for_the_next_launch(
     private: Path, folder: Path
 ) -> None:
-    Companion(private=private, clock=on(MONDAY)).use_folder(str(folder))
+    _launched(private).use_folder(str(folder))
 
-    relaunched = Companion(private=private, clock=on(MONDAY, 12))
-    relaunched.start()
+    relaunched = _launched(private, hour=12)
 
     assert settings.read_folder(private) == folder
     assert relaunched.screen is Screen.VIEWS
@@ -105,7 +160,7 @@ def test_the_choice_is_kept_in_the_private_storage_for_the_next_launch(
 
 def test_choosing_a_folder_writes_nothing_in_it(private: Path, folder: Path) -> None:
     before = (folder / "data.json").read_bytes()
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     companion.use_folder(str(folder))
 
@@ -121,7 +176,7 @@ def test_a_choice_that_cannot_be_remembered_is_used_all_the_same(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     monkeypatch.setattr(settings, "write_folder", _refuse)
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     with caplog.at_level(logging.WARNING, logger="rature_android.companion"):
         assert companion.use_folder(str(folder))
@@ -169,7 +224,7 @@ def test_a_folder_without_its_file_blocks_and_nothing_is_written(
 ) -> None:
     empty = tmp_path / "Sync" / "Rature"
     empty.mkdir(parents=True)
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     companion.use_folder(str(empty))
 
@@ -188,7 +243,7 @@ def test_try_again_opens_the_data_once_the_sync_tool_brought_it(
 ) -> None:
     empty = tmp_path / "Sync" / "Rature"
     empty.mkdir(parents=True)
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
     companion.use_folder(str(empty))
     sync_brings(empty, tmp_path, "from the desktop")
 
@@ -202,7 +257,7 @@ def test_a_folder_that_does_not_exist_is_never_created(
     private: Path, tmp_path: Path
 ) -> None:
     missing = tmp_path / "Sync" / "Rature"
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     companion.use_folder(str(missing))
 
@@ -220,7 +275,7 @@ def test_a_path_that_starts_nowhere_is_out_of_reach(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "Sync").mkdir()
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     companion.use_folder("Sync")
 
@@ -234,7 +289,7 @@ def test_the_same_folder_is_opened_again_after_a_blocking_message(
 ) -> None:
     empty = tmp_path / "Sync" / "Rature"
     empty.mkdir(parents=True)
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
     companion.use_folder(str(empty))
     sync_brings(empty, tmp_path, "from the desktop")
     companion.choose_folder()
@@ -250,6 +305,7 @@ def test_the_same_folder_is_opened_again_after_a_blocking_message(
 
 def test_the_day_follows_the_clock_of_the_phone(private: Path, folder: Path) -> None:
     companion = Companion(private=private)
+    companion.set_access(granted=True)
     companion.use_folder(str(folder))
 
     assert companion.app.clock is device_clock
@@ -261,8 +317,7 @@ def test_what_was_written_is_read_again_at_the_next_launch(
 ) -> None:
     companion.perform(lambda app: app.add("call the plumber"))
 
-    relaunched = Companion(private=private, clock=on(MONDAY, 12))
-    relaunched.start()
+    relaunched = _launched(private, hour=12)
 
     assert _texts(relaunched) == ["call the plumber"]
 
@@ -285,8 +340,7 @@ def test_a_change_the_sync_tool_overwrote_comes_back_at_the_next_launch(
     companion.perform(lambda app: app.add("written on the phone"))
     (folder / "data.json").write_bytes(before)
 
-    relaunched = Companion(private=private, clock=on(MONDAY, 12))
-    relaunched.start()
+    relaunched = _launched(private, hour=12)
 
     assert _texts(relaunched) == ["written on the phone"]
     assert [task.text for task in storage.load(data_dir=folder).day.tasks] == [
@@ -301,7 +355,7 @@ def test_a_file_that_does_not_load_blocks_with_its_path(
     private: Path, folder: Path
 ) -> None:
     (folder / "data.json").write_text("{ half written")
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     companion.use_folder(str(folder))
 
@@ -319,7 +373,7 @@ def test_a_file_from_a_newer_version_blocks_and_is_left_alone(
 ) -> None:
     newer = json.dumps({"version": CURRENT_VERSION + 1})
     (folder / "data.json").write_text(newer)
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     companion.use_folder(str(folder))
 
@@ -337,7 +391,7 @@ def test_a_folder_that_cannot_be_used_blocks(
 ) -> None:
     not_a_folder = tmp_path / "Rature"
     not_a_folder.write_text("a file where the folder should be")
-    companion = Companion(private=private, clock=on(MONDAY))
+    companion = _launched(private)
 
     with caplog.at_level(logging.ERROR, logger="rature_android.companion"):
         companion.use_folder(str(not_a_folder))

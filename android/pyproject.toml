@@ -15,18 +15,29 @@ license = "GPL-3.0-or-later"
 authors = [{ name = "VertOurs" }]
 # Exact versions (docs/adr/0011-android-companion.md, "New dependencies").
 # `flet build` takes the dependencies of the APK from this list.
-dependencies = ["flet==1.1.4"]
+dependencies = ["flet==1.1.4", "flet-permission-handler==1.1.4"]
 
 # PEP 735, as in the root file. What building the APK and running the
-# tests add: Flet's command-line tool, at the version of Flet itself.
+# tests need: Flet's command-line tool, at the version of Flet itself, and
+# the dependencies above, which a group does not bring by itself.
 # From the root: `pip install --group android/pyproject.toml:build`.
 [dependency-groups]
-build = ["flet[cli]==1.1.4"]
+build = ["flet[cli]==1.1.4", "flet-permission-handler==1.1.4"]
 
 [tool.flet]
 # With the project name, the Android identifier: io.github.vertours.rature.
 org = "io.github.vertours"
 product = "Rature"
+
+# "All files access" exists since Android 11 (API 30), and the companion
+# does nothing without it (SPECIFICATION.md §2.10): it gives the real path
+# of a folder another application writes. The Play Store restricts it,
+# hence an APK and nothing else (docs/adr/0011-android-companion.md).
+[tool.flet.android]
+min_sdk_version = 30
+
+[tool.flet.android.permission]
+"android.permission.MANAGE_EXTERNAL_STORAGE" = true
 
 [tool.flet.app]
 # Everything in this folder is packaged, the copy of core that stage.py
@@ -57,6 +68,11 @@ strict = true
 [[tool.mypy.overrides]]
 module = "rature_android.view"
 disallow_untyped_calls = false
+
+# The permission handler ships without type information.
+[[tool.mypy.overrides]]
+module = "flet_permission_handler.*"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 minversion = "8.0"

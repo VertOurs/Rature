@@ -111,6 +111,15 @@ def test_flet_is_pinned_to_one_exact_version() -> None:
     assert all("==" in requirement for requirement in requirements), requirements
 
 
+def test_the_apk_asks_for_all_files_access_and_needs_android_11() -> None:
+    # SPECIFICATION.md §2.10: the permission exists from API 30, and the
+    # companion does nothing without it.
+    project = tomllib.loads((ANDROID / "pyproject.toml").read_text(encoding="utf-8"))
+    android = project["tool"]["flet"]["android"]
+    assert android["permission"] == {"android.permission.MANAGE_EXTERNAL_STORAGE": True}
+    assert android["min_sdk_version"] == 30
+
+
 def test_modules_with_visible_texts_are_in_potfiles() -> None:
     entries = {
         line.strip()

@@ -67,5 +67,5 @@ def companion(private: Path, folder: Path) -> Companion:
     """A companion started on the folder it chose earlier, one Monday at ten."""
     settings.write_folder(private, folder)
     companion = Companion(private=private, clock=on(MONDAY))
-    companion.start()
+    companion.set_access(granted=True)
     return companion

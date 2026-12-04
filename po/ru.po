@@ -916,3 +916,20 @@ msgstr ""
 #: android/src/rature_android/view.py
 msgid "Browse…"
 msgstr "Обзор…"
+
+#: android/src/rature_android/view.py
+msgid "Rature needs access to your files."
+msgstr "Rature нужен доступ к вашим файлам."
+
+#: android/src/rature_android/view.py
+msgid ""
+"Its data lives in a folder that your sync tool keeps up to date. Allow \"All "
+"files access\" for Rature."
+msgstr ""
+"Его данные хранятся в папке, которую ваш инструмент синхронизации "
+"поддерживает в актуальном состоянии. Разрешите Rature «Доступ ко всем "
+"файлам»."
+
+#: android/src/rature_android/view.py
+msgid "Allow Access"
+msgstr "Разрешить доступ"

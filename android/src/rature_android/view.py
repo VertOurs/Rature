@@ -15,6 +15,7 @@ from gettext import gettext as _
 from pathlib import Path
 
 import flet as ft
+from flet_permission_handler import Permission, PermissionHandler, PermissionStatus
 
 from rature_android.companion import Blocked, Companion, Screen
 from rature_android.day import DayPresenter, Row
@@ -30,12 +31,19 @@ class CompanionView:
     """Draws the companion's state on the page, again after every gesture."""
 
     def __init__(
-        self, page: ft.Page, companion: Companion, *, picker: ft.FilePicker
+        self,
+        page: ft.Page,
+        companion: Companion,
+        *,
+        picker: ft.FilePicker,
+        permission: PermissionHandler | None,
     ) -> None:
         self._page = page
         self._companion = companion
         self._day = DayPresenter(companion)
         self._picker = picker
+        # None where "All files access" does not exist: anywhere but Android.
+        self._permission = permission
         self._shown: Screen | None = None
         # The Day view keeps its controls from one redraw to the next, and
         # only what they hold changes: the entry keeps its text, its focus
@@ -55,10 +63,20 @@ class CompanionView:
         self._day_bar = ft.AppBar(actions=[self._main_menu()])
         self._path = ft.TextField(label=_("Folder path"))
 
-    def start(self) -> None:
-        """Open what this device chose earlier, and draw the first screen."""
-        self._companion.start()
+    async def start(self) -> None:
+        """Read the permission, then draw the first screen."""
+        self._page.on_app_lifecycle_state_change = self._on_lifecycle
+        await self._read_access()
         self.show()
+
+    async def _read_access(self) -> None:
+        granted = True
+        if self._permission is not None:
+            status = await self._permission.get_status(
+                Permission.MANAGE_EXTERNAL_STORAGE
+            )
+            granted = status is PermissionStatus.GRANTED
+        self._companion.set_access(granted=granted)
 
     def show(self) -> None:
         """Redraw the screen the companion is on (§3.18)."""
@@ -70,7 +88,9 @@ class CompanionView:
         else:
             self._page.appbar = ft.AppBar(title=_("Rature"))
             blocked = self._companion.blocked
-            if screen is Screen.BLOCKED and blocked is not None:
+            if screen is Screen.PERMISSION:
+                content = self._permission_screen()
+            elif screen is Screen.BLOCKED and blocked is not None:
                 content = self._blocking_message(blocked)
             else:
                 content = self._folder_screen(entering=screen is not self._shown)
@@ -92,6 +112,34 @@ class CompanionView:
                     content=_("Data Folder…"), on_click=self._on_choose_folder
                 )
             ],
+        )
+
+    def _permission_screen(self) -> ft.Control:
+        return ft.Container(
+            expand=True,
+            padding=_MARGIN,
+            content=ft.Column(
+                alignment=ft.MainAxisAlignment.CENTER,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Text(
+                        _("Rature needs access to your files."),
+                        theme_style=ft.TextThemeStyle.TITLE_MEDIUM,
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    ft.Text(
+                        _(
+                            "Its data lives in a folder that your sync tool "
+                            'keeps up to date. Allow "All files access" for '
+                            "Rature."
+                        ),
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    ft.FilledButton(
+                        content=_("Allow Access"), on_click=self._on_allow_access
+                    ),
+                ],
+            ),
         )
 
     def _folder_screen(self, *, entering: bool) -> ft.Control:
@@ -207,6 +255,19 @@ class CompanionView:
         self._companion.load()
         self.show()
 
+    async def _on_allow_access(self) -> None:
+        # Android answers on its own screen; what it says is read on the
+        # way back, here and at every return to the foreground.
+        if self._permission is not None:
+            await self._permission.request(Permission.MANAGE_EXTERNAL_STORAGE)
+        await self._read_access()
+        self.show()
+
+    async def _on_lifecycle(self, event: ft.AppLifecycleStateChangeEvent) -> None:
+        if event.state is ft.AppLifecycleState.RESUME:
+            await self._read_access()
+            self.show()
+
     def _on_choose_folder(self) -> None:
         self._companion.choose_folder()
         self.show()
@@ -235,7 +296,16 @@ async def main(page: ft.Page) -> None:
     )
     page.title = _("Rature")
     companion = Companion(private=Path(os.environ["FLET_APP_STORAGE_DATA"]))
-    CompanionView(page, companion, picker=ft.FilePicker()).start()
+    # Only Android has "All files access": elsewhere, as under `flet run`
+    # on a computer, files are reached without it.
+    on_android = page.platform is ft.PagePlatform.ANDROID
+    view = CompanionView(
+        page,
+        companion,
+        picker=ft.FilePicker(),
+        permission=PermissionHandler() if on_android else None,
+    )
+    await view.start()
 
 
 def run() -> None:

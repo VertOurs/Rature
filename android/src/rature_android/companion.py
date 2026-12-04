@@ -64,6 +64,7 @@ class Blocked:
 class Screen(enum.Enum):
     """What the companion shows, one screen at a time (§3.18)."""
 
+    PERMISSION = enum.auto()
     FOLDER = enum.auto()
     BLOCKED = enum.auto()
     VIEWS = enum.auto()
@@ -82,6 +83,8 @@ class Companion:
     ) -> None:
         self._private = private
         self._clock = clock
+        # Android's "All files access", unknown until the view has asked.
+        self._access = False
         self._folder = settings.read_folder(private)
         # The folder screen was asked for, with a folder already chosen.
         self._choosing = False
@@ -92,6 +95,8 @@ class Companion:
     @property
     def screen(self) -> Screen:
         """The screen to show, in the order of priority of §3.18."""
+        if not self._access:
+            return Screen.PERMISSION
         if self._folder is None or self._choosing:
             return Screen.FOLDER
         if self.blocked is not None:
@@ -126,9 +131,16 @@ class Companion:
         notice, self._notice = self._notice, None
         return notice
 
-    def start(self) -> None:
-        """Open the folder chosen at an earlier launch, if there is one."""
-        if self._folder is not None:
+    def set_access(self, *, granted: bool) -> None:
+        """Take what Android says of "All files access" (§2.10, §3.18).
+
+        The view reads it at launch and at every return to the foreground.
+        Without it the companion does nothing; once granted, the folder
+        chosen at an earlier launch opens without another gesture.
+        """
+        self._access = granted
+        waiting = self._app is None and self.blocked is None
+        if granted and self._folder is not None and waiting:
             self.load()
 
     def choose_folder(self) -> None:
