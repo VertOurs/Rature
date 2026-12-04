@@ -8,8 +8,8 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A3 (squelette `android/`, première tranche Jour). A1
-  et A2 sont FAITES
+- Étape en cours : A2 (`core` portable), relecture traitée, CI en cours.
+  A1 est FAITE
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous
 
@@ -146,11 +146,11 @@ trois règles) :
 14. **La langue suit celle du téléphone** (§2.10), là où le bureau suit
     `LANGUAGE` et `LC_MESSAGES`
 
-### A2. `core` portable : FAITE
+### A2. `core` portable : en cours (relecture traitée, CI à lire)
 
-- Commits : `refactor(core): name the parts of a date…`,
-  `refactor(core): take the state folder as a parameter`,
-  `test(core): keep core portable`, puis les documents
+- Commits : `f5062ef` (dates), `edb7a9f` (dossier d'état), `cad9abc`
+  (test de portabilité), `db61c66` (journal), puis les corrections de la
+  relecture
 - **Dates.** `%-d` n'existe plus dans `core`. Les deux motifs du catalogue
   nomment leurs parties entre accolades (`{weekday} {day} {month}`,
   `{day} {month} {year}`) ; `strftime` ne fournit plus que les noms et
@@ -159,7 +159,7 @@ trois règles) :
   près (aucune relecture de traduction à faire)
 - **Preuve que le bureau affiche le même texte** : pour la source et pour
   le vrai catalogue de chacune des six langues, 731 jours consécutifs
-  comparés à l'ancien format GNU (`tests/test_core_dates.py`,
+  comparés à l'ancien format (`tests/test_core_dates.py`,
   `tests/test_translations.py`). Les tests de l'export texte, qui
   comparent à `strftime("%A %-d %B")`, passent sans avoir été touchés
 - **Dossiers.** Le dossier de données était déjà un paramètre partout. Le
@@ -168,7 +168,7 @@ trois règles) :
   lui, le dossier XDG comme avant : le bureau n'appelle rien autrement
 - **Test de portabilité** (`tests/test_core_is_portable.py`) : `core`
   n'importe que lui-même et une courte liste de modules standard
-  portables ; aucun code `strftime` à drapeau GNU
+  portables ; aucun code `strftime` à drapeau (`%-d`, `%_H`...)
 - **Tests existants modifiés, et pourquoi** (D8 change ce qu'ils
   vérifient, la syntaxe des motifs du catalogue) :
   `tests/test_core_dates.py`, quatre tests qui injectaient un format
@@ -179,6 +179,40 @@ trois règles) :
   Aucun seuil touché, aucun test retiré
 - Contrôles locaux : `ruff`, `mypy` verts ; 1310 tests réussis, 8 ignorés
   (root), couverture 99,86 %, même écart qu'à la référence
+- **Relecture indépendante** : aucun bloquant, quatre « à corriger », tous
+  traités, et onze détails.
+  1. Le passage de `state_dir` par `App.start_empty` quand un fichier est
+     arrivé entre-temps n'avait pas de test (une mutation passait) : test
+     ajouté, la mutation échoue maintenant
+  2. **Une raison fausse.** Le code, les tests et les documents disaient
+     `%-d` absent de la bibliothèque C d'Android. C'est faux : bionic le
+     connaît (`libc/tzcode/strftime.c`, lu le 4 décembre 2026). `%-d`
+     reste une extension hors des normes C et POSIX, et la fiche (D8)
+     demande son retrait : la décision tient, sa raison est reformulée
+     partout. Le corps du commit `f5062ef` garde la phrase fausse
+     (« which the C library of Android does not have ») : l'historique ne
+     se réécrit pas
+  3. La preuve « même texte qu'avant » exigeait une ligne par langue de
+     `LINGUAS` : une septième langue aurait dû s'inventer un passé. Elle
+     ne porte plus que sur les six langues du jour
+  4. La checklist manuelle n'avait aucune ligne pour le bureau : ajoutée
+- Détails traités : noms de tests qui promettaient « aucun code propre à
+  GNU » alors qu'ils n'interdisent que les drapeaux ; `src/rature/__init__.py`
+  ajouté aux fichiers lus par le test de portabilité ; l'ADR 0011 décrit
+  les parties nommées ; « motif » et « Data paths » dans la spec et
+  l'architecture
+- Détails laissés : le test de portabilité recouvre
+  `tests/test_core_has_no_gtk.py`, gardé parce que l'ADR 0002 le cite ;
+  il cherche dans le texte brut, donc un `%-d` écrit dans un commentaire
+  de `core` serait refusé (dit dans le test) ; `__import__` et `exec` le
+  contournent, ce qui ne s'écrit pas par mégarde ; les tests de
+  traduction appellent la fonction privée `dates._fill` ; le nom
+  `test_translated_date_formats_keep_the_source_codes` est gardé pour ne
+  pas renommer un test existant ; le commit `cad9abc` porte un
+  paragraphe de `docs/ARCHITECTURE.md` qui relevait de `edb7a9f`
+- À verrouiller en A5 : sans `state_dir`, `storage` se replie sur le
+  dossier XDG sans rien dire ; un test de présentation doit prouver que
+  le compagnon le passe toujours
 
 **DÉCISION À VALIDER**
 
@@ -187,13 +221,21 @@ trois règles) :
     `%A %-d %B` dans le catalogue et remplacer `%-d` à la main avant
     `strftime`, ce qui laissait `%-d` dans `core`, que le test de A2 doit
     interdire. Autre option écartée : `%A {day} %B`, qui mélange deux
-    syntaxes pour les traducteurs
+    syntaxes pour les traducteurs. À savoir pour trancher : Android
+    connaît `%-d` (relecture, point 2). Le changement des `msgid` dans
+    les six catalogues découle donc de la fiche et du critère de A2, pas
+    d'un plantage constaté
 
 ### Checklist du test manuel (à compléter d'étape en étape)
 
 Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
 cela n'est vérifiable dans une session cloud.
 
+- [ ] **Sur le bureau, après A2** (seule étape qui touche le bureau) :
+      en français puis dans une autre langue, les dates sont les mêmes
+      qu'en `2.3.0` : titre du Jour, titre et barre latérale des
+      archives, colonne Day des Statistiques, copie en texte. Les tests
+      le prouvent jour par jour, mais ici en locale C seulement
 - [ ] Installer l'APK de l'artefact (source inconnue autorisée), accorder
       « Accès à tous les fichiers »
 - [ ] Installer et régler l'outil de synchro (D2) : un dossier du
