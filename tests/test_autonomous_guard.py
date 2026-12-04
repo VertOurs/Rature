@@ -96,6 +96,7 @@ def test_ordinary_commands_go_through(command: str) -> None:
         "LICENSE",
         ".claude/settings.json",
         "build-aux/flatpak/io.github.vertours.Rature.json",
+        "docs/internal/CADRAGE-FILEN.md",
         "docs/internal/CADRAGE-FUSION.md",
         str(_ROOT / "docs" / "internal" / "MODE-AUTONOME.md"),
     ],
