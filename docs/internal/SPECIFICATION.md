@@ -329,12 +329,12 @@ mêmes éléments, pour que la fusion (§2.9) les reconnaisse :
   vue rayée, cet item disparaît à la fusion. La veille la plus à jour
   l'emporte. Pas de trace quand l'item est déjà dans la réserve avec une
   date au moins aussi récente : il y est revenu, rendu à la main ou
-  modifié sur l'autre appareil. *À valider par VertOurs* : une trace ainsi
+  modifié sur l'autre appareil. Une trace ainsi
   posée, plus récente qu'un item encore en réserve, le retire aussitôt,
-  comme la fusion le ferait ; seule une fusion laisse un tel item. *À
-  valider* aussi : la trace d'une tâche retirée de la journée ne dit pas
-  d'où venait la tâche ; cette origine est lue dans Demain si la tâche y
-  est, sinon la tâche est traitée comme née dans la journée
+  comme la fusion le ferait ; seule une fusion laisse un tel item. La
+  trace d'une tâche retirée de la journée ne dit pas d'où venait la
+  tâche ; cette origine est lue dans Demain si la tâche y est, sinon la
+  tâche est traitée comme née dans la journée
 - un item qui revient en réserve sous un identifiant déjà présent (après
   une fusion) reste un seul item : la règle de la fusion garde une
   version, à sa place
@@ -342,7 +342,7 @@ mêmes éléments, pour que la fusion (§2.9) les reconnaisse :
   traces de Demain posées pendant la journée qui se termine ou après
   deviennent des traces de la nouvelle journée : une tâche préparée
   supprimée ou renvoyée sur un appareil ne revient pas par le passage du
-  jour de l'autre. *À valider* : faute de fuseau dans les données, ce
+  jour de l'autre. Faute de fuseau dans les données, ce
   sont les traces datées au plus deux jours avant la journée qui se
   termine, en UTC ; la marge couvre tous les fuseaux
 - le passage peut aller jusqu'à une date donnée, celle de l'autre version,
@@ -350,7 +350,7 @@ mêmes éléments, pour que la fusion (§2.9) les reconnaisse :
 
 Limites acceptées : le dédoublonnage du point 3 (§2.7.8) compare avec la
 réserve de chaque appareil. Un doublon en réserve reste possible,
-rarement. *À valider* : une tâche tirée de la réserve, passée dans Demain
+rarement. Une tâche tirée de la réserve, passée dans Demain
 et supprimée là ne laisse pas de trace sur son item, que le passage du
 jour de l'autre appareil peut rendre à la réserve. Deux appareils passés
 par des dates intermédiaires différentes donnent le même identifiant à un
@@ -363,7 +363,7 @@ qui autorise à le déclencher sans demander confirmation. Une tâche supprimée
 fait exception : la suppression est un abandon volontaire, elle ne revient
 donc pas en réserve, y compris si la tâche en était issue. Depuis la
 fusion, une tâche rayée fait de même : sur l'autre appareil, l'item de
-réserve qu'elle serait devenue disparaît (voir ci-dessus, *à valider*).
+réserve qu'elle serait devenue disparaît (voir ci-dessus).
 
 **Écriture différée.** Ajouté au chantier 10 (ADR 0009). Le passage du jour n'est jamais écrit seul. Il s'applique en mémoire, à l'ouverture comme à la
 vérification périodique, et s'écrit avec le premier geste de l'utilisateur,
@@ -685,7 +685,7 @@ du jour, tâche préparée, item de réserve, récurrente.
   (§2.6, ADR 0005) ne change pas. Limite : un élément modifié sur un
   appareil pendant qu'il est déplacé sur l'autre peut se retrouver aux
   deux endroits ; le déplacer ensuite là où est l'autre version n'en garde
-  qu'une, la plus récente. *À valider par VertOurs* (étape E4)
+  qu'une, la plus récente
 - **L'ordre** : celui de la version réordonnée le plus récemment ; les
   éléments qu'elle ne connaît pas s'ajoutent à la fin, dans l'ordre de
   l'autre version
@@ -694,16 +694,15 @@ du jour, tâche préparée, item de réserve, récurrente.
   garde, l'autre prend le suivant libre. Un numéro n'est jamais réutilisé
   (§2.4)
 - **Figer** : l'état figé ou non le plus récent gagne ; à égalité, non
-  figée, sauf si les deux versions le sont. *À valider par VertOurs*
-  (étape E4)
+  figée, sauf si les deux versions le sont
 - **Deux dates différentes** : la version la plus ancienne passe d'abord
   le jour jusqu'à la date de l'autre (§2.5), puis les deux fusionnent.
   Une archive qui existe déjà se fusionne au lieu d'être écrasée. Une
   archive existante illisible est renommée en
   `AAAA-MM-JJ.json.unreadable.bak` (puis `-2`,
   `-3`), jamais écrasée, et la journée s'écrit à sa place ; de même pour
-  une archive dont le contenu porte une autre date que son nom. *À valider
-  par VertOurs* (étape E5). Une archive d'une version plus récente arrête
+  une archive dont le contenu porte une autre date que son nom.
+  Une archive d'une version plus récente arrête
   l'écriture, comme `data.json` (« Deux versions », ci-dessous)
 
 La fusion ne dépend que des données, jamais de l'appareil ni du moment où
@@ -731,7 +730,6 @@ attente, elle met fin à l'échec côté `App` : plus rien n'existe qu'en
 mémoire. La bannière, elle, ne disparaît qu'à l'écriture réussie d'un
 geste. Un passage du jour dû au moment même de la fusion s'applique
 après l'écriture de celle-ci et attend l'écriture suivante.
-*À valider par VertOurs* (étape E5).
 
 **Copie privée.** Après chaque écriture réussie, Rature garde une copie de
 ce qu'il a écrit hors du dossier synchronisé, dans son dossier d'état,
@@ -751,11 +749,10 @@ repartir de zéro. Les archives n'ont pas de copie privée.
   `data.json`
 - « Plus de 30 jours » se compte de la date d'écriture de la copie à la
   date de la journée du fichier, comme la purge des traces, jamais à
-  l'horloge (règle 2). *À valider par VertOurs* (étape E5)
+  l'horloge (règle 2)
 - La copie ne se fusionne qu'avec un fichier qui se charge : au premier
   lancement, ou sur un fichier disparu ou illisible, « Start Empty » et
-  « Save This Device's Data » gardent leur sens. *À valider par VertOurs*
-  (étape E5)
+  « Save This Device's Data » gardent leur sens
 - Une copie illisible, ou d'une version plus récente, est ignorée avec un
   avertissement au journal. Une copie qui ne peut pas s'écrire est
   journalisée, sans bannière : `data.json` est écrit, seul le filet du
@@ -795,8 +792,12 @@ journées (§2.7.5).
 - tout repose sur l'horloge des appareils, réglée automatiquement
   d'habitude. Rature note dans son journal une date venue du futur de plus
   de 5 minutes
-- deux appareils qui écrivent la même archive au même moment, sans se
-  voir : l'outil de synchronisation n'en garde qu'une
+- deux appareils qui archivent la même journée avant d'avoir reçu
+  l'archive de l'autre : l'outil de synchronisation n'en garde qu'une, et
+  ce que seul l'autre appareil avait rayé ou ajouté ce jour-là manque
+  dans l'historique. `data.json` ne perd rien. La fenêtre va du passage
+  du jour de chaque appareil à la livraison des archives. Limite acceptée
+  par VertOurs pour `2.4.0` le 4 décembre 2026 (piste dans la ROADMAP)
 - une livraison qui arrive entre la relecture et l'écriture est écrasée.
   Fenêtre de quelques millisecondes ; l'appareil qui l'a écrite garde ses
   changements en mémoire et dans sa copie privée, et les réécrit à sa
@@ -959,7 +960,7 @@ relectures avant un geste et au retour du focus ne changent pas. Pas de
 surveillance de fichier : elle ne traverse pas le portail Flatpak
 (ADR 0009).
 
-Précisions de l'étape E6, *à valider par VertOurs* : les 30 secondes se
+Précisions de l'étape E6 : les 30 secondes se
 comptent à l'horloge de l'appareil depuis la première relecture en échec,
 et repartent de zéro après toute lecture réussie (relecture automatique,
 geste, retour du focus, Réessayer). Un menu, un renommage ou un
@@ -1047,8 +1048,7 @@ contrôle de ligne : la ligne a disparu. Il restaure une entrée du journal
   deux fois en attendant) ; l'annulation restaure la plus récente et les
   retire toutes. Une tâche revenue dans la journée par un autre chemin
   (Demain) retire aussi ses entrées. Si son numéro est pris par une tâche
-  de l'autre appareil, la tâche restaurée prend le suivant libre. *À
-  valider par VertOurs* (étape E4)
+  de l'autre appareil, la tâche restaurée prend le suivant libre.
 - une seule entrée à la fois, et seulement la journée en cours : le journal
   part avec l'archive au passage du jour, il n'y a plus rien à annuler après
 - l'annulation est un geste (§2.9) : relecture avant l'écriture, rejeu sur
