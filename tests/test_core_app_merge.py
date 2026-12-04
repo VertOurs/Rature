@@ -229,7 +229,7 @@ def test_a_merge_that_changes_nothing_logs_nothing(
     assert "merged the data file" not in caplog.text
 
 
-@pytest.mark.parametrize(("minute", "noted"), [(4, False), (6, True)])
+@pytest.mark.parametrize(("minute", "noted"), [(4, False), (5, False), (6, True)])
 def test_a_time_from_the_future_is_noted(
     data_dir: Path, caplog: pytest.LogCaptureFixture, *, minute: int, noted: bool
 ) -> None:
