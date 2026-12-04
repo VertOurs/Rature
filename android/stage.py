@@ -38,6 +38,8 @@ def _emptied(folder: Path) -> Path:
 
 def stage(*, repo: Path = REPO, target: Path = ANDROID / "src") -> None:
     """Copy the shared modules and compile the catalogues into ``target``."""
+    if target.resolve() == (repo / "src").resolve():
+        raise ValueError("staging into src/ would erase the package it copies")
     package = _emptied(target / "rature")
     for name in SHARED:
         source = repo / "src" / "rature" / name

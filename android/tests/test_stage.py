@@ -10,6 +10,8 @@ import filecmp
 import gettext
 from pathlib import Path
 
+import pytest
+
 import stage
 
 REPO = Path(__file__).resolve().parents[2]
@@ -48,6 +50,17 @@ def test_every_catalogue_is_compiled_under_its_language(tmp_path: Path) -> None:
     )
     french = gettext.translation("rature", tmp_path / "locale", languages=["fr"])
     assert french.gettext("The list is empty.") == "La liste est vide."
+
+
+def test_the_home_of_core_is_never_a_target(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src" / "rature").mkdir(parents=True)
+    (repo / "src" / "rature" / "__init__.py").write_text("")
+
+    with pytest.raises(ValueError, match="would erase the package"):
+        stage.stage(repo=repo, target=repo / "src")
+
+    assert (repo / "src" / "rature" / "__init__.py").exists()
 
 
 def test_staging_again_leaves_nothing_from_the_run_before(tmp_path: Path) -> None:
