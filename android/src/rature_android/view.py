@@ -123,7 +123,9 @@ class CompanionView:
         if self._day.add(event.control.value):
             self._entry.value = ""
         self.show()
-        await self._entry.focus()
+        # A read that failed replaced the entry by the blocking message.
+        if self._companion.blocked is None:
+            await self._entry.focus()
 
     def _on_strike(self, event: ft.Event[ft.IconButton]) -> None:
         self._day.strike(event.control.data)
