@@ -61,7 +61,7 @@ Exit status:
   $EXIT_FAILURE  unexpected failure
   $EXIT_USAGE  unknown option
   $EXIT_ROOT  run as root or with sudo
-  $EXIT_FEED  the Filen release feed cannot be reached, or a download failed
+  $EXIT_FEED  the Filen release feed cannot be reached or read, or a download failed
   $EXIT_CHECKSUM  a download does not match the checksum of the feed
   $EXIT_SUDO  administrator rights refused or unavailable
   $EXIT_ARCH  unsupported processor architecture
@@ -176,7 +176,8 @@ existing_filen() {
       return
     fi
   done
-  for candidate in "$HOME/.nix-profile/bin/filen-desktop" "$SYSROOT"/snap/bin/filen*; do
+  for candidate in "$HOME/.nix-profile/bin/filen-desktop" \
+    "$SYSROOT/snap/bin/filen-desktop"; do
     if [[ -x $candidate ]]; then
       echo "${candidate#"$SYSROOT"}"
       return
@@ -316,7 +317,7 @@ install_appimage() {
 }
 
 # Install the .rpm or the .deb. A package the package manager refuses falls
-# back on the AppImage; refused administrator rights do not.
+# back to the AppImage; refused administrator rights do not.
 install_package() {
   local format=$1
   local -a command
@@ -343,7 +344,7 @@ install_package() {
     fi
     info "Filen installed: $launcher"
   else
-    warn "the package manager refused $package: falling back on the AppImage."
+    warn "the package manager refused $package: falling back to the AppImage."
     install_appimage
   fi
 }

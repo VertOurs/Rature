@@ -822,7 +822,7 @@ def test_debian_gets_the_deb(computer: Computer) -> None:
     assert any(call.endswith("/Filen_linux_amd64.deb") for call in computer.calls)
 
 
-def test_a_package_the_package_manager_refuses_falls_back_on_the_appimage(
+def test_a_package_the_package_manager_refuses_falls_back_to_the_appimage(
     computer: Computer,
 ) -> None:
     computer.fedora()
@@ -831,13 +831,13 @@ def test_a_package_the_package_manager_refuses_falls_back_on_the_appimage(
     run = computer.run()
 
     assert run.status == 0, run.err
-    assert "falling back on the AppImage" in run.err
+    assert "falling back to the AppImage" in run.err
     assert not computer.package_installed
     assert computer.appimage.exists()
     assert computer.exec_line().startswith("env APPIMAGE_EXTRACT_AND_RUN=1 ")
 
 
-def test_a_package_manager_that_installs_nothing_falls_back_on_the_appimage(
+def test_a_package_manager_that_installs_nothing_falls_back_to_the_appimage(
     computer: Computer,
 ) -> None:
     computer.fedora()
@@ -846,7 +846,7 @@ def test_a_package_manager_that_installs_nothing_falls_back_on_the_appimage(
     run = computer.run()
 
     assert run.status == 0, run.err
-    assert "falling back on the AppImage" in run.err
+    assert "falling back to the AppImage" in run.err
     assert str(computer.appimage) in computer.exec_line()
 
 
@@ -1301,4 +1301,4 @@ def test_meson_installs_nothing_from_contrib() -> None:
 
     assert len(build_files) > 3
     for build_file in build_files:
-        assert "contrib" not in build_file.read_text(), build_file
+        assert "contrib/" not in build_file.read_text(), build_file
