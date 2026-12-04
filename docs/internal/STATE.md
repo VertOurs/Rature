@@ -27,9 +27,10 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Seconde relecture complète le 4 décembre 2026 (journal, « Revue
   Fable ») : corrections faites. Décisions validées par VertOurs le
   même jour, limite des archives écrites sur les deux appareils avant
-  leur synchronisation acceptée pour `2.4.0`. Reste le test sur deux PC
-  avec Filen, et la fiche de cadrage à mettre d'accord (R3, A3, D6). Avancement détaillé et
-  décisions à valider dans `docs/internal/JOURNAL-AUTONOME.md`, sur la
+  leur synchronisation acceptée pour `2.4.0`. Fiche de cadrage mise d'accord
+  (R3, A3, D6), correctif des archives suivi dans l'issue #242, prévu en
+  `2.4.1`. Reste le test sur deux PC avec Filen. Avancement détaillé et
+  décisions dans `docs/internal/JOURNAL-AUTONOME.md`, sur la
   branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
