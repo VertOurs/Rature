@@ -67,6 +67,9 @@ rature/
 │   ├── aur/                     PKGBUILD, .SRCINFO, checksum filler
 │   ├── copr/                    Fedora .spec
 │   └── mageia/                  Mageia .spec
+├── contrib/
+│   └── filen/                   Optional Filen setup script and NixOS
+│                                module, not installed by Meson
 ├── docs/
 ├── meson.build
 └── pyproject.toml              ruff and pytest configuration
