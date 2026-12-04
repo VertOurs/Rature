@@ -54,11 +54,14 @@ src = ["src", "../src", ".", "tests"]
 "tests/*" = ["S101", "S603", "S607"]
 # stage.py runs msgfmt, found on the PATH, on the repository's own files.
 "stage.py" = ["S603", "S607"]
+# smoke.py runs adb, found on the PATH, with fixed arguments, and parses
+# what its own emulator answers.
+"smoke.py" = ["S314", "S603", "S607"]
 
 # The presentation modules are plain Python, checked as strictly as core.
 # The view goes through Flet's own types.
 [tool.mypy]
-files = ["src/rature_android", "stage.py"]
+files = ["src/rature_android", "stage.py", "smoke.py"]
 # As for pytest below: core is read from its one home.
 mypy_path = ["../src", "src"]
 python_version = "3.13"
@@ -85,7 +88,7 @@ addopts = "-ra"
 # Every module but the view, which needs a screen
 # (docs/adr/0011-android-companion.md): 100 % of the branches.
 [tool.coverage.run]
-source = ["rature_android", "stage"]
+source = ["rature_android", "stage", "smoke"]
 omit = ["src/rature_android/view.py"]
 branch = true
 
