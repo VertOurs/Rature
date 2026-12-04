@@ -106,7 +106,8 @@ installation du paquet sous `datadir` (0006).
    - Exécution : runtime GNOME (PyGObject, GTK, libadwaita) et bibliothèque
      standard Python. Rien d'autre
    - Construction : Meson, gettext
-   - Développement : ruff, pytest, pytest-cov
+   - Développement : ruff, pytest, pytest-cov, shellcheck et shfmt (ces
+     deux derniers validés le 4 décembre 2026, pour `contrib/`)
 
    Toute addition, dans n'importe laquelle des trois, demande une
    validation.
