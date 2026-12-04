@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VertOurs
+
+# The Android companion (docs/adr/0011-android-companion.md): its checks.
+
+name: Android
+
+on:
+  pull_request:
+    # What the companion is made of, and this workflow.
+    paths: &android-paths
+      - 'android/**'
+      - 'src/rature/__init__.py'
+      - 'src/rature/i18n.py'
+      - 'src/rature/core/**'
+      - 'po/**'
+      - 'pyproject.toml'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [main]
+    paths: *android-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Not named "test": the ruleset on main requires a check of that name
+  # from ci.yml.
+  companion:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The version the APK bundles (Flet resolves requires-python to 3.14).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      # msgfmt: the tests compile the catalogues, as stage.py does.
+      - run: sudo apt-get update && sudo apt-get install --yes gettext
+      # pip 25.1+ is required for `--group`; setup-python does not guarantee it.
+      - run: python -m pip install --upgrade pip
+      # The root group for mypy and pytest, the companion's for Flet.
+      - run: pip install --group ../pyproject.toml:dev --group build
+      # Strict, on every module: android/pyproject.toml's [tool.mypy].
+      - run: mypy
+      # Every module but the Flet view, 100% of the branches.
+      - run: pytest --cov
+
