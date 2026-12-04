@@ -142,6 +142,14 @@ private copy (ADR 0010): `private-copy.json` in `xdg_state_dir()`, holding the
 data folder's path, the time of the write and the data, written atomically
 with mode `0o600`, its data migrated on reading like the main file's.
 
+Every function of the module takes its folder as a parameter: `data_dir`, and
+`state_dir` for the private copy. The XDG folders are only the defaults, the
+desktop's. A device without them, the Android companion (ADR 0011), passes
+its own, and `App.open` hands `state_dir` down. `tests/test_core_is_portable.py`
+keeps `core` free of anything else that would tie it to the desktop: an
+import outside a short list of portable standard modules, or a `strftime`
+code only the GNU C library knows.
+
 When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
 The copy goes through a temporary file and `os.link`, which never
