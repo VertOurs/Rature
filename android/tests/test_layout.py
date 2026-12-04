@@ -126,6 +126,18 @@ def test_modules_with_visible_texts_are_in_potfiles() -> None:
     assert not missing, f"_() strings not extracted, add to po/POTFILES.in: {missing}"
 
 
+def test_the_workflow_starts_on_everything_the_apk_is_made_of() -> None:
+    # A path missing from the filter lets a change through without a build.
+    workflow = REPO / ".github" / "workflows" / "android.yml"
+    text = workflow.read_text(encoding="utf-8")
+    expected = ["android/**", "po/**"] + [
+        f"src/rature/{name}" if name.endswith(".py") else f"src/rature/{name}/**"
+        for name in stage.SHARED
+    ]
+    missing = [path for path in expected if f"- '{path}'" not in text]
+    assert not missing, f"not in the paths of {workflow.name}: {missing}"
+
+
 class _Missing(gettext.NullTranslations):
     """Says which text a catalogue does not hold, instead of returning it."""
 
