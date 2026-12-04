@@ -8,8 +8,9 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A4 (`.github/workflows/android.yml`, APK de test).
-  A1, A2 et A3 sont FAITES
+- Étape en cours : A4 (`.github/workflows/android.yml`, APK de test) :
+  relecture traitée, CI du dernier commit à lire. A1, A2 et A3 sont
+  FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -349,6 +350,127 @@ trois règles) :
     une. Sans danger pour la suite : une copie privée liée à ce dossier
     est ignorée dès qu'un autre dossier est ouvert
 
+### A4. Workflow `android.yml`, APK de test : en cours
+
+- Fichier créé : `.github/workflows/android.yml`, le seul de `.github/`
+  qu'une session peut créer. Deux jobs :
+  - `companion` : `mypy` et `pytest --cov` du compagnon, depuis
+    `android/`, avec le groupe `dev` de la racine et le groupe `build` du
+    compagnon. Il ne s'appelle pas `test` : la règle de `main` exige un
+    contrôle de ce nom venu de `ci.yml`
+  - `apk` (après `companion`) : `python stage.py`, `flet build apk --yes
+    --verbose`, contrôle que le dossier empaqueté contient le `core` et
+    le catalogue de chaque langue de `po/LINGUAS`, taille, puis artefact
+    `rature-android-test-apk` (`rature.apk` et sa somme SHA-1)
+- Déclenchement : `pull_request` et `push` sur `main`, seulement quand un
+  fichier dont l'APK est fait change (`android/`, le `core`,
+  `rature/i18n.py`, `po/`, le `pyproject.toml` de la racine, le workflow),
+  plus un lancement à la main (`workflow_dispatch`). Un test du
+  compagnon (`android/tests/test_layout.py`) échoue si un chemin que
+  `stage.py` copie manque à ce filtre
+- Répétition avant de pousser : les commandes d'installation et de
+  contrôle du job `companion` ont tourné ici dans un environnement neuf
+  (pip 26.3) : `mypy` vert, 67 tests, 100 % des branches. La construction
+  de l'APK ne peut pas se répéter ici (pas de SDK Flutter ni Android)
+- Première exécution (47373249359, commit `0f59fe9`) : verte du premier
+  coup. `companion` 38 s, `apk` 9 min 37 s. Python embarqué : 3.14.10,
+  comme l'annonçait la fiche (`requires-python = ">=3.13"` donne 3.14).
+  Lu dans son journal : `flet build` télécharge Flutter 3.47.9 et un
+  JDK 17 (celui de l'image n'est qu'un JRE à ses yeux), et reprend le SDK
+  Android de l'image
+- Deuxième exécution (47375386776, commit `55ce02e`), avec le contrôle du
+  dossier empaqueté : verte. Le dossier contient `main.pyc`,
+  `rature/core`, `rature/i18n.pyc`, `rature_android` et `locale/` pour
+  les six langues : `flet build` prend bien ce que git ignore
+- **Taille : `rature.apk` 144 806 958 octets (145 Mo)**, pour les trois
+  architectures (arm64-v8a, armeabi-v7a, x86_64) ; l'artefact compressé
+  fait 65 Mo à télécharger. L'écart vient des bibliothèques natives,
+  stockées sans compression dans l'APK (emballage moderne d'Android, noté
+  par la documentation de Flet)
+- Signature : sans clé fournie, l'APK de version est signé avec la clé de
+  débogage (fait de la fiche, D9). Deux conséquences, à confirmer sur le
+  téléphone :
+  - très probable, non vérifié ici : une machine de CI neuve crée sa clé
+    de débogage à chaque exécution, donc deux APK de test de deux
+    exécutions n'ont pas la même signature. Android refuse alors
+    d'installer l'un par-dessus l'autre : il faut désinstaller le
+    précédent
+  - de même, plus tard, pour passer de l'APK de test à un APK signé avec
+    la vraie clé
+  - désinstaller efface le stockage privé : le choix du dossier, la
+    permission et la copie privée (ADR 0010). Les données, elles, sont
+    dans le dossier synchronisé. Une clé de test stable éviterait cela,
+    mais ce serait un secret du dépôt : décision de VertOurs, pas d'une
+    session
+- Avertissement lu dans le journal de construction, sans effet et hors de
+  portée du dépôt : Flutter annonce la fin prochaine de la prise en charge
+  du greffon Gradle 8.13.2 que le gabarit de Flet 1.1.4 utilise. À revoir
+  à la prochaine version de Flet
+- Non vérifié ici : le contenu de l'APK lui-même. La session ne peut pas
+  télécharger l'artefact (l'hôte de stockage des artefacts est hors de la
+  politique réseau, action refusée et non contournée). Le contrôle
+  « core et catalogue présents » se fait donc dans le job, sur le dossier
+  que la construction empaquette. L'installation et le lancement restent
+  au test sur le téléphone
+- Documents : `docs/ARCHITECTURE.md` et `CONTRIBUTING.md` décrivent le
+  workflow, `STATE.md`, `ROADMAP.md`. `CHANGELOG.md` inchangé : rien ne
+  change pour l'utilisateur, la ligne « Not distributed yet. » reste vraie
+- Détail de A3 soldé : « rien n'oblige à lancer `stage.py` avant
+  `flet build` » : le workflow le lance et vérifie son résultat
+- Commits : `0730d41` (contrôles du compagnon), `0f59fe9` (APK),
+  `55ce02e` (contrôle du dossier empaqueté), puis après la relecture
+  `ffa52b0`, `8985b98`, `7e0a8aa`, `7d2e8c8` et les commits du journal
+- Relecture par un sous-agent neuf (`git diff 3da2117..HEAD`) : aucun
+  bloquant, aucun écart avec la fiche, l'ADR ou la spécification. Trois
+  points à corriger, tous dans les documents, traités :
+  1. `STATE.md` annonçait un lien que le journal ne portait pas : les
+     exécutions sont maintenant citées par numéro
+  2. Le journal disait A4 FAITE avant la relecture et la CI du dernier
+     commit : l'étape n'est close qu'au commit de clôture, comme A3
+  3. La clé de débogage change sans doute à chaque exécution : écrit dans
+     « Signature » ci-dessus et dans la checklist
+- Détails traités : le commentaire du workflow disait que `flet build`
+  installe le JDK et le SDK Android, alors qu'il ne télécharge que ce qui
+  manque ; le contrôle du dossier empaqueté cherchait le seul catalogue
+  français sous un nom qui les promettait tous ; rien ne liait le filtre
+  de chemins à `stage.SHARED` (un test le fait) ; `workflow_dispatch` et
+  les conséquences du filtre manquaient à la décision 24 ;
+  `CONTRIBUTING.md` et `docs/ARCHITECTURE.md` décrivaient le
+  déclenchement à peu près ; documents publics et journal partageaient un
+  commit, pas encore poussé, refait en deux
+- Détails laissés : le contrôle porte sur le dossier que la construction
+  empaquette, pas sur l'APK lui-même (voir « Non vérifié ici ») ; la
+  rétention de l'artefact reste celle par défaut (section « Idées »)
+
+**DÉCISIONS À VALIDER**
+
+22. **Un seul APK pour toutes les architectures** (145 Mo), qui
+    s'installe sur n'importe quel téléphone sans rien choisir. Option
+    écartée : `--split-per-abi`, trois APK d'un tiers de la taille
+    environ, dont il faut prendre le bon (arm64-v8a pour presque tous les
+    téléphones récents). À reprendre pour l'APK publié si la taille gêne
+23. **`pip` plutôt que `uv`** dans le workflow. L'exemple de la
+    documentation de Flet passe par `uv` et l'action `astral-sh/setup-uv` ;
+    `flet-cli` n'exige pas `uv`, et `ci.yml` utilise déjà `pip install
+    --group`. Pas de nouvelle action à épingler ni à suivre
+24. **Filtre de chemins et lancement à la main** : une PR qui ne touche
+    que la documentation ne reconstruit pas l'APK (10 minutes de machine).
+    `workflow_dispatch`, que la fiche ne nomme pas, permet de construire
+    un APK sans rien pousser. Conséquences à connaître :
+    - un job `companion` rouge ne bloque pas la fusion : la règle de
+      `main` n'exige que `test`. Une PR qui change `core` et casse le
+      compagnon peut être fusionnée, il faut regarder le workflow
+      « Android »
+    - le workflow ne peut pas devenir un contrôle exigé tel quel : une PR
+      hors de ces chemins l'attendrait sans fin
+    - une montée de version Dependabot du `pyproject.toml` de la racine
+      lance une construction d'APK
+
+    Option écartée : le lancer sur toute PR
+25. **Python 3.14 sur la machine de CI** pour les contrôles du compagnon :
+    c'est la version que l'APK embarque. `ci.yml` teste le `core` en 3.13
+    et 3.14
+
 ### Checklist du test manuel (à compléter d'étape en étape)
 
 Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
@@ -359,8 +481,12 @@ cela n'est vérifiable dans une session cloud.
       qu'en `2.3.0` : titre du Jour, titre et barre latérale des
       archives, colonne Day des Statistiques, copie en texte. Les tests
       le prouvent jour par jour, mais ici en locale C seulement
-- [ ] Installer l'APK de l'artefact (source inconnue autorisée), accorder
-      « Accès à tous les fichiers »
+- [ ] Télécharger l'artefact `rature-android-test-apk` de la dernière
+      exécution du workflow « Android » sur la PR (connecté à GitHub ; un
+      zip de 65 Mo), en extraire `rature.apk`, l'installer (source
+      inconnue autorisée), accorder « Accès à tous les fichiers ». Si un
+      APK de test d'une exécution précédente est déjà installé, le
+      désinstaller d'abord (signature différente, voir A4)
 - [ ] Installer et régler l'outil de synchro (D2) : un dossier du
       téléphone en deux sens avec le dossier Filen de Rature, conflit
       réglé sur « le plus récent », exclusion de `.*.tmp`, exemption
@@ -387,6 +513,13 @@ Rien de codé (règle 9 de `CLAUDE.md`).
 
 - Noms de jour et de mois pris au catalogue sur le téléphone, si la date
   en anglais gêne à l'usage (décision à valider 6)
+- Cache de `pip` et du SDK Flutter dans `android.yml`, si les 10 minutes
+  de construction gênent
+- Un APK par architecture pour la version publiée (décision à valider 22)
+- `retention-days` sur l'artefact de l'APK : 65 Mo gardés 90 jours à
+  chaque exécution, comme le bundle du job `flatpak` de `ci.yml`
+- Une clé de test stable pour l'APK de test (secret à créer par VertOurs),
+  si désinstaller à chaque essai gêne
 
 ## 4. Fin de session
 
