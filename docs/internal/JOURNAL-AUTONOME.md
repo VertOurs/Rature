@@ -9,7 +9,7 @@ fusion dans `main`.
 
 - Branche `feat/filen-installer`, PR brouillon
   « feat: add a Filen setup script for synced folders ».
-- G1 EN COURS. Ensuite G2 (tests), G3 (documents).
+- G1 FAITE. G2 (tests) EN COURS, puis G3 (documents).
 
 ## Référence avant toute modification
 
@@ -61,7 +61,95 @@ cloud (hôtes hors de la liste du réseau). **Le flux lui-même n'a donc pas
 
 ## Étapes
 
-### G1. Script et module : EN COURS
+### G1. Script et module : FAITE
+
+Commits : `9d86476` (script et module), puis les corrections de la
+relecture.
+
+Contrôles : `shellcheck` et `shfmt -i 2 -ci -d` verts, `--help` et
+`--version` répondent, option inconnue : usage sur stderr et code 2 ;
+`ruff`, `mypy`, `pytest` verts (rien n'y change).
+
+Relecture indépendante (sous-agent) : aucun bloquant, sept « à corriger »,
+tous traités :
+
+1. `filen` retiré des noms cherchés sur le `PATH` : c'est la CLI
+2. AppImage copiée sous un nom temporaire puis renommée, et réutilisée
+   seulement si elle est exécutable
+3. une AppImage non exécutable trouvée dans le dossier personnel n'est
+   plus prise pour une installation
+4. sha512 du manifeste illisible : message et code 4, au lieu d'une
+   sortie muette
+5. ligne `Exec` : les deux niveaux d'échappement de la spécification
+   Desktop Entry
+6. bac à sable des tests : `PATH` fermé, décidé pour G2 (voir G2)
+7. absence de `sudo` constatée avant le téléchargement
+
+Détails traités au passage : liste de plusieurs fichiers étrangers
+indentée, lien symbolique jamais suivi ni écrasé, variables globales
+déclarées, `--uninstall` qui ne trouve rien le dit, options validées avant
+`--help`, `HOME` absent, délai de connexion de `curl`, Fedora immuable
+dans l'aide.
+
+Détails laissés :
+
+- `sudo` sans mémoire du mot de passe (`timestamp_timeout=0`) : une
+  annulation à la seconde invite passe pour un refus du gestionnaire de
+  paquets et déclenche le repli sur l'AppImage
+- recherche d'une AppImage limitée à six niveaux sous le dossier
+  personnel, caches et corbeille exclus
+- pas de barre de progression pendant le téléchargement
+- un fichier de démarrage étranger désactivé (`Hidden=true`) compte comme
+  un fichier qui lance Filen ; `/etc/xdg/autostart` n'est pas regardé
+- `mktemp -d` dans `/tmp` : un `/tmp` trop petit donne « download failed »
+- le « comment désinstaller » ne couvre que le paquet `.rpm` ou `.deb`
+
+CI : premier run 47318066582, job `flatpak` en échec sur « Invalid
+cross-device link » (panne connue du runner, mise à jour du SDK), les six
+autres verts. Non relancé : le push suivant relance tout.
+
+**DÉCISIONS À VALIDER**
+
+1. **Version du script** : `--version` affiche un numéro propre au
+   script, `1.0.0`, pas celui de Rature. Écarté : lire la version de
+   Rature, qui obligerait à toucher le script à chaque release.
+2. **Noms et emplacements** : fichier de démarrage
+   `~/.config/autostart/setup-filen.desktop`, marque
+   `X-Setup-Filen-Managed=true`, AppImage rangée dans
+   `~/.local/share/setup-filen/Filen.AppImage` (`XDG_CONFIG_HOME` et
+   `XDG_DATA_HOME` respectés). Écarté : `~/Applications` ou
+   `~/.local/bin`, où le script ne saurait pas ce qui est à lui.
+3. **Un autre fichier de démarrage lance déjà Filen** (cas 13) : signalé,
+   et le script n'écrit pas le sien, pour ne pas lancer Filen deux fois ;
+   il installe quand même Filen s'il manque et sort en 0. Écarté : écrire
+   le sien en plus (Filen refuse la deuxième instance, mais deux entrées
+   prêtent à confusion).
+4. **NixOS** (cas 14) : le script n'écrit rien du tout, même pas un
+   fichier de démarrage quand Filen est déjà dans le profil Nix ; il
+   renvoie au module, signale les restes et sort en 0. Écarté : écrire
+   le fichier de démarrage, qui ferait doublon avec le module.
+5. **Codes de sortie** : 0 fait, 1 échec imprévu, 2 option inconnue,
+   3 lancé en root, 4 flux injoignable ou téléchargement raté, 5 sha512
+   différent, 6 droits d'administration refusés ou `sudo` absent,
+   7 architecture non prise en charge.
+6. **Architecture** : `x86_64` et `aarch64`, la seconde par son propre
+   manifeste `latest-linux-arm64.yml`. La fiche ne citait que les noms
+   de fichiers.
+7. **Fedora ou Debian sans `dnf` ni `apt-get`** : AppImage, comme une
+   distribution inconnue.
+8. **Variable `SETUP_FILEN_SYSROOT`** : réservée aux tests, elle déplace
+   `/etc/os-release`, `/opt`, `/usr/bin/Filen`, `/run/ostree-booted` et
+   `/snap/bin`. Écarté : une option par chemin.
+9. **Snap** : repéré par un exécutable `filen*` dans `/snap/bin` ; le nom
+   exact du Snap n'a pas été vérifié sur une source.
+10. **Le script ne lance pas Filen** : il prépare le prochain démarrage
+    de session, la fiche ne demande rien de plus.
+
+Non vérifiable ici : une vraie installation, `sudo dnf` ou `apt-get`
+réels, le module sur un vrai NixOS (Nix n'est pas installé dans la
+session, `filen.nix` n'a même pas été évalué).
+
+### G2. Tests : EN COURS
 
 ## Idées
 
