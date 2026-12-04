@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
-"""The Day view without its widgets: read, add, strike (SPECIFICATION.md §3.18)."""
+"""The Day view without its widgets, gesture by gesture (SPECIFICATION.md §3.18)."""
 
 from datetime import timedelta
 from pathlib import Path

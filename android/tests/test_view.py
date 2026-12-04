@@ -602,8 +602,6 @@ def focused(monkeypatch: pytest.MonkeyPatch) -> list[ft.TextField]:
 def test_adding_shows_the_task_and_empties_the_entry_which_keeps_the_focus(
     view: CompanionView, page: _Page, focused: list[ft.TextField]
 ) -> None:
-    view._day_entry.value = "call the plumber"
-
     _submit(view, "call the plumber")
 
     assert _shown(page) == [
@@ -621,8 +619,6 @@ def test_adding_shows_the_task_and_empties_the_entry_which_keeps_the_focus(
 def test_a_text_of_spaces_stays_in_the_entry(
     view: CompanionView, page: _Page, focused: list[ft.TextField]
 ) -> None:
-    view._day_entry.value = "   "
-
     _submit(view, "   ")
 
     assert view._day_entry.value == "   "
@@ -639,8 +635,6 @@ def test_an_add_that_meets_a_read_failure_asks_no_focus_of_the_removed_entry(
 ) -> None:
     companion.perform(lambda app: app.add("call the plumber"))
     (folder / "data.json").write_text("{ half written")
-    view._day_entry.value = "buy bread"
-
     _submit(view, "buy bread")
 
     assert _shown(page)[1] == "The data file cannot be read."
@@ -668,6 +662,33 @@ def test_a_frozen_list_disables_the_entry_and_says_so(
 
     assert not view._day_entry.disabled
     assert _shown(page) == EMPTY_DAY
+
+
+def test_a_frozen_list_leaves_every_other_gesture_of_the_day(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    companion.perform(lambda app: app.add("buy bread"))
+    companion.app.lock()
+    view.show()
+
+    _click(_in_row(_rows(view)[0], "Strike through"))
+    _click(_in_row(_rows(view)[0], "Undo the strike"))
+    _click(_in_row(_rows(view)[0], "Mark as priority"))
+    _click(_in_row(_rows(view)[1], "Send back to the reserve"))
+    _click(_in_row(_rows(view)[0], "Delete"))
+
+    assert _shown(page) == [
+        *DAY_HEADER,
+        "The list is empty.",
+        "The list is frozen.",
+        *TABS,
+    ]
+    assert [item.text for item in companion.app.session.reserve] == ["buy bread"]
+
+    _click(_button(page, "Undo delete"))
+
+    assert _texts(_rows(view)[0])[:3] == ["1", "call the plumber", "Priority"]
 
 
 def test_a_failed_write_shows_the_banner_above_the_list_until_a_write_succeeds(

@@ -9,6 +9,7 @@ import pytest
 from rature.core import storage
 from rature_android.companion import Companion
 from rature_android.reserve import ReservePresenter, ReserveRow
+from support import other_device
 
 
 @pytest.fixture
@@ -95,6 +96,23 @@ def test_a_frozen_list_takes_nothing_from_the_reserve_which_still_grows(
     assert not reserve.can_send
     assert reserve.add("sort the photos")
     assert [row.text for row in reserve.rows] == ["sort the photos"]
+
+
+def test_sending_to_a_list_frozen_meanwhile_on_the_desktop_is_refused_and_said(
+    reserve: ReservePresenter, companion: Companion, folder: Path, tmp_path: Path
+) -> None:
+    reserve.add("sort the photos")
+    other_device(folder, tmp_path).lock()
+    assert reserve.can_send, "the freeze has not been read yet"
+
+    reserve.send_to_day(reserve.rows[0].item_id)
+
+    assert companion.take_notice() == "This task changed on another device."
+    assert not reserve.can_send
+    assert [row.text for row in reserve.rows] == ["sort the photos"]
+    written = storage.load(data_dir=folder)
+    assert written.day.tasks == []
+    assert [item.text for item in written.reserve] == ["sort the photos"]
 
 
 def test_marking_as_priority_writes_it_and_moves_nothing(
