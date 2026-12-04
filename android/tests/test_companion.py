@@ -715,11 +715,14 @@ def test_the_day_rolls_over_at_four_in_memory_and_is_written_with_a_gesture(
     assert not companion.poll(), "03:59, still Monday"
     clock.wait(minutes=2)
 
+    assert companion.take_notice() is None
     assert companion.poll()
     assert companion.app.session.day.date == tuesday
+    assert companion.take_notice() == "A new day has started."
     assert _names(folder) == ["data.json"]
     assert (folder / "data.json").read_bytes() == before, "nothing written yet"
     assert not companion.poll()
+    assert companion.take_notice() is None, "said once"
 
     companion.perform(lambda app: app.add("buy bread"))
 
@@ -742,3 +745,57 @@ def test_a_day_passed_on_another_device_arrives_with_the_poll(
 
     assert companion.app.session.day.date == tuesday
     assert _texts(companion) == ["written on Tuesday"]
+    assert companion.take_notice() == "A new day has started."
+
+
+def test_a_day_passed_on_another_device_is_said_after_the_gesture_that_meets_it(
+    private: Path, folder: Path, tmp_path: Path
+) -> None:
+    companion = _started(private, folder, Clock(hour=23))
+    tuesday = MONDAY + timedelta(days=1)
+    desktop = other_device(folder, tmp_path, hour=11)
+    desktop.clock = on(tuesday, 9)
+    desktop.ensure_day()
+    desktop.add("written on Tuesday")
+
+    companion.perform(lambda app: app.add("added on the phone"))
+
+    assert companion.app.session.day.date == tuesday
+    assert _texts(companion) == ["written on Tuesday", "added on the phone"]
+    assert companion.take_notice() == "A new day has started."
+    assert not companion.poll(), "already on screen with the gesture"
+
+
+def test_another_folder_on_another_day_is_a_start_not_a_new_day(
+    companion: Companion, tmp_path: Path
+) -> None:
+    elsewhere = tmp_path / "Elsewhere"
+    desktop = other_device(elsewhere, tmp_path)
+    desktop.clock = on(MONDAY + timedelta(days=1), 9)
+    desktop.ensure_day()
+    desktop.add("in the second folder")
+    companion.choose_folder()
+
+    companion.use_folder(str(elsewhere))
+
+    assert _texts(companion) == ["in the second folder"]
+    assert companion.take_notice() is None
+
+
+def test_a_day_that_passed_behind_a_blocking_message_is_said_once_it_reads(
+    private: Path, folder: Path
+) -> None:
+    clock = Clock(hour=23)
+    companion = _started(private, folder, clock)
+    written = (folder / "data.json").read_bytes()
+    (folder / "data.json").write_text("{ half written")
+    companion.resume()
+    assert companion.screen is Screen.BLOCKED
+    clock.wait(hours=6)
+    (folder / "data.json").write_bytes(written)
+
+    companion.load()
+    assert companion.take_notice() is None, "read again, not yet rolled over"
+    assert companion.poll()
+
+    assert companion.take_notice() == "A new day has started."

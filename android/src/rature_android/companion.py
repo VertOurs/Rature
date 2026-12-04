@@ -175,6 +175,7 @@ class Companion:
             _logger.warning("could not remember the data folder %s", folder)
         self._folder = folder
         self._app = None
+        self._shown_date = None
         self.load()
         return True
 
@@ -262,10 +263,17 @@ class Companion:
         return changed or self.app.write_failed != banner
 
     def _changed_under_the_views(self) -> bool:
-        """Whether the data or the day moved since the views last drew them."""
+        """Whether the data or the day moved since the views last drew them.
+
+        A day that moves on while the companion is open says so, briefly
+        (§3.18): at 04:00, or with the file of a device that passed it.
+        """
         app = self.app
-        moved_on = app.session.day.date != self._shown_date
-        self._shown_date = app.session.day.date
+        today = app.session.day.date
+        moved_on = self._shown_date is not None and today != self._shown_date
+        if moved_on:
+            self._notice = _("A new day has started.")
+        self._shown_date = today
         return app.take_reloaded() or moved_on
 
     def perform(self, gesture: Callable[[App], object]) -> bool:

@@ -609,6 +609,23 @@ def test_a_file_unreadable_for_too_long_shows_the_blocking_message_by_itself(
     assert _shown(page)[1] == "The data file cannot be read."
 
 
+def test_a_day_that_starts_while_the_companion_is_open_is_said_briefly(
+    page: _Page, picker: _Picker, private: Path, folder: Path
+) -> None:
+    clock = Clock(hour=23)
+    settings.write_folder(private, folder)
+    companion = Companion(private=private, clock=clock)
+    view = CompanionView(page, companion, picker=picker, permission=None)  # type: ignore[arg-type]
+    asyncio.run(view.start())
+    clock.wait(hours=6)
+
+    view._tick()
+
+    assert _shown(page)[0] == "Tuesday 25 August"
+    (snack_bar,) = page.dialogs
+    assert _texts(snack_bar) == ["A new day has started."]
+
+
 # The blocking message.
 
 
