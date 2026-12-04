@@ -27,11 +27,17 @@ readonly EXIT_ARCH=7
 # the script another /etc/os-release and another /opt.
 readonly SYSROOT=${SETUP_FILEN_SYSROOT:-}
 
+: "${HOME:?HOME is not set}"
 autostart_dir=${XDG_CONFIG_HOME:-$HOME/.config}/autostart
 autostart_file=$autostart_dir/$AUTOSTART_NAME
 appimage_dir=${XDG_DATA_HOME:-$HOME/.local/share}/setup-filen
 appimage_file=$appimage_dir/Filen.AppImage
 work=
+# Set by feed_names: the file of the feed and the manifest that lists it.
+package=
+manifest=
+# The command the autostart file runs.
+launcher=
 
 usage() {
   cat <<EOF
@@ -46,8 +52,9 @@ login. A Filen that is already installed is reused.
   --version    show the version of this script
 
 Without an option, Fedora and RHEL get the official .rpm, Debian and Ubuntu
-the official .deb, and any other distribution the AppImage. On NixOS the
-script installs nothing: import contrib/filen/filen.nix instead.
+the official .deb, and any other distribution the AppImage, immutable Fedora
+(Silverblue, Kinoite, Bazzite) included. On NixOS the script installs
+nothing: import contrib/filen/filen.nix instead.
 
 Exit status:
   0  done, or nothing to do
@@ -59,6 +66,10 @@ Exit status:
   $EXIT_SUDO  administrator rights refused or unavailable
   $EXIT_ARCH  unsupported processor architecture
 EOF
+}
+
+version() {
+  printf '%s\n' "$PROGRAM $VERSION"
 }
 
 info() {
@@ -80,6 +91,7 @@ cleanup() {
   if [[ -n $work ]]; then
     rm -rf "$work"
   fi
+  rm -f "$appimage_file.part"
 }
 
 # The value of a key of /etc/os-release, without its quotes.
@@ -156,8 +168,9 @@ existing_filen() {
     fi
   done
   # The AUR and nixpkgs call it filen-desktop; a Snap puts it in /snap/bin,
-  # a Nix profile in ~/.nix-profile/bin, both on the PATH.
-  for name in filen-desktop Filen filen; do
+  # a Nix profile in ~/.nix-profile/bin, both on the PATH. Not "filen":
+  # that is the command-line client.
+  for name in filen-desktop Filen; do
     if candidate=$(command -v "$name"); then
       echo "$candidate"
       return
@@ -169,14 +182,15 @@ existing_filen() {
       return
     fi
   done
-  if [[ -f $appimage_file ]]; then
+  if [[ -x $appimage_file ]]; then
     echo "$appimage_file"
     return
   fi
-  # An AppImage kept anywhere in the home folder, caches and bins aside.
+  # An AppImage kept anywhere in the home folder and ready to run, caches
+  # and bins aside.
   find "$HOME" -maxdepth 6 \
     \( -name .cache -o -name Trash -o -name node_modules \) -prune -o \
-    -type f -iname 'filen*.appimage' -print 2>/dev/null | sort | head -n 1 ||
+    -type f -iname 'filen*.appimage' -perm -u+x -print 2>/dev/null | sort | head -n 1 ||
     true
 }
 
@@ -195,14 +209,26 @@ foreign_autostart_files() {
   done
 }
 
-# An argument of the Exec key of a desktop entry, quoted by its rules.
+# An argument of the Exec key of a desktop entry, quoted by its rules: a
+# backslash before the characters special inside quotes, then every
+# backslash doubled as in any string value, and "%" doubled as a field code.
 desktop_quote() {
   local argument=$1
   argument=${argument//\\/\\\\}
   argument=${argument//\"/\\\"}
   argument=${argument//\`/\\\`}
   argument=${argument//\$/\\\$}
+  argument=${argument//\\/\\\\}
   printf '"%s"' "${argument//%/%%}"
+}
+
+# Whether the autostart file is this script's to write: absent, or a
+# regular file with the mark. A link is never followed.
+ours_or_absent() {
+  if [[ -L $autostart_file ]]; then
+    return 1
+  fi
+  [[ ! -e $autostart_file ]] || grep -q "^$MARK=" "$autostart_file"
 }
 
 autostart_entry() {
@@ -228,11 +254,11 @@ write_autostart() {
   foreign=$(foreign_autostart_files)
   if [[ -n $foreign ]]; then
     warn "another autostart file already starts Filen, and is left as it is:"
-    printf '  %s\n' "$foreign" >&2
+    printf '  %s\n' "${foreign//$'\n'/$'\n'  }" >&2
     warn "remove it and run $PROGRAM again to let this script start Filen."
     return
   fi
-  if [[ -e $autostart_file ]] && ! grep -q "^$MARK=" "$autostart_file"; then
+  if ! ours_or_absent; then
     warn "$autostart_file was not written by this script, and is left as it is."
     return
   fi
@@ -248,7 +274,7 @@ write_autostart() {
 
 fetch() {
   curl --fail --silent --show-error --location --proto '=https' \
-    --output "$2" "$FEED/$1"
+    --connect-timeout 20 --output "$2" "$FEED/$1"
 }
 
 # Download a file of the feed and check it against the sha512 of the
@@ -261,9 +287,10 @@ download() {
   expected=$(awk -v name="$name" '
     $1 == "-" && $2 == "url:" { found = ($3 == name) }
     found && $1 == "sha512:" { print $2; exit }
-  ' "$work/$manifest" | base64 --decode 2>/dev/null | od -An -vtx1 | tr -d ' \n')
-  [[ -n $expected ]] ||
-    die "$EXIT_FEED" "the release feed does not list $name."
+  ' "$work/$manifest" | base64 --decode 2>/dev/null | od -An -vtx1 | tr -d ' \n') ||
+    true
+  [[ $expected =~ ^[0-9a-f]{128}$ ]] ||
+    die "$EXIT_FEED" "the release feed gives no sha512 for $name."
   info "Downloading $name..."
   fetch "$name" "$work/$name" ||
     die "$EXIT_FEED" "the download of $name failed."
@@ -276,9 +303,12 @@ download() {
 install_appimage() {
   feed_names appimage
   download "$package"
+  # Copied beside its final name, then renamed: an interrupted run never
+  # leaves half an AppImage under the name the next run would reuse.
   mkdir -p "$appimage_dir"
-  mv "$work/$package" "$appimage_file"
-  chmod +x "$appimage_file"
+  cp "$work/$package" "$appimage_file.part"
+  chmod +x "$appimage_file.part"
+  mv -f "$appimage_file.part" "$appimage_file"
   info "Filen AppImage installed: $appimage_file"
   launcher=$appimage_file
 }
@@ -288,6 +318,9 @@ install_appimage() {
 install_package() {
   local format=$1
   local -a command
+  command -v sudo >/dev/null ||
+    die "$EXIT_SUDO" "sudo is needed to install the .$format." \
+      "Run $PROGRAM --appimage to install without administrator rights."
   feed_names "$format"
   download "$package"
   # apt reads the file as its own unprivileged user.
@@ -297,9 +330,6 @@ install_package() {
   else
     command=(apt-get install -y "$work/$package")
   fi
-  command -v sudo >/dev/null ||
-    die "$EXIT_SUDO" "sudo is needed to install the .$format." \
-      "Run $PROGRAM --appimage to install without administrator rights."
   info "Installing $package (administrator rights needed)..."
   sudo -v ||
     die "$EXIT_SUDO" "administrator rights were refused. Nothing was" \
@@ -327,7 +357,7 @@ install() {
     foreign=$(foreign_autostart_files)
     if [[ -n $foreign ]]; then
       warn "an autostart file already starts Filen, and is left as it is:"
-      printf '  %s\n' "$foreign" >&2
+      printf '  %s\n' "${foreign//$'\n'/$'\n'  }" >&2
       warn "remove it once the module is in place."
     fi
     return
@@ -348,17 +378,22 @@ install() {
 }
 
 uninstall() {
-  local owner
-  if [[ -f $autostart_file ]] && grep -q "^$MARK=" "$autostart_file"; then
+  local owner removed=no
+  if ! ours_or_absent; then
+    warn "$autostart_file was not written by this script, and is left as it is."
+  elif [[ -e $autostart_file ]]; then
     rm -f "$autostart_file"
     info "Removed $autostart_file"
-  elif [[ -e $autostart_file ]]; then
-    warn "$autostart_file was not written by this script, and is left as it is."
+    removed=yes
   fi
   if [[ -f $appimage_file ]]; then
     rm -f "$appimage_file"
     rmdir "$appimage_dir" 2>/dev/null || true
     info "Removed $appimage_file"
+    removed=yes
+  fi
+  if [[ $removed == no ]]; then
+    info "Nothing to remove: this script wrote nothing here."
   fi
   if [[ -x $SYSROOT/opt/Filen/Filen ]]; then
     info "Filen itself is a system package, which this script does not remove."
@@ -380,14 +415,8 @@ main() {
     case $option in
       --appimage) force_appimage=yes ;;
       --uninstall) action=uninstall ;;
-      --help)
-        usage
-        return
-        ;;
-      --version)
-        info "$PROGRAM $VERSION"
-        return
-        ;;
+      --help) action=usage ;;
+      --version) action=version ;;
       *)
         printf '%s: unknown option: %s\n' "$PROGRAM" "$option" >&2
         usage >&2
@@ -395,13 +424,21 @@ main() {
         ;;
     esac
   done
+  if [[ $action == usage || $action == version ]]; then
+    "$action"
+    return
+  fi
   if [[ $(id -u) -eq 0 ]]; then
     die "$EXIT_ROOT" "do not run this script as root or with sudo: the" \
       "autostart file would land in root's home. It asks for administrator" \
       "rights itself when it needs them."
   fi
   trap cleanup EXIT
-  "$action" "$force_appimage"
+  if [[ $action == uninstall ]]; then
+    uninstall
+  else
+    install "$force_appimage"
+  fi
 }
 
 main "$@"
