@@ -30,6 +30,7 @@ PROTECTED_PATHS = (
     "pyproject.toml",
     "CLAUDE.md",
     "LICENSE",
+    "docs/internal/CADRAGE-FILEN.md",
     "docs/internal/CADRAGE-FUSION.md",
     "docs/internal/MODE-AUTONOME.md",
 )
