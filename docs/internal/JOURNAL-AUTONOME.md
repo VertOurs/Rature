@@ -8,9 +8,9 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A5 (dossier, permission, copie privée, relecture,
-  passage du jour) : code et documents faits, relecture traitée, CI à
-  lire. A1 à A4 sont FAITES
+- Étape en cours : A6 (Jour complet et Réserve). A1 à A5 sont FAITES
+- Le job `ui` de `ci.yml` échoue depuis `ae2ab19` sur une panne de
+  `dl.flathub.org`, avant tout test (voir A5) : à relire à chaque push
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -483,7 +483,7 @@ trois règles) :
     c'est la version que l'APK embarque. `ci.yml` teste le `core` en 3.13
     et 3.14
 
-### A5. Dossier, permission, copie privée, relecture, passage du jour : en cours
+### A5. Dossier, permission, copie privée, relecture, passage du jour : FAITE
 
 - Un écran à la fois, dans l'ordre de §3.18, décidé par `Companion.screen`
   (présentation, sans Flet) :
@@ -586,6 +586,24 @@ trois règles) :
   d'infrastructure (`Can't load uri
   https://dl.flathub.org/repo/flathub.flatpakrepo: Number of redirects hit
   maximum amount`) ; le push des corrections l'a relancé
+- Le commit `631de64` (traductions retouchées) a laissé rouge un test du
+  compagnon qui cite la phrase française : poussé avant que je ne lise la
+  sortie des contrôles. Corrigé par le commit suivant (`81c4a34`) ;
+  l'historique poussé ne se réécrit pas
+- **CI sur `81c4a34`** :
+  - Workflow « Android » vert (exécution 47386658703) : contrôles du
+    compagnon, puis APK de 146 244 383 octets, artefact
+    `rature-android-test-apk` de 65 Mo gardé jusqu'au 4 mars 2027. L'APK
+    déclare `io.github.vertours.rature`, `sdkVersion:'30'`,
+    `targetSdkVersion:'36'` et `MANAGE_EXTERNAL_STORAGE` (lu par `aapt`)
+  - `ci.yml` (exécution 47386658543) : `lint`, `test-python` 3.13 et
+    3.14, `test` (le contrôle requis), `meson` et `flatpak` verts. Le job
+    `ui` échoue à l'installation du SDK GNOME, avant tout test, sur la
+    même panne de `dl.flathub.org` ; relancé une fois comme le veut
+    `MODE-AUTONOME.md` §4, même échec. Analyse : rien de A5 ne touche
+    `src/rature/ui` ni `tests/ui` (dernier `ui` vert : `7440a96`, fin de
+    A4), et le job `flatpak`, qui construit l'application, est vert. Les
+    pushs suivants relancent `ui` : son résultat est à relire en A6
 
 **DÉCISIONS À VALIDER**
 
@@ -623,7 +641,8 @@ trois règles) :
 33. **`flet-permission-handler` figure aussi dans le groupe `build`** de
     `android/pyproject.toml` : les tests de la vue l'importent, et un
     groupe n'apporte pas les dépendances du projet
-34. **La permission `INTERNET` reste déclarée**, par défaut de Flet.
+34. **Les permissions `INTERNET` et `ACCESS_NETWORK_STATE` restent
+    déclarées**, par défaut de Flet (lues dans l'APK).
     Rature n'utilise aucun réseau, mais Flet peut en avoir besoin entre
     son moteur et Python ; la retirer ne se décide pas sans téléphone.
     Option écartée : la retirer à l'aveugle

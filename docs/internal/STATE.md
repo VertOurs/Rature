@@ -22,11 +22,16 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   première tranche de la vue Jour avec Flet (lire, ajouter, rayer), sur
   le `core` du bureau que `android/stage.py` copie au moment de la
   construction ; ses contrôles se lancent depuis `android/`
-  (`CONTRIBUTING.md`). Jusqu'à A5, la tranche garde ses données dans le
-  stockage privé de l'application. A4 faite :
+  (`CONTRIBUTING.md`). A4 faite :
   `.github/workflows/android.yml` lance ces contrôles puis construit un
   APK de test, signé avec la clé de débogage, joint à l'exécution comme
-  artefact (taille et exécutions dans le journal).
+  artefact (taille et exécutions dans le journal). A5 faite : le
+  compagnon demande « Accès à tous les fichiers », fait choisir le
+  dossier synchronisé (retenu dans son stockage privé, avec la copie
+  privée), l'ouvre par `App.open(chosen=True)` sans jamais rien y créer,
+  relit toutes les 5 secondes au premier plan et au retour dans
+  l'application, et passe le jour comme le bureau. Reste A6 (Jour
+  complet et Réserve) et A7 (facultative).
   Version : la fin du chantier donne `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
