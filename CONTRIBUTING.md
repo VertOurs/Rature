@@ -91,10 +91,10 @@ pytest --cov
 ```
 
 CI runs them in a workflow of its own, `android.yml`, which then builds a
-test APK and attaches it to the run. It starts only when a file it
-depends on changes: `android/`, what `android/stage.py` copies, `po/`,
-the root `pyproject.toml` or the workflow itself. It can also be started
-by hand.
+test APK, attaches it to the run, and starts it on an emulator
+(`android/smoke.py`). It starts only when a file it depends on changes:
+`android/`, what `android/stage.py` copies, `po/`, the root
+`pyproject.toml` or the workflow itself. It can also be started by hand.
 
 ## Code style
 

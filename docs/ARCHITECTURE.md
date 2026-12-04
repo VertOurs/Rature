@@ -64,6 +64,7 @@ rature/
 │   │       ├── language.py     The phone's language, the desktop's catalogues
 │   │       └── view.py         The Flet view, the only module importing Flet
 │   ├── stage.py                Copies core, compiles the catalogues, before a build
+│   ├── smoke.py                Smoke test of the APK on an emulator, through adb
 │   ├── tests/                  pytest, run from android/
 │   └── pyproject.toml          Flet settings, dependencies, tool configuration
 ├── data/
@@ -366,6 +367,15 @@ every catalogue.
 artifact. It starts only when a file it depends on changes, or by hand; a
 test ties its list of paths to what `stage.py` copies. That APK is signed
 with the debug key: it is for testing on a phone, not for distribution.
+
+A last job installs that APK on an emulator and runs `smoke.py`: a black
+box, through `adb`, with no root and no test code in the APK. The script
+writes a data file with `core` as the desktop does, pushes it to the
+shared storage, grants "All files access", starts the application, types
+the folder as a user would, and waits for the task on screen, which it
+reads with `uiautomator`. It proves what no test on a computer can: that
+the packaged Python starts on Android and that `core` reads a real file
+there. How the application looks is still checked on a phone.
 
 ---
 
