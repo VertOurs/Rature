@@ -38,9 +38,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   `contrib/filen/setup-filen.sh`, `contrib/filen/filen.nix`, leur README,
   et `tests/test_contrib_filen.py` (bac à sable, `shellcheck`, `shfmt`).
   Reste à VertOurs : les décisions à valider et le test manuel sur un PC
-  sous Fedora et un PC sous NixOS, listés dans le journal
-  `docs/internal/JOURNAL-AUTONOME.md` de la branche et dans la pull
-  request. Version : mineure, celle qui suit `2.4.0`.
+  sous Fedora et un PC sous NixOS, listés dans la pull request #244.
+  Version : mineure, celle qui suit `2.4.0`.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation
