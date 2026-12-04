@@ -14,11 +14,13 @@ import gettext
 import os
 import re
 import subprocess
-from datetime import date
+from datetime import date, timedelta
 from gettext import gettext as _
 from pathlib import Path
 
 import pytest
+
+from rature.core import dates
 
 DOMAIN = "rature-test-fixture"
 PO_DIR = Path(__file__).parent.parent / "po"
@@ -71,8 +73,8 @@ def test_catalogue_is_valid_and_fully_translated(lang: str) -> None:
     assert re.fullmatch(r"\d+ translated messages?\.\s*", result.stderr), result.stderr
 
 
-# The strftime formats the catalogues translate: every _() literal of
-# core/dates.py, so a format added there is checked here with no edit.
+# The date patterns the catalogues translate: every _() literal of
+# core/dates.py, so a pattern added there is checked here with no edit.
 _DATES_PY = Path(__file__).parent.parent / "src" / "rature" / "core" / "dates.py"
 _DATE_FORMATS = sorted(
     node.args[0].value
@@ -81,7 +83,7 @@ _DATE_FORMATS = sorted(
     and isinstance(node.func, ast.Name)
     and node.func.id == "_"
 )
-_STRFTIME_CODE = re.compile(r"%-?[A-Za-z%]")
+_PATTERN_PART = re.compile(r"\{[^}]*\}")
 
 
 def test_core_dates_has_formats_to_check() -> None:
@@ -92,10 +94,11 @@ def test_core_dates_has_formats_to_check() -> None:
 def test_translated_date_formats_keep_the_source_codes(
     lang: str, tmp_path: Path
 ) -> None:
-    """msgfmt --check does not know strftime: a "%-D" typo would pass it.
+    """Each translated pattern names the same parts as its source.
 
-    Each translated format must use the same strftime codes as its source,
-    so the date shows the same parts, and must render with no code left.
+    So the date shows the same parts, and renders with no name left in
+    braces and no strftime code: the patterns hold none
+    (docs/adr/0011-android-companion.md).
     """
     mo = tmp_path / f"{lang}.mo"
     subprocess.run(["msgfmt", str(PO_DIR / f"{lang}.po"), "-o", str(mo)], check=True)
@@ -103,9 +106,46 @@ def test_translated_date_formats_keep_the_source_codes(
         catalogue = gettext.GNUTranslations(handle)
     for source in _DATE_FORMATS:
         translated = catalogue.gettext(source)
-        assert sorted(_STRFTIME_CODE.findall(translated)) == sorted(
-            _STRFTIME_CODE.findall(source)
+        assert sorted(_PATTERN_PART.findall(translated)) == sorted(
+            _PATTERN_PART.findall(source)
         ), (lang, source, translated)
-        rendered = date(2026, 11, 5).strftime(translated)
-        assert "%" not in rendered, (lang, translated, rendered)
+        assert "%" not in translated, (lang, translated)
+        rendered = dates._fill(translated, date(2026, 11, 5))
+        assert "{" not in rendered and "}" not in rendered, (lang, rendered)
         assert "5" in rendered and "05" not in rendered, (lang, rendered)
+
+
+# What each catalogue held when the patterns were strftime formats with the
+# GNU "%-d" (docs/adr/0011-android-companion.md): the long date, then the
+# date with its year. On the desktop's C library they still give the text
+# Rature showed then, which the portable patterns must give too.
+_GNU_FORMATS_BEFORE = {
+    "de": ("%A, %-d. %B", "%-d. %B %Y"),
+    "eo": ("%A, la %-d-a de %B", "la %-d-a de %B %Y"),
+    "es": ("%A, %-d de %B", "%-d de %B de %Y"),
+    "fr": ("%A %-d %B", "%-d %B %Y"),
+    "pt_BR": ("%A, %-d de %B", "%-d de %B de %Y"),
+    "ru": ("%A, %-d %B", "%-d %B %Y"),
+}
+
+
+def test_every_language_has_its_earlier_date_formats_to_compare() -> None:
+    assert sorted(_GNU_FORMATS_BEFORE) == sorted(_LINGUAS)
+
+
+@pytest.mark.parametrize("lang", sorted(_GNU_FORMATS_BEFORE))
+def test_translated_date_patterns_give_the_text_the_gnu_formats_gave(
+    lang: str, tmp_path: Path
+) -> None:
+    mo = tmp_path / f"{lang}.mo"
+    subprocess.run(["msgfmt", str(PO_DIR / f"{lang}.po"), "-o", str(mo)], check=True)
+    with mo.open("rb") as handle:
+        catalogue = gettext.GNUTranslations(handle)
+    long_before, year_before = _GNU_FORMATS_BEFORE[lang]
+    long_now = catalogue.gettext("{weekday} {day} {month}")
+    year_now = catalogue.gettext("{day} {month} {year}")
+    # Two years, one of them a leap year: every weekday, month and day.
+    for offset in range(731):
+        day = date(2027, 1, 1) + timedelta(days=offset)
+        assert dates._fill(long_now, day) == day.strftime(long_before)
+        assert dates._fill(year_now, day) == day.strftime(year_before)

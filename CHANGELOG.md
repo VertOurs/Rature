@@ -49,6 +49,11 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   change to a recurring task that another device's rollover drew again is
   now applied, instead of being refused with "This task changed on another
   device."
+- The date patterns of the translation catalogues name their parts in
+  braces (`{weekday} {day} {month}`) instead of carrying `strftime` codes:
+  the code for a day without its leading zero only exists in the GNU C
+  library. The dates on screen are the same in every language. This
+  prepares the Android companion, which runs the same code (ADR 0011).
 
 ### Fixed
 

@@ -1684,8 +1684,8 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Bouton de fermeture de bannière | `Dismiss` |
 | Alerte version future | `This file was saved by a newer version of Rature.`, `Opening it could overwrite data. Update Rature to open this file: %s`, `Quit` |
 | Alerte dossier de données inutilisable | `Rature could not use its data folder.`, `Check that this folder can be read and written, and that the disk is not full: %s`, `Quit` au démarrage, `Close` en cours d'exécution |
-| Format de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `%A %-d %B` |
-| Format de la date avec année (barre latérale de la fenêtre d'archives) | `%-d %B %Y` |
+| Motif de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `{weekday} {day} {month}` |
+| Motif de la date avec année (barre latérale de la fenêtre d'archives) | `{day} {month} {year}` |
 | Compagnon Android (§3.18), écran de permission | `Rature needs access to your files.`, `Its data lives in a folder that your sync tool keeps up to date. Allow "All files access" for Rature.`, `Allow Access` |
 | Compagnon Android (§3.18), écran du dossier | `Choose the data folder`, `The folder that your sync tool keeps in sync with your other devices.`, `Folder path`, `Browse…`, et `Use This Folder` du dialogue pour rejoindre |
 | Compagnon Android (§3.18), saisie du jour sur une liste figée | `The list is frozen.` |
@@ -1714,18 +1714,26 @@ bascules du formulaire, ne figurent pas dans cette liste : ils sont dérivés
 de la locale par `strftime` (§3.4), n'entrent jamais au catalogue et sont
 donc corrects dans toutes les langues sans traduction à écrire.
 
-**Date longue.** Son format `strftime` passe en revanche par le catalogue,
-avec un commentaire pour les traducteurs : `strftime` fournit les noms de
-jour et de mois, mais l'ordre et les mots de liaison varient d'une langue à
-l'autre (« jueves, 29 de octubre » en espagnol, `%A, %-d de %B`) ; le
-français utilise `%A %-d %B`, sans zéro initial (« jeudi 5 novembre »). Ajouté au
-chantier 8.4. Un seul format, partagé par toutes les dates longues ; la
+**Date longue.** Son motif passe en revanche par le catalogue, avec un
+commentaire pour les traducteurs : `strftime` fournit les noms de jour et
+de mois, mais l'ordre et les mots de liaison varient d'une langue à
+l'autre (« jueves, 29 de octubre » en espagnol,
+`{weekday}, {day} de {month}`) ; le français utilise
+`{weekday} {day} {month}`, sans zéro initial (« jeudi 5 novembre »). Ajouté
+au chantier 8.4. Un seul motif, partagé par toutes les dates longues ; la
 barre latérale des archives a le sien, avec l'année et sans le jour de la
 semaine (« 5 de octubre de 2026 »). Si la
-locale de la langue de l'interface n'est pas installée, le format du
+locale de la langue de l'interface n'est pas installée, le motif du
 catalogue n'est pas appliqué : les noms resteraient dans une autre langue
-(« Thursday, 29 de October »). La date garde alors le format source, sans
+(« Thursday, 29 de October »). La date garde alors le motif source, sans
 mots de liaison, dans une seule langue.
+
+Depuis le chantier 11 (ADR 0011), le motif nomme ses parties entre
+accolades (`{weekday}`, `{day}`, `{month}`, `{year}`) au lieu de porter des
+codes `strftime` : le code du jour sans zéro initial, `%-d`, est une
+extension GNU, absente de la bibliothèque C d'Android. Le texte affiché sur
+le bureau est le même, dans les six langues ; des tests le comparent à
+l'ancien format, jour par jour.
 
 **Cohérence de langue.** Les noms de jours et les dates longues (titre de la
 vue Jour, de la fenêtre d'archives, colonne Day des Statistiques) suivent la

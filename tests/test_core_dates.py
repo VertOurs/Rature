@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
-"""The long-form date takes its format from the catalogue (SPECIFICATION.md §3.8)."""
+"""The long-form date takes its pattern from the catalogue (SPECIFICATION.md §3.8).
+
+The expected texts written with strftime's "%-d" are deliberate: on the
+desktop's C library that GNU code gives the text Rature showed before the
+portable patterns (docs/adr/0011-android-companion.md), so these tests
+prove the desktop shows the same date.
+"""
 
 import locale
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -31,7 +37,7 @@ def test_a_translated_format_reorders_the_parts_and_adds_words(
 ) -> None:
     # The Spanish catalogue's format. The C locale keeps the names in
     # English, which is enough to see the catalogue's order and words.
-    monkeypatch.setattr(dates, "_", lambda message: "%A, %-d de %B")
+    monkeypatch.setattr(dates, "_", lambda message: "{weekday}, {day} de {month}")
     assert long_date(date(2026, 10, 29)) == "Thursday, 29 de October"
     assert long_date(date(2026, 11, 5)) == "Thursday, 5 de November"
 
@@ -40,7 +46,7 @@ def test_a_single_digit_day_drops_its_leading_zero(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # The French catalogue's format: "jeudi 5 novembre", not "jeudi 05".
-    monkeypatch.setattr(dates, "_", lambda message: "%A %-d %B")
+    monkeypatch.setattr(dates, "_", lambda message: "{weekday} {day} {month}")
     assert long_date(date(2026, 11, 5)) == "Thursday 5 November"
     assert long_date(date(2026, 10, 29)) == "Thursday 29 October"
 
@@ -50,7 +56,7 @@ def test_without_a_matching_time_locale_the_source_format_is_kept(
 ) -> None:
     # A Spanish catalogue over English names would read "Thursday, 29 de
     # October": the launcher turns the catalogue format off instead.
-    monkeypatch.setattr(dates, "_", lambda message: "%A, %-d de %B")
+    monkeypatch.setattr(dates, "_", lambda message: "{weekday}, {day} de {month}")
     monkeypatch.setattr(dates, "_use_catalogue", True)
     dates.use_catalogue_format(enabled=False)
     assert long_date(date(2026, 10, 29)) == date(2026, 10, 29).strftime("%A %-d %B")
@@ -65,8 +71,29 @@ def test_the_date_with_year_drops_the_weekday_and_the_leading_zero() -> None:
 def test_the_date_with_year_follows_the_catalogue_or_falls_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(dates, "_", lambda message: "%-d de %B de %Y")
+    monkeypatch.setattr(dates, "_", lambda message: "{day} de {month} de {year}")
     monkeypatch.setattr(dates, "_use_catalogue", True)
     assert dates.date_with_year(date(2026, 10, 5)) == "5 de October de 2026"
     dates.use_catalogue_format(enabled=False)
     assert dates.date_with_year(date(2026, 10, 5)) == "5 October 2026"
+
+
+# Every day of two years, one of them a leap year: single-digit days,
+# every weekday and every month.
+_TWO_YEARS = [date(2027, 1, 1) + timedelta(days=offset) for offset in range(731)]
+
+
+def test_the_source_patterns_give_the_text_the_gnu_formats_gave() -> None:
+    # Each catalogue's own patterns: tests/test_translations.py.
+    for day in _TWO_YEARS:
+        assert long_date(day) == day.strftime("%A %-d %B")
+        assert dates.date_with_year(day) == day.strftime("%-d %B %Y")
+
+
+def test_a_pattern_part_named_twice_or_unknown_never_raises(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A catalogue is data: a mistake in one must not stop the Day view.
+    monkeypatch.setattr(dates, "_use_catalogue", True)
+    monkeypatch.setattr(dates, "_", lambda message: "{day} {day} {era} {0} {")
+    assert long_date(date(2026, 11, 5)) == "5 5 {era} {0} {"
