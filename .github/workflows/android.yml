@@ -82,8 +82,10 @@ jobs:
       - name: The build packaged core and the catalogues
         run: |
           find build/python-app -maxdepth 2 | sort
-          find build/python-app -path '*/rature/core/app.py*' | grep .
-          find build/python-app -path '*/locale/fr/LC_MESSAGES/rature.mo' | grep .
+          ls build/python-app/rature/core/app.py*
+          for lang in $(cat ../po/LINGUAS); do
+            ls "build/python-app/locale/$lang/LC_MESSAGES/rature.mo"
+          done
       - name: Size of the APK
         run: ls -l build/apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
