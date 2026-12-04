@@ -14,10 +14,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -141,7 +142,6 @@ class Computer:
     """A made-up computer the script runs on."""
 
     root: Path
-    args_seen: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.home = self.root / "home"
@@ -252,18 +252,21 @@ class Computer:
             if not path.is_dir()
         )
 
-    def run(self, *args: str) -> Run:
+    def run(self, *args: str, **changes: str | None) -> Run:
+        """Run the script; ``changes`` set a variable, or unset it with None."""
         bash = shutil.which("bash")
         assert bash is not None
+        env: dict[str, str | None] = {
+            "PATH": str(self.bin),
+            "HOME": str(self.home),
+            "SETUP_FILEN_SYSROOT": str(self.sysroot),
+            "SANDBOX": str(self.sandbox),
+            "TMPDIR": str(self.sandbox),
+            **changes,
+        }
         done = subprocess.run(
             [bash, str(SCRIPT), *args],
-            env={
-                "PATH": str(self.bin),
-                "HOME": str(self.home),
-                "SETUP_FILEN_SYSROOT": str(self.sysroot),
-                "SANDBOX": str(self.sandbox),
-                "TMPDIR": str(self.sandbox),
-            },
+            env={name: value for name, value in env.items() if value is not None},
             capture_output=True,
             text=True,
             check=False,
@@ -315,7 +318,7 @@ def test_02_on_fedora_a_refused_sudo_stops_without_falling_back(
     assert computer.files_written() == []
 
 
-def test_03_on_fedora_an_unreachable_feed_is_said_and_nothing_is_installed(
+def test_03_on_fedora_an_unreachable_feed_is_reported_and_nothing_is_installed(
     computer: Computer,
 ) -> None:
     computer.fedora()
@@ -354,7 +357,7 @@ def test_05_run_with_sudo_it_refuses_to_do_anything(computer: Computer) -> None:
     assert computer.files_written() == []
 
 
-def test_06_on_fedora_the_appimage_option_needs_no_administrator(
+def test_06_on_fedora_the_appimage_option_needs_no_administrator_rights(
     computer: Computer,
 ) -> None:
     computer.fedora()
@@ -477,6 +480,7 @@ def test_14_on_nixos_nothing_is_written_and_the_leftovers_are_reported(
     profile.write_text(FAKE_FILEN)
     profile.chmod(0o755)
     before = computer.files_written()
+    content = foreign.read_bytes()
 
     run = computer.run()
 
@@ -485,6 +489,7 @@ def test_14_on_nixos_nothing_is_written_and_the_leftovers_are_reported(
     assert str(foreign) in run.err
     assert computer.calls == []
     assert computer.files_written() == before
+    assert foreign.read_bytes() == content
 
 
 def test_15_run_again_on_an_installed_fedora_it_changes_nothing(
@@ -500,6 +505,25 @@ def test_15_run_again_on_an_installed_fedora_it_changes_nothing(
     assert run.status == 0, run.err
     assert "Filen is already installed: /usr/bin/Filen" in run.out
     assert "Filen already starts at login" in run.out
+    assert computer.autostart.read_bytes() == written
+    assert computer.calls == calls
+
+
+def test_run_again_on_an_installed_appimage_it_changes_nothing(
+    computer: Computer,
+) -> None:
+    # The data folder outside the home folder: the AppImage is found as the
+    # one the script stored, not by the search of the home folder.
+    computer.distribution("aerynos")
+    data = computer.root / "data"
+    assert computer.run(XDG_DATA_HOME=str(data)).status == 0
+    written = computer.autostart.read_bytes()
+    calls = computer.calls
+
+    run = computer.run(XDG_DATA_HOME=str(data))
+
+    assert run.status == 0, run.err
+    assert f"Filen is already installed: {data}/setup-filen/Filen.AppImage" in run.out
     assert computer.autostart.read_bytes() == written
     assert computer.calls == calls
 
@@ -548,13 +572,15 @@ def test_a_file_the_feed_does_not_list_is_refused(computer: Computer) -> None:
     run = computer.run()
 
     assert run.status == 4
+    assert "gives no sha512 for Filen_linux_x86_64.rpm" in run.err
+    assert len(computer.calls) == 1
     assert not computer.package_installed
 
 
 def test_the_feed_is_read_over_https_before_any_download(computer: Computer) -> None:
     computer.distribution("aerynos")
 
-    computer.run()
+    assert computer.run().status == 0
 
     feed = "https://cdn.filen.io/@filen/desktop/release/latest"
     assert computer.calls == [
@@ -563,7 +589,7 @@ def test_the_feed_is_read_over_https_before_any_download(computer: Computer) -> 
     ]
 
 
-def test_a_download_that_fails_midway_is_said(computer: Computer) -> None:
+def test_a_download_that_fails_midway_is_reported(computer: Computer) -> None:
     computer.distribution("aerynos")
     (computer.feed / "Filen_linux_x86_64.AppImage").unlink()
 
@@ -590,6 +616,23 @@ def test_uninstall_removes_the_appimage_and_the_autostart_file(
     assert not computer.appimage.parent.exists()
 
 
+def test_uninstall_keeps_an_appimage_the_script_did_not_store(
+    computer: Computer,
+) -> None:
+    computer.distribution("aerynos")
+    kept = computer.home / "Apps" / "Filen_linux_x86_64.AppImage"
+    kept.parent.mkdir()
+    kept.write_bytes(b"an earlier download")
+    kept.chmod(0o755)
+    assert computer.run().status == 0
+
+    run = computer.run("--uninstall")
+
+    assert run.status == 0, run.err
+    assert computer.files_written() == ["Apps/Filen_linux_x86_64.AppImage"]
+    assert kept.read_bytes() == b"an earlier download"
+
+
 def test_uninstall_keeps_a_system_package_and_says_how_to_remove_it(
     computer: Computer,
 ) -> None:
@@ -612,6 +655,7 @@ def test_uninstall_says_how_to_remove_a_deb(computer: Computer) -> None:
 
     run = computer.run("--uninstall")
 
+    assert run.status == 0, run.err
     assert "sudo apt-get remove" in run.out
     assert computer.package_installed
 
@@ -625,6 +669,7 @@ def test_uninstall_names_no_command_without_a_known_package_manager(
 
     run = computer.run("--uninstall")
 
+    assert run.status == 0, run.err
     assert "Remove it with your package manager." in run.out
 
 
@@ -664,7 +709,7 @@ def test_a_marked_file_with_another_content_is_rewritten(computer: Computer) -> 
     assert computer.exec_line() == '"/usr/bin/Filen" --hidden'
 
 
-def test_an_unmarked_file_under_the_script_s_own_name_is_never_rewritten(
+def test_an_unmarked_file_under_the_name_the_script_uses_is_never_rewritten(
     computer: Computer,
 ) -> None:
     computer.fedora()
@@ -691,7 +736,7 @@ def test_an_unmarked_file_is_never_removed(computer: Computer) -> None:
     assert computer.autostart.exists()
 
 
-def test_a_link_under_the_script_s_own_name_is_never_followed(
+def test_a_link_under_the_name_the_script_uses_is_never_followed(
     computer: Computer,
 ) -> None:
     computer.fedora()
@@ -746,11 +791,11 @@ def test_an_immutable_fedora_gets_the_appimage(computer: Computer) -> None:
     assert not any(call.startswith(("sudo", "dnf")) for call in computer.calls)
 
 
-@pytest.mark.parametrize(("name", "like"), [("fedora", ""), ("debian", "")])
+@pytest.mark.parametrize("name", ["fedora", "debian"])
 def test_a_known_family_without_its_package_manager_gets_the_appimage(
-    computer: Computer, name: str, like: str
+    computer: Computer, name: str
 ) -> None:
-    computer.distribution(name, like)
+    computer.distribution(name)
 
     run = computer.run()
 
@@ -1054,6 +1099,8 @@ def test_the_autostart_file_is_a_desktop_entry_that_starts_filen_hidden(
 def test_a_path_with_special_characters_is_quoted_by_the_desktop_entry_rules(
     tmp_path: Path,
 ) -> None:
+    # The backslash also reaches the temporary folder: sha512sum escapes its
+    # output for such a name, and the download must still be accepted.
     computer = Computer(tmp_path / 'a "home" of 100% $USER `x` \\ here')
     computer.distribution("aerynos")
 
@@ -1077,41 +1124,41 @@ def test_a_path_with_special_characters_is_quoted_by_the_desktop_entry_rules(
 
 def test_the_xdg_folders_of_the_user_are_respected(computer: Computer) -> None:
     computer.distribution("aerynos")
-    bash = shutil.which("bash")
-    assert bash is not None
     config, data = computer.home / "my-config", computer.home / "my-data"
 
-    done = subprocess.run(
-        [bash, str(SCRIPT)],
-        env={
-            "PATH": str(computer.bin),
-            "HOME": str(computer.home),
-            "XDG_CONFIG_HOME": str(config),
-            "XDG_DATA_HOME": str(data),
-            "SETUP_FILEN_SYSROOT": str(computer.sysroot),
-            "SANDBOX": str(computer.sandbox),
-            "TMPDIR": str(computer.sandbox),
-        },
-        capture_output=True,
-        check=False,
-        timeout=60,
-    )
+    run = computer.run(XDG_CONFIG_HOME=str(config), XDG_DATA_HOME=str(data))
 
-    assert done.returncode == 0
+    assert run.status == 0, run.err
     assert (config / "autostart" / "setup-filen.desktop").exists()
     assert (data / "setup-filen" / "Filen.AppImage").exists()
 
 
-def test_nothing_is_left_in_the_temporary_folder(computer: Computer) -> None:
+@pytest.mark.parametrize("failure", ["none", "sudo-refuses", "package-refused"])
+def test_nothing_is_left_in_the_temporary_folder(
+    computer: Computer, failure: str
+) -> None:
     computer.fedora()
+    computer.flag(failure)
     before = {path.name for path in computer.sandbox.iterdir()}
 
     computer.run()
-    computer.run("--appimage")
 
     logs = {"curl-arguments", "readable-by-others"}
     after = {path.name for path in computer.sandbox.iterdir()}
     assert after - before - logs == set()
+
+
+def test_a_refused_download_leaves_nothing_in_the_temporary_folder(
+    computer: Computer,
+) -> None:
+    computer.distribution("aerynos")
+    (computer.feed / "Filen_linux_x86_64.AppImage").write_bytes(b"half")
+    before = {path.name for path in computer.sandbox.iterdir()}
+
+    assert computer.run().status == 5
+
+    after = {path.name for path in computer.sandbox.iterdir()}
+    assert after - before == {"curl-arguments"}
 
 
 # Help and version.
@@ -1143,30 +1190,27 @@ def test_an_unknown_option_wins_over_help(computer: Computer) -> None:
 
 
 def test_without_a_home_folder_it_stops(computer: Computer) -> None:
-    bash = shutil.which("bash")
-    assert bash is not None
+    run = computer.run(HOME=None)
 
-    done = subprocess.run(
-        [bash, str(SCRIPT)],
-        env={"PATH": str(computer.bin)},
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
-
-    assert done.returncode != 0
-    assert "HOME is not set" in done.stderr
+    assert run.status != 0
+    assert "HOME is not set" in run.err
+    assert computer.files_written() == []
 
 
 # The files of contrib/.
 
 
 def _tool(name: str) -> str:
-    """A linter installed with the development group, beside the interpreter."""
+    """A linter of the development group, installed beside the interpreter.
+
+    A distribution building its package runs the tests without that group:
+    there the check is skipped. On CI a missing linter is a failure.
+    """
     beside = Path(sys.executable).parent / name
     found = str(beside) if beside.exists() else shutil.which(name)
-    assert found is not None, f"{name} is missing: pip install --group dev"
+    if found is None:
+        assert "CI" not in os.environ, f"{name} is missing: pip install --group dev"
+        pytest.skip(f"{name} is not installed (pip install --group dev)")
     return found
 
 
