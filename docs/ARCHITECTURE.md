@@ -59,6 +59,7 @@ rature/
 │   │   └── rature_android/
 │   │       ├── companion.py    The screen to show, the open data, the re-read
 │   │       ├── day.py          The Day view without its widgets
+│   │       ├── reserve.py      The Reserve view without its widgets
 │   │       ├── settings.py     The chosen data folder, in the private storage
 │   │       ├── language.py     The phone's language, the desktop's catalogues
 │   │       └── view.py         The Flet view, the only module importing Flet
@@ -320,11 +321,11 @@ looking at the running app for everything visual (`CLAUDE.md` §6).
 
 ### `android/`
 The Android companion ([ADR 0011](adr/0011-android-companion.md)): the Day
-view on a phone, on the same `core` as the desktop, hence the same rules
-and the same merge. It follows the split of `core/` and `ui/`:
+and Reserve views on a phone, on the same `core` as the desktop, hence the
+same rules and the same merge. It follows the split of `core/` and `ui/`:
 
-- `companion.py`, `day.py`, `settings.py` and `language.py` are plain
-  Python with no Flet import, tested at 100 % of their branches.
+- `companion.py`, `day.py`, `reserve.py`, `settings.py` and `language.py`
+  are plain Python with no Flet import, tested at 100 % of their branches.
   `Companion` says which screen to show, one at a time: the permission,
   the folder, a blocking message, or the views. It opens the folder the
   user chose through `App.open(chosen=True)`, so it never creates that
@@ -333,8 +334,10 @@ and the same merge. It follows the split of `core/` and `ui/`:
   brief message, or the message that takes the place of the views when a
   read fails. It also carries the re-read: `App.poll` every 5 seconds in
   the foreground, `App.catch_up` on the way back, nothing behind another
-  application, and with them the day rollover. `DayPresenter` gives the
-  Day view its date, its rows and its gestures.
+  application, and with them the day rollover. `DayPresenter` and
+  `ReservePresenter` give each view its rows, what each row offers, and
+  its gestures, every one of them a call to `App` through
+  `Companion.perform`.
 - The application's private storage holds what must never reach the
   synced folder: `settings.json`, the path of the chosen folder, and
   `state/`, the private copy of ADR 0010, passed to `App.open` as its
@@ -342,9 +345,10 @@ and the same merge. It follows the split of `core/` and `ui/`:
 - `view.py` is the only module that imports Flet. It asks Android for
   "All files access" through `flet-permission-handler`, runs the timer of
   the re-read, follows the application in and out of the foreground, and
-  draws the state again when something changed; it decides nothing. The
-  Day view keeps its controls from one redraw to the next, so a change
-  that arrives while typing leaves the entry alone. Its tests build each
+  draws the state again when something changed; it decides nothing. A
+  navigation bar leads to the Day and to the Reserve. The views keep
+  their controls from one redraw to the next, each with its own entry, so
+  a change that arrives while typing leaves the entry alone. Its tests build each
   state without a screen; how it looks is checked on a phone.
 
 `core` has one home, `src/rature/core`. `flet build` packages the folder
