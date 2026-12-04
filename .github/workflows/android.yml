@@ -106,3 +106,61 @@ jobs:
           name: rature-android-test-apk
           path: android/build/apk
           if-no-files-found: error
+
+  # The APK starts on an emulator and shows a task that core read from a
+  # data file (android/smoke.py). Only the tools of the Android SDK: the
+  # runner has them, but neither the emulator nor a system image.
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To download the APK that the job above attached to this run.
+      actions: read
+    defaults:
+      run:
+        working-directory: android
+    env:
+      IMAGE: system-images;android-34;default;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - name: The APK of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+          --name rature-android-test-apk --dir "$RUNNER_TEMP/apk"
+      # Without KVM the emulator takes longer to boot than the job lasts.
+      - name: Let the runner use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and a system image
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --licenses > /dev/null
+          "$tools/sdkmanager" "emulator" "platform-tools" "$IMAGE" > /dev/null
+          echo no | "$tools/avdmanager" create avd -f -n smoke -k "$IMAGE"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Boot the emulator
+        run: |
+          nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window \
+            -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb wait-for-device
+          timeout 600 sh -c \
+            'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 5; done'
+      - run: adb install "$RUNNER_TEMP/apk/rature.apk"
+      # core is read from its one home, as the tests do.
+      - run: PYTHONPATH=../src python smoke.py
+      - name: What the emulator and the application said
+        if: failure()
+        run: |
+          tail -n 40 "$RUNNER_TEMP/emulator.log" || true
+          adb logcat -d -t 300 || true
