@@ -332,6 +332,26 @@ def test_an_archive_the_other_device_wrote_is_merged(data_dir: Path) -> None:
     assert sorted(task.num for task in monday.tasks) == [1, 2]
 
 
+def test_a_day_ended_by_a_merge_joins_the_pending_archive_of_its_date(
+    data_dir: Path,
+) -> None:
+    # Monday waits in the laptop's memory, with a task the sync tool
+    # overwrote in the file; the file, still Monday's, ends that day again
+    # at the merge. One archive, holding what each version of Monday held.
+    laptop = _overwritten(data_dir)
+    laptop.clock = _on(TUESDAY)
+    laptop.ensure_day()
+
+    laptop.catch_up()
+
+    assert _texts(load_archive(MONDAY, data_dir=data_dir)) == [
+        "from the desktop",
+        "from the laptop",
+        "overwritten on the way",
+    ]
+    assert storage.list_archives(data_dir=data_dir) == [MONDAY]
+
+
 def test_an_archive_in_an_older_format_is_backed_up_before_the_merge(
     data_dir: Path,
 ) -> None:
