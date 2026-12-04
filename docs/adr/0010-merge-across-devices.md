@@ -387,7 +387,7 @@ Settled at step E6, *to be validated by VertOurs*:
   return: no gesture was lost. The window logs it once, until a read
   succeeds again. The lines of `core/` about an unreadable or missing
   file, or a folder whose listing fails, still come at each read, every
-  5 seconds while it lasts (journal, "Idées").
+  5 seconds while it lasts (noted in `docs/internal/ROADMAP.md`).
 - A window closed while Rature keeps running, when another folder is
   chosen (`SPECIFICATION.md` §3.17), ends both its timers at their next
   tick. GTK lets go of a closed window, but their callbacks still hold
@@ -395,8 +395,8 @@ Settled at step E6, *to be validated by VertOurs*:
   reading the folder it showed.
 - The timer of the day rollover, every minute, stays as it was. The re-read
   rolls over too, so it is mostly redundant: it still rolls over when a
-  read fails or during a drag. Removing it is left for later (journal,
-  "Idées").
+  read fails or during a drag. Removing it is left for later (noted in
+  `docs/internal/ROADMAP.md`).
 
 ### Conflict copies
 

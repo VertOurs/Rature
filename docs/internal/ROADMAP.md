@@ -759,15 +759,15 @@ autonomes (`docs/internal/MODE-AUTONOME.md`) sur une seule branche,
 `feat/merge-like-keepass`, une PR en brouillon, fusionnée en une fois
 après le test sur deux PC. Sortie prévue en `2.4.0`.
 
-- [ ] E1. ADR 0010, `SPECIFICATION.md` (§2.5, §2.9, §3.1, §3.17), cette
+- [x] E1. ADR 0010, `SPECIFICATION.md` (§2.5, §2.9, §3.1, §3.17), cette
       roadmap. Aucun code
-- [ ] E2. Format v5 et migration 4 → 5, `modified` posé par chaque
+- [x] E2. Format v5 et migration 4 → 5, `modified` posé par chaque
       geste, traces des retraits. Aucune fusion encore
-- [ ] E3. Passage du jour déterministe
-- [ ] E4. Fusion pure dans un module `core` dédié
-- [ ] E5. Branchement dans `App` : relecture qui fusionne, archives
+- [x] E3. Passage du jour déterministe
+- [x] E4. Fusion pure dans un module `core` dédié
+- [x] E5. Branchement dans `App` : relecture qui fusionne, archives
       fusionnées, copie privée, journal technique
-- [ ] E6. Relecture automatique dans `ui/`, toutes les 5 secondes
+- [x] E6. Relecture automatique dans `ui/`, toutes les 5 secondes
 - [ ] E7. Issue #235, sur sa propre branche `fix/keep-left-folder-data`,
       depuis `origin/main`, PR séparée
 - [ ] Test sur deux PC avec Filen, par VertOurs, avant la fusion dans
@@ -779,6 +779,35 @@ perdu, aucune écriture sans relecture préalable, chaque conflit signalé.
 Depuis la fusion (ADR 0010), l'essai se fait avec Filen, qui ne crée pas
 de copie de conflit : « chaque conflit signalé » ne vaut que pour
 Syncthing et pCloud.
+
+**Idées relevées pendant la fusion**, rien de codé (règle 9 de
+`CLAUDE.md`) :
+
+- Archives écrites sur les deux appareils avant d'être synchronisées :
+  l'outil de synchronisation n'en garde qu'une (limite de l'ADR 0010), et
+  ce que seul l'autre appareil avait rayé ce jour-là disparaît de
+  l'historique. La fenêtre va du passage du jour de chaque appareil à la
+  livraison des archives, pas seulement « au même moment ». Piste : garder
+  dans la copie privée les journées archivées récemment et les fusionner
+  à nouveau avec l'archive du disque à la relecture.
+- Appareil resté fermé plus de trois jours avec une liste Demain non
+  vide, l'autre utilisé chaque jour : ses tâches préparées peuvent
+  réapparaître dans la journée (marge de deux jours des traces de Demain,
+  ADR 0010). Doublon sans perte. Piste : appliquer les traces de Demain de
+  la version la plus récente avant de passer le jour sur la plus ancienne.
+- Retirer la vérification du passage du jour chaque minute : la relecture
+  de 5 secondes passe aussi le jour, sauf quand la lecture échoue ou
+  pendant un glisser-déposer. À faire avec ses tests d'interface.
+- Limiter le débit des lignes du journal technique de `core/` pendant une
+  relecture en échec : une toutes les 5 secondes aujourd'hui.
+- Compter les 30 secondes de la relecture automatique à une horloge
+  monotone : un recul de l'horloge les allonge d'autant. Aucune donnée en
+  jeu.
+- La relecture automatique n'attend pas les dialogues (Data Folder…,
+  jonction, formulaire de récurrente), et la vue des récurrentes ne garde
+  pas son défilement à la reconstruction.
+- Le message de §3.6 (situation 1) nomme `data.json` même quand c'est une
+  archive qui vient d'une version plus récente.
 
 ---
 
