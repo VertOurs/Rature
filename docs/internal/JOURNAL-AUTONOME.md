@@ -9,7 +9,8 @@ le fichier est retiré.
 ## 1. Reprise
 
 - Étape en cours : A7 (facultative : test de fumée sur émulateur) : job
-  vert, relecture à traiter. A1 à A6 sont FAITES
+  vert, relecture traitée, CI des corrections à lire. A1 à A6 sont
+  FAITES
 - Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
   `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
   vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
@@ -802,8 +803,13 @@ trois règles) :
     developer.android.com. Ces trois outils y sont annoncés comme
     dépréciés au profit d'une commande `android` ; ils restent
     documentés et sont ceux que l'image du runner fournit
-  - image `ubuntu-24.04` du runner : outils en ligne de commande 12.0,
-    ni émulateur ni image système préinstallés, `gh` 2.106.0
+  - image du runner : le readme lu est celui d'`ubuntu-24.04` (outils en
+    ligne de commande 12.0, ni émulateur ni image système préinstallés,
+    `gh` 2.106.0), mais le job a tourné sur `ubuntu-26.04` (version
+    20261129.15.1, lue dans le journal du job) : `ubuntu-latest` a
+    changé. Ces faits ne valent donc pas strictement pour l'image
+    employée ; la preuve est l'exécution elle-même, où chaque outil a
+    répondu
   - **non vérifié sur la source officielle** : KVM sur les runners
     standard (github.blog et docs.github.com sont hors du réseau de la
     session). La règle udev vient du README d'une action tierce, lue
@@ -828,9 +834,54 @@ trois règles) :
     tentative ; à la première, le job `ui` a encore échoué à
     l'installation du SDK GNOME, avant tout test (`Failed to update
     org.gnome.Sdk: Invalid cross-device link`), relancé une fois
+  - Troisième exécution (`2bf31f4`, 47407220231) : **verte** aussi, job
+    `smoke` en 1 min 19 (installation de l'émulateur et de l'image :
+    30 secondes ; démarrage : 28 secondes ; script : 12 secondes).
+    `ci.yml` vert du premier coup (47407220182)
 - Documents : `docs/ARCHITECTURE.md`, `CONTRIBUTING.md`
 - Commits : `71209bd` (script et tests), `fc4253d` (job), `e0d6de2`,
-  `bc592ff`, `29116a7` (documents)
+  `bc592ff`, `29116a7` (documents). `e0d6de2` et `bc592ff` portent
+  chacun un petit ajout hors de leur sujet (`-accel-check`,
+  `-list-avds`) : déjà poussés, ils restent tels quels
+- **Relecture indépendante** (sous-agent, diff `36674d4..29116a7`) :
+  aucun bloquant ; le test prouve ce que la fiche demande et ne peut pas
+  passer à tort. Quatre points à corriger, tous traités :
+  - la sortie du script n'apparaissait qu'à la fin (Python met en tampon
+    quand la sortie n'est pas un terminal) : `python -u` (`cd54c7d`)
+  - un `uiautomator dump` qui échoue sans code d'erreur laisse le
+    fichier du précédent : le script aurait pu lire un écran disparu.
+    Le fichier est supprimé avant chaque lecture, et un test le prouve
+    (`b3da9b8`)
+  - l'image Android 14 n'était pas justifiée : commentaire dans le
+    workflow, liste des images affichée dans le journal du job
+    (`c3fb5f8`), décision 44
+  - l'image du runner notée ici était fausse : corrigé ci-dessus
+- Détails de la relecture, traités : `Use This Folder` lié par un test
+  au texte de `view.py`, et les options d'`adb` (`check`, `timeout`)
+  vérifiées (`73e0886`) ; valeurs par défaut inutiles retirées
+  (`2e75648`) ; la docstring du script renvoie à `docs/ARCHITECTURE.md`,
+  l'ADR 0011 ne parlant pas du test (`8d5cce6`) ; installation de l'APK
+  bornée et journaux affichés aussi quand le job est annulé (`0b4bebf` ;
+  que `cancelled()` soit vrai à la limite de temps du job n'a pas pu
+  être vérifié, docs.github.com étant hors du réseau) ; commentaires du
+  workflow (`8512c34`). La suite du compagnon passe à 196 tests
+- Détails notés, non traités :
+  - le test lancé entre 04:00 et l'heure où l'émulateur croit être
+    pourrait tomber sur un passage de jour : le fichier d'exemple est
+    écrit avec l'horloge du runner, l'application lit celle de
+    l'émulateur. Les deux sont à l'heure dans la CI ; à 04:00 pile, la
+    tâche de la veille passerait aux reports et le test échouerait à
+    tort, une relance suffirait
+  - le script touche le bouton sans attendre que le champ porte le
+    chemin saisi. Les deux exécutions vertes n'ont pas montré de course ;
+    la valeur du champ dans le `dump` n'a pas été observée, donc rien
+    n'est codé à l'aveugle
+  - une erreur d'`adb` hors de la lecture de l'écran (push, appops)
+    donne une trace Python plutôt qu'un message : le job échoue quand
+    même, et la trace dit quelle commande
+  - les révisions de l'émulateur et de l'image ne sont pas figées
+    (`sdkmanager` prend les dernières), et l'appareil est créé sans
+    `--device` : le profil par défaut d'`avdmanager`
 
 **DÉCISIONS À VALIDER**
 
@@ -841,15 +892,28 @@ trois règles) :
     à chaque exécution, comme `flet build` télécharge Flutter : rien
     n'entre dans les listes de dépendances du dépôt. Option écartée :
     l'action `reactivecircus/android-emulator-runner`, plus courte à
-    écrire
+    écrire. À savoir : `yes | sdkmanager --licenses` accepte toutes les
+    licences du SDK Android au nom du job, comme le fait déjà
+    `flet build --yes` dans le job `apk`
 42. **Le test pilote l'interface par les textes anglais** donnés à
     l'accessibilité (`Use This Folder`, la tâche). Il casse si ces
     textes changent : c'est voulu, ils sont dans la spécification.
     Option écartée : écrire le réglage du dossier dans le stockage privé
     de l'application, ce qui demande les droits root
-43. **Le job `smoke` tourne à chaque push** qui touche au compagnon,
-    après la construction de l'APK (moins de deux minutes de plus).
-    Option écartée : ne le lancer qu'à la main
+43. **Le job `smoke` tourne à chaque exécution du workflow**, après la
+    construction de l'APK (moins de deux minutes de plus). Sur une PR,
+    le filtre `paths` regarde tout le diff de la PR : dès qu'elle touche
+    au compagnon, chaque push relance le workflow entier (environ
+    10 minutes), même pour un document. Option écartée : ne le lancer
+    qu'à la main
+44. **L'émulateur est un Android 14** (`system-images;android-34;
+    default;x86_64`, sans les services Google). Toute version depuis le
+    minimum de l'APK (Android 11) ferait l'affaire ; celle-ci est celle
+    sur laquelle le job a été prouvé. La liste des images n'a pas pu
+    être lue pendant la session (`dl.google.com` est hors du réseau) :
+    le job l'affiche désormais dans son journal. Option écartée : viser
+    à l'aveugle l'API 36, la cible de l'APK, sans savoir si une image
+    `default` existe pour elle
 
 ### Checklist du test manuel (à compléter d'étape en étape)
 
@@ -953,6 +1017,10 @@ Rien de codé (règle 9 de `CLAUDE.md`).
   `android` qui les remplace, quand l'image du runner la fournira
 - Une clé de test stable pour l'APK de test (secret à créer par VertOurs),
   si désinstaller à chaque essai gêne
+- `persist-credentials: false` sur les `actions/checkout` d'`android.yml`
+  (aucun job n'y pousse) ; à faire du même geste dans `ci.yml`, protégé
+- Faire attendre au test de fumée que le champ porte le chemin saisi,
+  une fois vu ce que `uiautomator dump` montre d'un champ rempli
 
 ## 4. Fin de session
 
