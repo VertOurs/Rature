@@ -13,11 +13,12 @@ ROADMAP.
   les recommandations de la revue : les 25 DÉCISIONS À VALIDER, et la
   limite des archives écrasées acceptée pour `2.4.0`. Mentions « à
   valider » retirées de l'ADR 0010 et de la spec, limite reformulée.
-- Reste : le test sur deux PC avec Filen (checklist de « Revue Fable »),
-  et, de la main de VertOurs, la fiche `CADRAGE-FUSION.md` (protégée en
-  session cloud) : R3, A3, et la phrase de D6 sur les archives. Ensuite
-  fusionner #239, mettre #240 à jour depuis `main` (conflits attendus
-  dans `CHANGELOG.md` et `core/storage.py`), retirer ce journal, `2.4.0`.
+- Fiche `CADRAGE-FUSION.md` mise à jour hors session cloud (R3, A3,
+  section « Validation du 4 décembre 2026 ») ; correctif des archives
+  suivi dans l'issue #242, prévu en `2.4.1`.
+- Reste : fusionner #239, mettre #240 à jour depuis `main` (conflits attendus
+  dans `CHANGELOG.md` et `core/storage.py`), le test sur deux PC avec Filen
+  (checklist de « Revue Fable »), retirer ce journal, `2.4.0`.
 
 ## Étapes
 

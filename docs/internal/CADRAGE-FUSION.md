@@ -1,7 +1,8 @@
 # Cadrage : fusion façon KeePass (chantier 10, suite)
 
 **Statut : validée par VertOurs le 3 décembre 2026, sans changement.
-Additif du soir (A1 à A10) validé le même jour.**
+Additif du soir (A1 à A10) validé le même jour. Décisions de mise en
+œuvre et amendements de R3 et A3 validés le 4 décembre 2026.**
 Chaque décision porte la recommandation retenue. Cette fiche fait foi pour
 l'ADR 0010, la spécification et le code. Elle ne se modifie pas pendant
 une session autonome (`docs/internal/MODE-AUTONOME.md`).
@@ -190,7 +191,9 @@ ci-dessus et l'emportent sur l'annexe en cas d'écart.
   1er janvier 1970 (UTC), comme à la migration.
 - Priorité transmise par un doublon (§2.7.8) : l'item existant prend
   `modified = max(sa date, celle de la tâche)`.
-- `locked` à date égale : non figée.
+- `locked` à date égale : non figée, sauf si les deux versions le sont.
+  Amendé le 4 décembre 2026 : sinon une journée figée se défigerait en
+  fusionnant avec sa propre copie.
 
 ### A4. Demain vers la journée
 - Une trace de Demain posée pendant la journée qui se termine, ou après,
@@ -238,6 +241,21 @@ ci-dessus et l'emportent sur l'annexe en cas d'écart.
   part. Sinon, la fusion effacerait l'item, même entre deux copies
   identiques (relecture d'E2).
 
+## Validation du 4 décembre 2026
+
+Après la revue indépendante de toute la branche (journal, section
+« Revue Fable ») :
+
+- Les décisions prises pendant la mise en œuvre (E2 à E6) sont validées
+  telles que l'ADR 0010 les décrit.
+- R3 et A3 sont amendés (voir A3 et R3).
+- Perte possible dans les archives : deux PC qui passent le même jour
+  avant d'avoir reçu l'archive de l'autre n'en gardent qu'une, et une
+  tâche rayée sur un seul PC peut manquer à l'historique (`data.json`
+  ne perd rien). Acceptée pour `2.4.0`, limite de D6 élargie dans
+  l'ADR. Correctif prévu en `2.4.1` (issue #242) : il changera D6 (copie
+  privée des archives récentes) et passera par un court cadrage.
+
 ---
 
 ## Ce qui ne change pas
@@ -281,6 +299,10 @@ Règles précises tirées des décisions. L'ADR 0010, en anglais, les reprend.
 - Même identifiant des deux côtés : le plus grand `modified` gagne ;
   égalité : le plus petit JSON canonique (clés triées, sans espaces)
   gagne. Fonction symétrique.
+- Tâche du jour à égalité : JSON canonique sans son numéro, puis le plus
+  grand numéro gagne. Amendé le 4 décembre 2026 : le renumérotage ne
+  change pas `modified`, et comparer avec le numéro rendrait la fusion
+  non idempotente (T2).
 - Un élément est retiré si une trace de sa liste a `at >= modified`.
   Une trace dont l'élément a `modified > at` est effacée.
 - Traces de même identifiant et même liste : on garde le plus grand `at`.

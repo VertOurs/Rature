@@ -265,7 +265,7 @@ struck or added that day is then missing from the history; the data file
 itself loses nothing. The window runs from each device's rollover to the
 delivery of the archives, not only "at the same moment". Accepted by
 VertOurs for `2.4.0` on 4 December 2026; a way to close it is noted in
-`docs/internal/ROADMAP.md`. An open Archives or Statistics
+`docs/internal/ROADMAP.md` and tracked in issue #242. An open Archives or Statistics
 window is not refreshed when a merge rewrites an archive: the change shows
 the next time it opens.
 

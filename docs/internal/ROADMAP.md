@@ -789,7 +789,8 @@ Syncthing et pCloud.
   l'historique. La fenêtre va du passage du jour de chaque appareil à la
   livraison des archives, pas seulement « au même moment ». Piste : garder
   dans la copie privée les journées archivées récemment et les fusionner
-  à nouveau avec l'archive du disque à la relecture.
+  à nouveau avec l'archive du disque à la relecture. Prévu en `2.4.1`,
+  issue #242.
 - Appareil resté fermé plus de trois jours avec une liste Demain non
   vide, l'autre utilisé chaque jour : ses tâches préparées peuvent
   réapparaître dans la journée (marge de deux jours des traces de Demain,
