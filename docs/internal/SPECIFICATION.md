@@ -2253,11 +2253,18 @@ suppression.
    ne rend pas toujours un vrai chemin. Choisir un dossier vaut un
    démarrage sur ce dossier (§2.9) : rien n'y est écrit, sauf ce qu'un
    démarrage écrit lui-même, la fusion de la copie privée si elle diffère
-   du fichier et la sauvegarde avant migration (§2.7.10)
+   du fichier et la sauvegarde avant migration (§2.7.10). Le choix est
+   retenu même quand le dossier ne s'ouvre pas : le message bloquant
+   prend alors la suite, le temps que l'outil de synchronisation apporte
+   les données. Un champ vide ne choisit rien ; un chemin qui n'est pas
+   absolu vaut un dossier inaccessible. `Use This Folder` sur le dossier
+   déjà ouvert ramène aux vues sans rien relancer
 3. **Message bloquant.** Les situations 1, 2 et 4 de §3.6, avec leurs
    titres et leurs détails, et deux boutons : `Try Again`, qui relit sans
    rien écrire, et `Choose a Folder…`. Aucune sortie qui écrit, et pas de
-   fermeture de l'application (§2.10)
+   fermeture de l'application (§2.10). Au retour au premier plan, le
+   compagnon réessaie de lui-même, comme `Try Again` ; la relecture des
+   5 secondes, elle, ne tourne pas derrière ce message
 4. **Les vues.** Une barre de navigation en bas, `Day` et `Reserve`
 
 **En-tête des vues.** Le titre, puis à droite un menu (`Main menu`) dont la
