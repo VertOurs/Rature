@@ -8,8 +8,8 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A7 (facultative : test de fumée sur émulateur). A1 à
-  A6 sont FAITES
+- Étape en cours : A7 (facultative : test de fumée sur émulateur) : job
+  vert, relecture à traiter. A1 à A6 sont FAITES
 - Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
   `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
   vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
@@ -772,6 +772,85 @@ trois règles) :
     Jour. Option écartée : garder le bouton dans les deux vues. Écrit
     dans §3.18
 
+### A7. Test de fumée sur émulateur (facultative) : en cours
+
+- `android/smoke.py` : une boîte noire, par `adb`, sans droits root et
+  sans code de test dans l'APK. Le script écrit un `data.json` avec le
+  `core` du bureau (une tâche, « call the plumber »), le pousse dans le
+  stockage partagé de l'émulateur (`/storage/emulated/0/Rature`), accorde
+  « Accès à tous les fichiers », lance l'application, saisit le dossier
+  comme le ferait un utilisateur, touche `Use This Folder` et attend la
+  tâche à l'écran. Il lit l'écran avec `uiautomator dump`, par les textes
+  que Flutter donne à l'accessibilité
+- Job `smoke` de `.github/workflows/android.yml`, après `apk` : il
+  télécharge l'APK de l'exécution (`gh run download`), installe
+  l'émulateur et une image Android 14 (`system-images;android-34;
+  default;x86_64`) avec `sdkmanager`, crée l'appareil, le démarre sans
+  fenêtre, installe l'APK et lance le script
+- Ce que cela prouve, et qu'aucun test sur un ordinateur ne prouvait : le
+  Python embarqué démarre sur Android, la permission est lue comme
+  accordée, le choix du dossier passe, et `core` lit un vrai fichier du
+  stockage partagé. Ce que cela ne prouve pas : l'écriture (aucun geste
+  n'est fait), un téléphone ARM, le rendu, l'outil de synchro
+- Faits vérifiés le 4 décembre 2026 sur les sources officielles :
+  - `adb shell appops set --uid PACKAGE_NAME MANAGE_EXTERNAL_STORAGE
+    allow` : developer.android.com, « Manage all files », section de
+    test
+  - options de l'émulateur (`-no-window`, `-no-audio`, `-no-boot-anim`,
+    `-no-snapshot`, `-gpu swiftshader_indirect`), syntaxe de
+    `avdmanager create avd -n … -k …` et de `sdkmanager` :
+    developer.android.com. Ces trois outils y sont annoncés comme
+    dépréciés au profit d'une commande `android` ; ils restent
+    documentés et sont ceux que l'image du runner fournit
+  - image `ubuntu-24.04` du runner : outils en ligne de commande 12.0,
+    ni émulateur ni image système préinstallés, `gh` 2.106.0
+  - **non vérifié sur la source officielle** : KVM sur les runners
+    standard (github.blog et docs.github.com sont hors du réseau de la
+    session). La règle udev vient du README d'une action tierce, lue
+    mais non utilisée. La preuve est dans l'exécution : « KVM (version
+    12) is installed and usable »
+- Tests du script (`android/tests/test_smoke.py`) contre un double
+  d'`adb` : lecture d'un écran, attente bornée qui dit ce que l'écran
+  montre, ordre des gestes. La suite du compagnon passe à 194 tests, le
+  script compris dans les 100 % de branches
+- **CI** :
+  - Premier essai (`fc4253d`, exécution 47396638207) : l'émulateur n'est
+    jamais apparu, `adb wait-for-device` a attendu jusqu'à la limite de
+    30 minutes du job, annulé sans journal de l'émulateur. Deux
+    corrections : attentes bornées et journal affiché en cas d'échec
+    (`e0d6de2`), appareil créé là où l'émulateur le cherche
+    (`ANDROID_AVD_HOME`, `bc592ff`)
+  - Deuxième essai (`29116a7`, exécution 47404090850) : **vert**.
+    Émulateur démarré en 28 secondes, APK installé, script en
+    14 secondes : « the Day view shows 'call the plumber': core read the
+    data file ». Job entier : 1 min 44
+  - `ci.yml` sur `29116a7` (exécution 47404090789) : vert à la deuxième
+    tentative ; à la première, le job `ui` a encore échoué à
+    l'installation du SDK GNOME, avant tout test (`Failed to update
+    org.gnome.Sdk: Invalid cross-device link`), relancé une fois
+- Documents : `docs/ARCHITECTURE.md`, `CONTRIBUTING.md`
+- Commits : `71209bd` (script et tests), `fc4253d` (job), `e0d6de2`,
+  `bc592ff`, `29116a7` (documents)
+
+**DÉCISIONS À VALIDER**
+
+41. **Aucune action tierce pour l'émulateur.** Le job n'emploie que les
+    outils du SDK Android déjà sur le runner, et `gh` pour reprendre
+    l'APK : ajouter une action serait une dépendance de plus (règle 6 de
+    `CLAUDE.md`). `sdkmanager` télécharge l'émulateur et l'image système
+    à chaque exécution, comme `flet build` télécharge Flutter : rien
+    n'entre dans les listes de dépendances du dépôt. Option écartée :
+    l'action `reactivecircus/android-emulator-runner`, plus courte à
+    écrire
+42. **Le test pilote l'interface par les textes anglais** donnés à
+    l'accessibilité (`Use This Folder`, la tâche). Il casse si ces
+    textes changent : c'est voulu, ils sont dans la spécification.
+    Option écartée : écrire le réglage du dossier dans le stockage privé
+    de l'application, ce qui demande les droits root
+43. **Le job `smoke` tourne à chaque push** qui touche au compagnon,
+    après la construction de l'APK (moins de deux minutes de plus).
+    Option écartée : ne le lancer qu'à la main
+
 ### Checklist du test manuel (à compléter d'étape en étape)
 
 Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
@@ -867,6 +946,11 @@ Rien de codé (règle 9 de `CLAUDE.md`).
 - Un APK par architecture pour la version publiée (décision à valider 22)
 - `retention-days` sur l'artefact de l'APK : 65 Mo gardés 90 jours à
   chaque exécution, comme le bundle du job `flatpak` de `ci.yml`
+- Faire faire un geste au test de fumée (ajouter une tâche, puis relire
+  `data.json` par `adb`) : il prouverait l'écriture atomique dans le
+  stockage partagé d'Android, que seule la checklist manuelle couvre
+- Passer de `sdkmanager`, `avdmanager` et `emulator` à la commande
+  `android` qui les remplace, quand l'image du runner la fournira
 - Une clé de test stable pour l'APK de test (secret à créer par VertOurs),
   si désinstaller à chaque essai gêne
 
