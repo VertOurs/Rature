@@ -70,7 +70,7 @@ def test_roll_over_when_not_due_raises() -> None:
 
 def test_roll_over_returns_the_old_day_and_starts_a_fresh_one() -> None:
     session = session_on(D24)
-    session.add("something")
+    session.add("something", now=STAMP)
     old = session.roll_over(NEXT_MORNING)
     assert old.date == D24
     assert session.day.date == D25
@@ -80,7 +80,7 @@ def test_roll_over_returns_the_old_day_and_starts_a_fresh_one() -> None:
 
 def test_roll_over_moves_the_deletion_journal_with_the_old_day() -> None:
     session = session_on(D24)
-    gone = session.add("gone")
+    gone = session.add("gone", now=STAMP)
     session.delete(gone.id, now=STAMP)
     old = session.roll_over(NEXT_MORNING)
     assert len(old.deletions) == 1
@@ -89,8 +89,8 @@ def test_roll_over_moves_the_deletion_journal_with_the_old_day() -> None:
 
 def test_an_unfinished_reserve_task_returns_by_source_id() -> None:
     session = session_on(D24)
-    origin = session.add_to_reserve("groceries", today=date(2026, 8, 18))
-    session.draw_from_reserve(origin.id)
+    origin = session.add_to_reserve("groceries", today=date(2026, 8, 18), now=STAMP)
+    session.draw_from_reserve(origin.id, now=STAMP)
     session.roll_over(NEXT_MORNING)
     (back,) = session.reserve
     assert (back.id, back.text, back.created) == (
@@ -102,19 +102,19 @@ def test_an_unfinished_reserve_task_returns_by_source_id() -> None:
 
 def test_a_renamed_reserve_task_returns_with_the_new_text() -> None:
     session = session_on(D24)
-    origin = session.add_to_reserve("old name", today=date(2026, 8, 18))
-    task = session.draw_from_reserve(origin.id)
-    session.rename(task.id, "new name")
+    origin = session.add_to_reserve("old name", today=date(2026, 8, 18), now=STAMP)
+    task = session.draw_from_reserve(origin.id, now=STAMP)
+    session.rename(task.id, "new name", now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert (session.reserve[0].id, session.reserve[0].text) == (origin.id, "new name")
 
 
 def test_source_created_survives_reserve_day_reserve_day() -> None:
     session = session_on(D24)
-    origin = session.add_to_reserve("errand", today=date(2026, 8, 10))
-    session.draw_from_reserve(origin.id)
+    origin = session.add_to_reserve("errand", today=date(2026, 8, 10), now=STAMP)
+    session.draw_from_reserve(origin.id, now=STAMP)
     session.roll_over(NEXT_MORNING)
-    again = session.draw_from_reserve(session.reserve[0].id)
+    again = session.draw_from_reserve(session.reserve[0].id, now=STAMP)
     assert again.source.created == date(2026, 8, 10)
     session.roll_over(datetime(2026, 8, 26, 9, 0))
     assert session.reserve[0].created == date(2026, 8, 10)
@@ -122,9 +122,9 @@ def test_source_created_survives_reserve_day_reserve_day() -> None:
 
 def test_step_2_does_not_dedup_against_a_matching_day_task() -> None:
     session = session_on(D24)
-    origin = session.add_to_reserve("shared text", today=date(2026, 8, 1))
-    session.draw_from_reserve(origin.id)
-    session.add("shared text")
+    origin = session.add_to_reserve("shared text", today=date(2026, 8, 1), now=STAMP)
+    session.draw_from_reserve(origin.id, now=STAMP)
+    session.add("shared text", now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [item.id for item in session.reserve] == [origin.id]
 
@@ -133,15 +133,15 @@ def test_rollover_appends_reserve_tasks_then_day_tasks_in_day_order() -> None:
     # SPECIFICATION.md §2.5: two groups at the end of the reserve, step 2
     # then step 3, each in the day list's order, reorders included.
     session = session_on(D24)
-    kept = session.add_to_reserve("kept", today=date(2026, 8, 1))
-    first = session.add_to_reserve("drawn first", today=date(2026, 8, 2))
-    second = session.add_to_reserve("drawn second", today=date(2026, 8, 3))
-    day_a = session.add("day a")
-    drawn_first = session.draw_from_reserve(first.id)
-    day_b = session.add("day b")
-    drawn_second = session.draw_from_reserve(second.id)
-    session.move_before(drawn_second.id, drawn_first.id)
-    session.move_before(day_b.id, day_a.id)
+    kept = session.add_to_reserve("kept", today=date(2026, 8, 1), now=STAMP)
+    first = session.add_to_reserve("drawn first", today=date(2026, 8, 2), now=STAMP)
+    second = session.add_to_reserve("drawn second", today=date(2026, 8, 3), now=STAMP)
+    day_a = session.add("day a", now=STAMP)
+    drawn_first = session.draw_from_reserve(first.id, now=STAMP)
+    day_b = session.add("day b", now=STAMP)
+    drawn_second = session.draw_from_reserve(second.id, now=STAMP)
+    session.move_before(drawn_second.id, drawn_first.id, now=STAMP)
+    session.move_before(day_b.id, day_a.id, now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [item.text for item in session.reserve] == [
         kept.text,
@@ -154,7 +154,7 @@ def test_rollover_appends_reserve_tasks_then_day_tasks_in_day_order() -> None:
 
 def test_an_unfinished_day_task_goes_to_the_reserve_verbatim() -> None:
     session = session_on(D24)
-    session.add("  buy milk  ")
+    session.add("  buy milk  ", now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [item.text for item in session.reserve] == ["  buy milk  "]
     assert session.reserve[0].created == D25
@@ -162,8 +162,8 @@ def test_an_unfinished_day_task_goes_to_the_reserve_verbatim() -> None:
 
 def test_day_tasks_are_deduped_on_trimmed_casefolded_text() -> None:
     session = session_on(D24)
-    session.add("Café")
-    session.add("  café ")
+    session.add("Café", now=STAMP)
+    session.add("  café ", now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [item.text for item in session.reserve] == ["Café"]
 
@@ -172,15 +172,15 @@ def test_day_task_dedup_against_an_existing_reserve_entry() -> None:
     session = session_on(
         D24, reserve=[ReserveItem(text="buy milk", created=date(2026, 8, 1))]
     )
-    session.add("Buy Milk")
+    session.add("Buy Milk", now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert len(session.reserve) == 1
 
 
 def test_internal_spaces_are_not_normalised_for_the_dedup() -> None:
     session = session_on(D24)
-    session.add("a  b")
-    session.add("a b")
+    session.add("a  b", now=STAMP)
+    session.add("a b", now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert len(session.reserve) == 2
 
@@ -197,7 +197,7 @@ def test_an_unfinished_recurring_task_is_not_carried_to_the_reserve() -> None:
 
 def test_a_struck_task_is_not_carried_to_the_reserve() -> None:
     session = session_on(D24)
-    task = session.add("done deal")
+    task = session.add("done deal", now=STAMP)
     session.strike(task.id, now=STAMP)
     old = session.roll_over(NEXT_MORNING)
     assert session.reserve == []
@@ -206,8 +206,8 @@ def test_a_struck_task_is_not_carried_to_the_reserve() -> None:
 
 def test_a_deleted_reserve_task_does_not_return_to_the_reserve() -> None:
     session = session_on(D24)
-    origin = session.add_to_reserve("regret", today=date(2026, 8, 18))
-    task = session.draw_from_reserve(origin.id)
+    origin = session.add_to_reserve("regret", today=date(2026, 8, 18), now=STAMP)
+    task = session.draw_from_reserve(origin.id, now=STAMP)
     session.delete(task.id, now=STAMP)
     old = session.roll_over(NEXT_MORNING)
     assert session.reserve == []
@@ -216,8 +216,8 @@ def test_a_deleted_reserve_task_does_not_return_to_the_reserve() -> None:
 
 def test_a_deleted_day_task_does_not_go_to_the_reserve() -> None:
     session = session_on(D24)
-    session.add("keep me")
-    gone = session.add("delete me")
+    session.add("keep me", now=STAMP)
+    gone = session.add("delete me", now=STAMP)
     session.delete(gone.id, now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [item.text for item in session.reserve] == ["keep me"]
@@ -226,15 +226,15 @@ def test_a_deleted_day_task_does_not_go_to_the_reserve() -> None:
 def test_the_counter_restarts_at_one() -> None:
     session = session_on(D24)
     for _ in range(5):
-        session.add("x")
+        session.add("x", now=STAMP)
     session.roll_over(NEXT_MORNING)
-    assert session.add("fresh").num == 1
+    assert session.add("fresh", now=STAMP).num == 1
 
 
 def test_recurring_are_injected_for_the_new_days_weekday() -> None:
     session = session_on(D24)
-    session.add_recurring("is due", [D25.weekday()])
-    session.add_recurring("not due", [(D25.weekday() + 1) % 7])
+    session.add_recurring("is due", [D25.weekday()], now=STAMP)
+    session.add_recurring("not due", [(D25.weekday() + 1) % 7], now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [task.text for task in session.day.tasks] == ["is due"]
     assert session.day.tasks[0].origin == Origin.RECURRING
@@ -245,10 +245,10 @@ def test_recurring_are_injected_for_the_new_days_weekday() -> None:
 
 def test_prepared_tasks_enter_after_the_recurring_ones_in_their_order() -> None:
     session = session_on(D24)
-    session.add_recurring("water plants", [D25.weekday()])
-    first = session.add_to_tomorrow("book the train")
-    second = session.add_to_tomorrow("call the insurance")
-    session.move_tomorrow_before(second.id, first.id)
+    session.add_recurring("water plants", [D25.weekday()], now=STAMP)
+    first = session.add_to_tomorrow("book the train", now=STAMP)
+    second = session.add_to_tomorrow("call the insurance", now=STAMP)
+    session.move_tomorrow_before(second.id, first.id, now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [(t.num, t.text) for t in session.day.tasks] == [
         (1, "water plants"),
@@ -261,9 +261,9 @@ def test_prepared_tasks_enter_after_the_recurring_ones_in_their_order() -> None:
 
 def test_a_prepared_task_keeps_its_id_origin_link_and_priority() -> None:
     session = session_on(D24)
-    item = session.add_to_reserve("someday", today=date(2026, 8, 20))
-    prepared = session.move_reserve_to_tomorrow(item.id)
-    session.set_tomorrow_priority(prepared.id, priority=True)
+    item = session.add_to_reserve("someday", today=date(2026, 8, 20), now=STAMP)
+    prepared = session.move_reserve_to_tomorrow(item.id, now=STAMP)
+    session.set_tomorrow_priority(prepared.id, priority=True, now=STAMP)
     session.roll_over(NEXT_MORNING)
     (task,) = session.day.tasks
     assert (task.id, task.origin, task.source.id, task.source.created) == (
@@ -278,8 +278,8 @@ def test_a_prepared_task_keeps_its_id_origin_link_and_priority() -> None:
 
 def test_prepared_tasks_never_reach_the_old_days_steps() -> None:
     session = session_on(D24)
-    session.add("same text")
-    session.add_to_tomorrow("same text")
+    session.add("same text", now=STAMP)
+    session.add_to_tomorrow("same text", now=STAMP)
     old = session.roll_over(NEXT_MORNING)
     # Step 3 sent the day task to the reserve; the prepared one, identical,
     # entered the new day instead of being dropped as a duplicate.
@@ -291,8 +291,8 @@ def test_prepared_tasks_never_reach_the_old_days_steps() -> None:
 
 def test_a_prepared_reserve_task_left_undone_returns_at_the_next_rollover() -> None:
     session = session_on(D24)
-    item = session.add_to_reserve("someday", today=date(2026, 8, 20))
-    session.move_reserve_to_tomorrow(item.id)
+    item = session.add_to_reserve("someday", today=date(2026, 8, 20), now=STAMP)
+    session.move_reserve_to_tomorrow(item.id, now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert session.reserve == []
     session.roll_over(datetime(2026, 8, 26, 9, 0))
@@ -303,8 +303,8 @@ def test_a_prepared_reserve_task_left_undone_returns_at_the_next_rollover() -> N
 
 def test_a_frozen_day_does_not_stop_the_prepared_list() -> None:
     session = session_on(D24)
-    session.add_to_tomorrow("prepared")
-    session.lock()
+    session.add_to_tomorrow("prepared", now=STAMP)
+    session.lock(now=STAMP)
     session.roll_over(NEXT_MORNING)
     assert [task.text for task in session.day.tasks] == ["prepared"]
     assert not session.day.locked
@@ -312,7 +312,7 @@ def test_a_frozen_day_does_not_stop_the_prepared_list() -> None:
 
 def test_multi_day_lands_the_prepared_list_once_on_the_opening_day() -> None:
     session = session_on(D24)
-    session.add_to_tomorrow("prepared")
+    session.add_to_tomorrow("prepared", now=STAMP)
     session.roll_over(datetime(2026, 8, 29, 9, 0))
     assert session.day.date == date(2026, 8, 29)
     assert [(t.num, t.text) for t in session.day.tasks] == [(1, "prepared")]
@@ -321,7 +321,7 @@ def test_multi_day_lands_the_prepared_list_once_on_the_opening_day() -> None:
 
 def test_multi_day_runs_once_and_lands_on_the_reference_date() -> None:
     session = session_on(D24)
-    session.add("stale task")
+    session.add("stale task", now=STAMP)
     session.roll_over(datetime(2026, 8, 29, 9, 0))
     assert session.day.date == date(2026, 8, 29)
     assert [item.text for item in session.reserve] == ["stale task"]
@@ -329,7 +329,7 @@ def test_multi_day_runs_once_and_lands_on_the_reference_date() -> None:
 
 def test_multi_day_archives_one_file_under_the_old_date(tmp_path: Path) -> None:
     session = session_on(D24)
-    session.add("x")
+    session.add("x", now=STAMP)
     old = session.roll_over(datetime(2026, 8, 29, 9, 0))
     path = archive(old, data_dir=tmp_path)
     assert path.name == "2026-08-24.json"
@@ -338,7 +338,7 @@ def test_multi_day_archives_one_file_under_the_old_date(tmp_path: Path) -> None:
 
 def test_replayed_archive_leaves_a_single_file(tmp_path: Path) -> None:
     session = session_on(D24)
-    session.add("x")
+    session.add("x", now=STAMP)
     old = session.roll_over(NEXT_MORNING)
     archive(old, data_dir=tmp_path)
     archive(old, data_dir=tmp_path)
@@ -393,7 +393,7 @@ def test_rollover_across_a_dst_transition_archives_exactly_one_day(
     # Evening of 2026-10-24 (CEST) to the morning of 2026-10-25 (CET),
     # across the autumn fall-back: one archive, under the old date.
     session = session_on(date(2026, 10, 24))
-    session.add("carry over")
+    session.add("carry over", now=STAMP)
     morning = datetime(2026, 10, 25, 10, 0, tzinfo=PARIS_TZ)
     assert session.rollover_due(morning) is True
     old = session.roll_over(morning)

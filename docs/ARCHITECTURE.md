@@ -19,8 +19,9 @@ belong in `core/`. The reasoning and its consequences are in
 rature/
 ├── src/rature/
 │   ├── core/                   Business logic, zero GTK
-│   │   ├── models.py           Task, ReserveItem, RecurringItem, Deletion
+│   │   ├── models.py           Task, PreparedTask, ReserveItem, RecurringItem, Deletion, Trace
 │   │   ├── session.py          Rules: add, strike, day rollover
+│   │   ├── merge.py            Merge two versions of the data, item by item
 │   │   ├── recurrence.py       Which recurring templates apply on a date
 │   │   ├── storage.py          XDG paths, atomic JSON writes, archiving
 │   │   ├── migrations.py       Version-to-version migration base
@@ -93,6 +94,32 @@ put back at the next rollover.
 Reads and writes no file. Takes and returns objects, and every operation
 that needs the time takes `now`/`today` as a parameter.
 
+The rollover reads no time at all (`roll_over_to`, to a given date): the
+items it creates get identifiers derived by `uuid5` from a fixed namespace,
+the date and their source, and the modification time of that source, so
+that two devices rolling the same data over to the same date produce the
+same items for the merge to recognise. What left the ending day (struck,
+deleted, moved) leaves a trace on the reserve item it would have become.
+The rules are in `docs/adr/0010-merge-across-devices.md`, "A deterministic
+day rollover".
+
+### `core/merge.py`
+Merges two versions of the data, like KeePass: `merge` for the main file,
+`merge_days` for one day, the current one or an archive. Pure: it reads no
+file and no clock, leaves both versions untouched, and gives the same
+result whichever comes first. Each item keeps its latest version unless a
+trace of its list is at least as recent; each list keeps the order of the
+version reordered last; duplicate task numbers are renumbered. A version
+of an older date is first rolled over to the other's date with
+`Session.roll_over_to`; the day it ends comes back with the result, for
+the caller to archive. `purged` drops the file-level traces older than 30
+days before the day's date. The rules are in
+`docs/adr/0010-merge-across-devices.md`; the tests check symmetry,
+idempotence and convergence on random gestures from fixed seeds. For
+`App`'s technical log, `changes` counts what a merge changed, item by item,
+and `latest_time` gives the latest time a version holds, to note a device
+clock set in the future.
+
 ### `core/storage.py`
 XDG paths, reading, atomic writing, archiving. The atomic-write procedure,
 directory `fsync` included, is in
@@ -103,6 +130,14 @@ by reading file names only: it opens no content and cannot fail on a
 damaged archive (a name shaped like a date but impossible, such as
 `2026-02-30.json`, is skipped). `load_archive` reads, migrates and returns
 a `Day`, letting the error propagate if the file is unreadable.
+`archived_day` does the same for the merge before an archive is rewritten,
+backup of an older format included, and `set_archive_aside` renames one that
+does not load.
+
+`keep_private_copy`, `read_private_copy` and `forget_private_copy` handle the
+private copy (ADR 0010): `private-copy.json` in `xdg_state_dir()`, holding the
+data folder's path, the time of the write and the data, written atomically
+with mode `0o600`, its data migrated on reading like the main file's.
 
 When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
@@ -122,9 +157,17 @@ real data, is far riskier. Version 2 adds `every_other_week_from` to each
 recurring template, `null` for all of them on migration. Version 3 adds
 `priority` to each task, deletion entry and reserve item, `false` for all of
 them. Version 4 adds the `tomorrow` list to the main file, empty on
-migration. Archive files go through the same chain; they carry no
-`recurring`, `reserve` or `tomorrow` key, so only their tasks and deletion
-entries change, and version 4 only bumps their number.
+migration. Version 5 adds what the merge across devices needs
+(`docs/adr/0010-merge-across-devices.md`): `modified` on every task,
+prepared task, reserve item and template, the day's `removed`,
+`order_modified` and `locked_modified`, and in the main file
+`reserve_order_modified` and `tomorrow_order_modified`. Every time it adds
+is 1 January 1970, UTC, written as fixed text, and every trace list is
+empty: two devices migrating the same file get the same bytes. Archive
+files go through the same chain; they carry no `recurring`, `reserve` or
+`tomorrow` key, so only their tasks and deletion entries change, version 4
+only bumps their number, and version 5 adds the day's fields and each
+task's `modified`.
 
 ### `core/app.py`
 `App` coordinates a `Session` with `storage` behind a single injectable
@@ -162,9 +205,17 @@ A per-mutation wrapper over `Session` (`add`, `strike`, `delete`,
 `move_before`, `add_to_reserve`, ...) goes through `App._gesture`, which reads
 the main file again, applies the gesture once and saves. `now`/`today` come
 from `clock`. A file whose SHA-256 fingerprint changed since the last read or
-write counts as a load: the fresh data replaces memory, with a rollover if its
-date is past, and `take_reloaded` tells the interface to rebuild its views. An
-unchanged file leaves memory alone. A gesture that no longer applies to fresh
+write is merged with memory (`core/merge.py`, ADR 0010): the result is written
+at once if it differs from the file, as data, not bytes, pending archives
+first, and `take_reloaded` tells the interface to rebuild its views. A merge
+equal to the file writes nothing, so two open devices settle after one
+exchange. A merge write that fails keeps the merge in memory, sets
+`write_failed` like a gesture's failed write, and is tried again at the next
+read. Each merge that changes something logs its counts at `INFO`, never a
+text. Writing an archive that already exists merges it first; one that does
+not load is renamed aside, never overwritten, and one from a newer version
+stops the write like the main file. An unchanged file leaves memory
+alone. A gesture that no longer applies to fresh
 data raises `GestureRefusedError` and leaves memory exactly as read, nothing
 written. On unchanged data, business errors (`LockedError`, `KeyError`,
 `ValueError`) propagate as-is; `App` does not swallow them. A save that fails
@@ -180,11 +231,22 @@ The one exception is a folder out of reach, whose way out is another folder:
 there the window is left behind as Quit would leave it, and the chosen folder
 opens through a new `App`, as at startup.
 
-When the window regains focus, `App.catch_up` reads the file again and detects
-a due rollover, in memory. An unchanged file with no rollover rebuilds nothing.
-While a row's menu or rename is open, the catch-up waits for it to close, and
-so does the timer, so that no row is destroyed under the user's hands (ADR 0007,
-"Withdrawal").
+After every successful write, `App` keeps a private copy of what it wrote
+(`storage.keep_private_copy`, in `$XDG_STATE_HOME/rature/`, never synced). At
+startup, `App.open` merges it with the data file it loaded, when the copy
+belongs to the same folder and is at most 30 days older than the file's day:
+a change the sync tool overwrote while Rature was closed comes back. Joining
+a folder removes the copy.
+
+When the window regains focus, `App.catch_up` reads the file again, merges
+it, and detects a due rollover, in memory. An unchanged file with no rollover
+rebuilds nothing. Every 5 seconds, focused or not, the window's timer calls
+`App.poll`, the same read with 30 seconds of patience for a file the sync
+tool is still writing (ADR 0010, "Automatic re-read").
+While a row's menu or rename is open, the catch-up waits for it to close, so
+that no row is destroyed under the user's hands (ADR 0007, "Withdrawal"). The
+timer skips its tick instead, as during a drag or behind a read-failure
+message, and the next tick reads.
 
 The data folder is the default one or a folder the user chose
 (`SPECIFICATION.md` §2.9, §3.17, ADR 0009), kept in the `data-folder`
@@ -198,14 +260,15 @@ or deletes them.
 Joining a folder goes through two steps, so that the dialog says what will
 happen before anything is written. `App.examine(folder)` writes nothing and
 returns a `FolderPreview`: what the folder holds, the name the local
-`data.json` will be set aside under, and where local archives will stay; a
+`data.json` will be copied under, and where local archives will stay; a
 folder that cannot be joined raises `JoinRefusedError` with its reason,
 the current folder included (`os.path.samefile`, since the portal hands out its
 own path). `App.join(preview)` reads the previous folder again, like a
 gesture, then examines the folder once more at the moment of the preview:
 anything different raises `FolderChangedError` with the new preview or the
 refusal, nothing written. A folder with a `data.json` is loaded from the
-bytes just examined, and the local file is set aside; a folder without one
+bytes just examined, and the local file is copied aside, never renamed:
+the previous folder may be synchronised too (issue #235); a folder without one
 receives memory, and the archives if it has no `archive/`. `has_local_data`
 tells a first launch before any gesture apart, where the dialog offers an
 empty day rather than a copy. With no `App` at all, a chosen folder out of
@@ -255,27 +318,38 @@ chose (`SPECIFICATION.md` §3.17).
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "date": "2026-08-24",
   "counter": 12,
   "locked": false,
+  "order_modified": "2026-08-24T08:10:00.250000+00:00",
+  "locked_modified": "1970-01-01T00:00:00+00:00",
   "tasks": [
     {"id": "uuid", "num": 1, "text": "...", "done": true,
      "done_at": "2026-08-24T14:32:07+02:00",
      "origin": "day|reserve|recurring",
      "source_id": null, "source_created": null, "template_id": null,
-     "priority": false}
+     "priority": false, "modified": "2026-08-24T12:32:07.125000+00:00"}
   ],
   "reserve": [
-    {"id": "uuid", "text": "...", "created": "2026-08-20", "priority": false}
+    {"id": "uuid", "text": "...", "created": "2026-08-20", "priority": false,
+     "modified": "2026-08-20T17:02:11.500000+00:00"}
   ],
+  "reserve_order_modified": "1970-01-01T00:00:00+00:00",
   "tomorrow": [
     {"id": "uuid", "text": "...", "origin": "day|reserve",
-     "source_id": null, "source_created": null, "priority": false}
+     "source_id": null, "source_created": null, "priority": false,
+     "modified": "2026-08-24T15:00:42.000750+00:00"}
   ],
+  "tomorrow_order_modified": "1970-01-01T00:00:00+00:00",
   "recurring": [
     {"id": "uuid", "text": "...", "weekdays": [0,1,2,3,4],
-     "every_other_week_from": null}
+     "every_other_week_from": null,
+     "modified": "1970-01-01T00:00:00+00:00"}
+  ],
+  "removed": [
+    {"id": "uuid", "list": "day|reserve|tomorrow|recurring",
+     "at": "2026-08-24T09:15:00+00:00"}
   ],
   "deletions": [
     {"id": "uuid", "num": 4, "text": "...", "origin": "day", "index": 1,
@@ -298,10 +372,13 @@ Task fields:
 | `source_created` | `created` date of the originating reserve item, copied at draw time, `null` otherwise. Read back at rollover to restore the item with its original date. Same constraint as `source_id` |
 | `template_id` | uuid of the originating recurring template, `null` otherwise |
 | `priority` | a visual marker only, never an order or a number. Reserve items carry it too, and it moves with the task through draws, send-backs and the rollover, see `SPECIFICATION.md` §2.5 and §2.7.8 |
+| `modified` | when the task last changed, in UTC to the microsecond. Reserve items, prepared tasks and recurring templates carry it too. The merge across devices keeps the most recent version of an item (`docs/adr/0010-merge-across-devices.md`) |
 
 A `deletions` entry adds two fields to the task fields of the same name
 (`id`, `num`, `text`, `origin`, `source_id`, `source_created`,
-`template_id`, plus `deleted_at`):
+`template_id`, plus `deleted_at`). It has no `modified`: its `deleted_at`
+is the trace of the deletion, and undoing it dates the restored task after
+it:
 
 | Field | Role |
 |---|---|
@@ -327,8 +404,20 @@ alternation across 53-week years, see `SPECIFICATION.md` §2.7.7. Only
 `core/recurrence.py` knows that rule; `App` computes the Monday from the
 reference date, the interface only sends a `Cadence`.
 
+`removed` holds the traces of the items that left a list, each naming
+its list, so that a merge never brings a removed item back. The day's
+keys sit at the top level of the main file, so the day's own traces and
+those of the reserve, Tomorrow and the templates share this one list; an
+archive holds the day's traces only. `order_modified`,
+`reserve_order_modified` and `tomorrow_order_modified` record the last
+real reorder of each list, `locked_modified` the last real freeze or
+unfreeze. The traces and the deletion journal are written by time,
+whatever their order in memory. All the rules are in
+`docs/adr/0010-merge-across-devices.md`.
+
 `done_at` and `deleted_at` always carry their UTC offset, see
-`SPECIFICATION.md` §2.7.6. The `created` field of reserve items and the
+`SPECIFICATION.md` §2.7.6. `modified`, `at` and the list times are
+always written in UTC. The `created` field of reserve items and the
 `source_created` field of tasks stay plain dates, no time.
 
 `deletions` is the deletion journal of `SPECIFICATION.md` §2.2. It keeps

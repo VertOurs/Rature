@@ -15,10 +15,18 @@ import logging
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from rature.core import export, recurrence, search, stats, storage
+from rature.core.merge import (
+    TRACE_DAYS,
+    changes,
+    latest_time,
+    merge,
+    merge_days,
+    purged,
+)
 from rature.core.migrations import FutureVersionError
 from rature.core.models import PreparedTask, RecurringItem, ReserveItem, Task
 
@@ -32,6 +40,14 @@ from rature.core.session import Day, LockedError, Session, reference_date
 from rature.core.storage import Store
 
 _logger = logging.getLogger(__name__)
+
+# docs/adr/0010, "A modification time per item": how far in this device's
+# future a time can be before the technical log notes it.
+_CLOCK_TOLERANCE = timedelta(minutes=5)
+
+# docs/adr/0010, "Automatic re-read": how long the timer keeps quiet about
+# a file it cannot read, the time for the sync tool to finish writing it.
+_QUIET_READ_FAILURE = timedelta(seconds=30)
 
 
 class StartupOutcome(enum.Enum):
@@ -73,7 +89,8 @@ class GestureRefusedError(Exception):
     """A gesture no longer applies to data that changed elsewhere (§2.9).
 
     Expected, not a bug: not a LockedError, KeyError or ValueError, which the
-    interface treats as one (§3.6). Nothing was written.
+    interface treats as one (§3.6). The gesture was not written; the merge
+    of the fresh data may have been (docs/adr/0010).
     """
 
 
@@ -109,7 +126,7 @@ class FolderPreview:
     has_data: bool
     has_archive: bool
     other_files: bool
-    # Where the local data.json will go, None when nothing is set aside.
+    # Where the local data.json will be copied, None when nothing is set aside.
     set_aside_as: Path | None
     # The previous folder, when local archives will stay there.
     archives_stay_in: Path | None
@@ -216,6 +233,26 @@ def _parse(content: bytes, data_dir: Path) -> Store:
         raise DataFileUnreadableError(path) from error
 
 
+def _write_archive(day: Day, data_dir: Path, *, create_data_dir: bool) -> None:
+    """Write day's archive, merged with the one already there (docs/adr/0010).
+
+    The other device may have archived the same day. One that does not
+    load is renamed out of the way first: it cannot be merged, and is not
+    lost either. One from a newer version raises FutureVersionError, like
+    the main file: never written over (SPECIFICATION.md §2.9). Raises
+    OSError for a folder or file it cannot reach.
+    """
+    try:
+        earlier = storage.archived_day(day.date, data_dir=data_dir)
+    except (ValueError, KeyError, TypeError):
+        aside = storage.set_archive_aside(day.date, data_dir=data_dir)
+        _logger.warning("set an archive that does not load aside: %s", aside)
+        earlier = None
+    if earlier is not None:
+        day = merge_days(earlier, day)
+    storage.archive(day, data_dir=data_dir, create_data_dir=create_data_dir)
+
+
 def _check_reachable(data_dir: Path) -> None:
     # SPECIFICATION.md §3.6 situation 2: a chosen folder that is gone or
     # refuses access, the portal's access removed included.
@@ -262,7 +299,12 @@ class App:
         self._fingerprint: str | None = None
         # A write failed and its change lives only in memory (§2.9).
         self._write_failed = False
-        # Fresh data replaced memory since take_reloaded last ran.
+        # The failed write was a merge's, outside a gesture: the next read
+        # tries it again (docs/adr/0010, "When the merge writes").
+        self._merge_unsaved = False
+        # The automatic re-read first found the file unreadable or missing.
+        self._read_failing_since: datetime | None = None
+        # Fresh data was merged into memory since take_reloaded last ran.
         self._reloaded = False
         # Identifiers of this device's deletions since launch, most recent
         # last (SPECIFICATION.md §3.2, ADR 0009). Here rather than in Session
@@ -288,9 +330,10 @@ class App:
 
         Returns an App whose day already matches the current reference
         date (SPECIFICATION.md §2.5): the caller never has to know a
-        rollover happened, let alone run it itself. Creates nothing and
-        never replaces a file (§2.9): a first launch starts on an empty day
-        in memory, born on disk with the first gesture. Raises
+        rollover happened, let alone run it itself. Never replaces a file
+        (§2.9): a first launch starts on an empty day in memory, born on
+        disk with the first gesture, and a loaded file is written only to
+        merge the private copy into it (docs/adr/0010). Raises
         DataFileMissingError or DataFileUnreadableError for start_empty to
         settle once the user has decided, FutureVersionError for a newer
         file, and OSError for a folder or file it cannot reach (§3.6).
@@ -322,8 +365,8 @@ class App:
         """The user's confirmed way out of a missing or unreadable file (§3.6).
 
         Reads again first: a file delivered while the confirmation was open
-        is loaded, never replaced. Otherwise an unreadable file is set aside
-        and the empty day is written at once: the confirmation is the
+        is opened as at startup, never replaced. Otherwise an unreadable file
+        is set aside and the empty day is written at once: the confirmation is the
         gesture. A failed write of that day leaves write_failed set, for the
         banner of §3.6 situation 3. A failed set-aside raises OSError,
         situation 4.
@@ -345,7 +388,7 @@ class App:
         Memory holds the last successful read, reserve and recurring tasks
         included, so that is what gets written, never an empty day. Reads
         again first: a file delivered while the confirmation was open is
-        loaded, never replaced. Otherwise an unreadable file is set aside and
+        merged, never replaced. Otherwise an unreadable file is set aside and
         memory is written at once. After a failed write, the next gesture
         writes without asking: the user has already chosen. A failed set-aside
         raises OSError, situation 4.
@@ -400,7 +443,29 @@ class App:
             chosen=chosen,
         )
         app._fingerprint = storage.fingerprint(content)
+        app._take_private_copy(store)
         return app
+
+    def _take_private_copy(self, file: Store) -> None:
+        # docs/adr/0010, "Private copy": a change the sync tool overwrote
+        # while Rature was closed comes back, merged with the file at
+        # startup. Only a copy of this folder, recent enough that the
+        # file still holds the traces of what was removed since.
+        try:
+            copy = storage.read_private_copy()
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError, KeyError, TypeError, FutureVersionError):
+            path = storage.private_copy_path()
+            _logger.warning("ignored a private copy that does not load: %s", path)
+            return
+        if not _same_folder(copy.data_dir, self.data_dir):
+            _logger.info("ignored the private copy of another data folder")
+            return
+        if copy.written_at.date() < file.day.date - timedelta(days=TRACE_DAYS):
+            _logger.info("ignored a private copy older than %d days", TRACE_DAYS)
+            return
+        self._merge(copy.store, file)
 
     @classmethod
     def _empty(
@@ -539,20 +604,35 @@ class App:
         # writes only what is still missing, and a failed archive stops
         # everything after it.
         self._write_failed = True
+        # docs/adr/0010, "Removals leave a trace": the file-level traces are
+        # purged at every write, from the date of the day written, never
+        # from the clock.
+        self.session.removed = purged(self.session.removed, self.session.day.date)
         while self._pending_archives:
             day = self._pending_archives[0]
-            storage.archive(
-                day, data_dir=self.data_dir, create_data_dir=not self._chosen
-            )
+            _write_archive(day, self.data_dir, create_data_dir=not self._chosen)
             del self._pending_archives[0]
             self._written_archives.append(day.date)
+        store = Store.from_session(self.session)
         self._fingerprint = storage.save(
-            Store.from_session(self.session),
-            data_dir=self.data_dir,
-            create_data_dir=not self._chosen,
+            store, data_dir=self.data_dir, create_data_dir=not self._chosen
         )
         self._write_failed = False
+        self._merge_unsaved = False
+        self._keep_private_copy(store)
         self._look_for_conflict_copies()
+
+    def _keep_private_copy(self, store: Store) -> None:
+        # docs/adr/0010, "Private copy": after every successful write. The
+        # data file is written: a copy that fails costs only the next
+        # startup's safety net, never the gesture.
+        try:
+            storage.keep_private_copy(
+                store, data_dir=self.data_dir, written_at=self.clock()
+            )
+        except OSError:
+            path = storage.private_copy_path()
+            _logger.warning("could not keep the private copy: %s", path)
 
     def _look_for_conflict_copies(self) -> None:
         # SPECIFICATION.md §3.17: at startup, with every read of the main file
@@ -569,9 +649,13 @@ class App:
         return self._conflict_copies
 
     def reread(self) -> bool:
-        """Read the main file again, and take what changed (§2.9).
+        """Read the main file again, and merge what changed (§2.9).
 
-        Writes nothing but the backup any load makes of an older format.
+        docs/adr/0010, "When the merge writes": a changed file is merged
+        with memory, and the result written at once if it differs from the
+        file, pending archives first. A failed write of the merge keeps it
+        in memory and sets write_failed, as after a gesture; the next read
+        tries again, the file changed or not.
 
         Returns whether the file changed. An unchanged file leaves memory
         alone, a due rollover included: the gesture applies to the day on
@@ -580,7 +664,15 @@ class App:
         DataFolderUnreachableError for a chosen folder that is gone. A folder
         that refuses access raises OSError as is: what it means depends on
         the caller (§3.1, §3.6).
+
+        A read that succeeds, whoever asked for it, starts the 30 seconds
+        of poll again.
         """
+        changed = self._read_again()
+        self._read_failing_since = None
+        return changed
+
+    def _read_again(self) -> bool:
         self._look_for_conflict_copies()
         try:
             content = storage.read_main(data_dir=self.data_dir)
@@ -594,20 +686,80 @@ class App:
             raise DataFileMissingError(path) from error
         digest = storage.fingerprint(content)
         if digest == self._fingerprint:
+            if self._merge_unsaved:
+                self._write_merge()
             return False
-        store = _parse(content, self.data_dir)
-        if self._write_failed:
-            # SPECIFICATION.md §2.9, known limits.
-            _logger.warning("fresh data replaced a change that could not be saved")
-        self._write_failed = False
-        self.session = store.into_session()
+        # Parsed before the fingerprint is taken: a file that does not load
+        # must stay "changed", so that every read raises again (§3.6).
+        fresh = _parse(content, self.data_dir)
         self._fingerprint = digest
-        self._pending_archives.clear()
+        self._merge(Store.from_session(self.session), fresh)
+        self._reloaded = True
+        return True
+
+    def _merge(self, mine: Store, fresh: Store) -> None:
+        """Merge ``mine`` with the file's ``fresh`` data, writing if needed.
+
+        docs/adr/0010: ``mine`` is memory, or the private copy at startup.
+        """
+        memory = Store.from_session(self.session)
+        merged = merge(mine, fresh)
+        if merged.store.to_dict() != memory.to_dict():
+            # docs/adr/0010, "Technical log": counts only, never a text. A
+            # merge that only reorders or freezes logs zeros.
+            changed = changes(memory, merged.store)
+            _logger.info(
+                "merged the data file: %d added, %d removed, %d replaced, "
+                "%d renumbered",
+                changed.added,
+                changed.removed,
+                changed.replaced,
+                changed.renumbered,
+            )
+        latest = latest_time(fresh)
+        if latest > self.clock() + _CLOCK_TOLERANCE:
+            _logger.warning("the data file holds a time in the future: %s", latest)
+        if merged.ended is not None:
+            self._add_pending_archive(merged.ended)
+        self.session = merged.store.into_session()
+        self._filter_undo_stack()
+        # docs/adr/0010, "When the merge writes": compared on the data, not
+        # on the bytes. A merge equal to the file writes nothing, which ends
+        # the back and forth between two open devices; with no archive left
+        # to write, nothing then lives only in memory.
+        if merged.store.to_dict() != fresh.to_dict():
+            self._write_merge()
+        elif not self._pending_archives:
+            self._write_failed = False
+            self._merge_unsaved = False
+        self.ensure_day()
+
+    def _write_merge(self) -> None:
+        # docs/adr/0010, "When the merge writes": a failed write outside a
+        # gesture is a gesture's failed write (§3.6 situation 3), never a
+        # reason to stop: the merge stays in memory, write_failed shows the
+        # banner, and the next read tries again.
+        try:
+            self._save()
+        except OSError:
+            if not self._merge_unsaved:
+                _logger.warning("could not write the merged data in %s", self.data_dir)
+            self._merge_unsaved = True
+
+    def _add_pending_archive(self, day: Day) -> None:
+        """Keep ``day`` to archive, merged with a pending day of its date."""
+        for index, pending in enumerate(self._pending_archives):
+            if pending.date == day.date:
+                self._pending_archives[index] = merge_days(pending, day)
+                return
+        self._pending_archives.append(day)
+        self._pending_archives.sort(key=lambda pending: pending.date)
+
+    def _filter_undo_stack(self) -> None:
+        # SPECIFICATION.md §3.2: only entries still in the journal can be
+        # undone. A merge, or a task back in the day, can take one out.
         journal = {entry.id for entry in self.session.day.deletions}
         self._undo_stack = [item for item in self._undo_stack if item in journal]
-        self._reloaded = True
-        self.ensure_day()
-        return True
 
     def examine(self, folder: Path) -> FolderPreview:
         """What joining folder would do, writing nothing (§3.17).
@@ -690,6 +842,9 @@ class App:
         self.data_dir = folder
         self._chosen = True
         self._write_failed = False
+        self._merge_unsaved = False
+        # docs/adr/0010, "Private copy": joining starts it again from zero.
+        self._forget_private_copy()
         self._undo_stack.clear()
         self._reloaded = True
         self._look_for_conflict_copies()
@@ -697,13 +852,18 @@ class App:
         _logger.info("joined the data folder %s", folder)
         return outcome
 
+    def _forget_private_copy(self) -> None:
+        try:
+            storage.forget_private_copy()
+        except OSError:
+            path = storage.private_copy_path()
+            _logger.warning("could not remove the private copy: %s", path)
+
     def _write_pending_archives(self) -> None:
         # The previous folder exists: never created here, whoever chose it.
         while self._pending_archives:
-            storage.archive(
-                self._pending_archives[0],
-                data_dir=self.data_dir,
-                create_data_dir=False,
+            _write_archive(
+                self._pending_archives[0], self.data_dir, create_data_dir=False
             )
             del self._pending_archives[0]
 
@@ -712,8 +872,10 @@ class App:
     ) -> JoinOutcome:
         aside = None
         if preview.set_aside_as is not None:
-            aside = storage.set_aside(preview.examined_at, data_dir=self.data_dir)
-            _logger.info("set the local data file aside: %s", aside)
+            # A copy, never a rename: the previous folder may be synchronised,
+            # and its data.json must stay for the other devices (#235).
+            aside = storage.copy_aside(preview.examined_at, data_dir=self.data_dir)
+            _logger.info("kept a copy of the local data file: %s", aside)
         if self._write_failed:
             # SPECIFICATION.md §2.9, known limits.
             _logger.warning("joined data replaced a change that could not be saved")
@@ -750,11 +912,31 @@ class App:
     def catch_up(self) -> None:
         """Take what changed elsewhere and a due rollover, on return of focus.
 
-        Writes nothing, like the timer (§3.1): an unchanged file with no
-        rollover due leaves memory untouched, so nothing needs rebuilding.
+        Writes only a merge that differs from the file (docs/adr/0010): an
+        unchanged file with no rollover due leaves memory untouched, so
+        nothing needs rebuilding, and a due rollover waits for a gesture.
         """
         self.reread()
         self.ensure_day()
+
+    def poll(self) -> None:
+        """The automatic re-read, every few seconds (docs/adr/0010).
+
+        As catch_up, except that a file found unreadable or missing is
+        ignored for 30 seconds, by this device's clock, the time for the
+        sync tool to finish writing it. Past that, the error goes up as
+        from catch_up, at every call, until a read succeeds again: a poll,
+        a gesture, a return of focus or Try Again (reread).
+        """
+        try:
+            self.catch_up()
+        except (DataFileUnreadableError, DataFileMissingError):
+            now = self.clock()
+            if self._read_failing_since is None:
+                self._read_failing_since = now
+            if now - self._read_failing_since < _QUIET_READ_FAILURE:
+                return
+            raise
 
     @property
     def has_local_data(self) -> bool:
@@ -772,7 +954,7 @@ class App:
         return self._write_failed
 
     def take_reloaded(self) -> bool:
-        """Whether fresh data replaced memory since the last call."""
+        """Whether fresh data was merged into memory since the last call."""
         reloaded, self._reloaded = self._reloaded, False
         return reloaded
 
@@ -780,7 +962,8 @@ class App:
         """One gesture (§2.9): read again, apply once, write.
 
         Refused on data that changed, the gesture raises GestureRefusedError
-        and memory is exactly the data as read: nothing is written. On data
+        and memory is exactly the data as merged: the gesture is not written,
+        the merge was if it differed from the file (docs/adr/0010). On data
         that did not change, a refusal stays the bug it always was, and
         raises as is. A failed write leaves the change in memory, see the
         class docstring.
@@ -796,6 +979,7 @@ class App:
             self.session = fresh
             _logger.info("a gesture no longer applies to the fresh data")
             raise GestureRefusedError from error
+        self._filter_undo_stack()
         self._save()
         return result
 
@@ -805,7 +989,7 @@ class App:
     # Session when the data did not change.
 
     def add(self, text: str) -> Task:
-        return self._gesture(lambda session: session.add(text))
+        return self._gesture(lambda session: session.add(text, now=self.clock()))
 
     def add_struck(self, text: str) -> Task:
         return self._gesture(lambda session: session.add_struck(text, now=self.clock()))
@@ -814,13 +998,17 @@ class App:
         self._gesture(lambda session: session.strike(task_id, now=self.clock()))
 
     def unstrike(self, task_id: str) -> None:
-        self._gesture(lambda session: session.unstrike(task_id))
+        self._gesture(lambda session: session.unstrike(task_id, now=self.clock()))
 
     def rename(self, task_id: str, text: str) -> None:
-        self._gesture(lambda session: session.rename(task_id, text))
+        self._gesture(lambda session: session.rename(task_id, text, now=self.clock()))
 
     def set_priority(self, task_id: str, *, priority: bool) -> None:
-        self._gesture(lambda session: session.set_priority(task_id, priority=priority))
+        self._gesture(
+            lambda session: session.set_priority(
+                task_id, priority=priority, now=self.clock()
+            )
+        )
 
     def delete(self, task_id: str) -> None:
         def apply(session: Session) -> None:
@@ -832,7 +1020,9 @@ class App:
         self._gesture(apply)
 
     def move_before(self, task_id: str, target_id: str | None) -> None:
-        self._gesture(lambda session: session.move_before(task_id, target_id))
+        self._gesture(
+            lambda session: session.move_before(task_id, target_id, now=self.clock())
+        )
 
     def undo_last_deletion(self) -> Task:
         """Undo this device's most recent deletion still on the stack.
@@ -845,7 +1035,7 @@ class App:
         target = self._undo_stack[-1]
 
         def apply(session: Session) -> Task:
-            task = session.undo_deletion(target)
+            task = session.undo_deletion(target, now=self.clock())
             # Before the write: a failed write leaves the task restored in
             # memory (see the class docstring), and undoing it again would
             # raise.
@@ -855,72 +1045,102 @@ class App:
         return self._gesture(apply)
 
     def lock(self) -> None:
-        self._gesture(lambda session: session.lock())
+        self._gesture(lambda session: session.lock(now=self.clock()))
 
     def unlock(self) -> None:
-        self._gesture(lambda session: session.unlock())
+        self._gesture(lambda session: session.unlock(now=self.clock()))
 
     def add_to_reserve(self, text: str) -> ReserveItem:
         return self._gesture(
             lambda session: session.add_to_reserve(
-                text, today=reference_date(self.clock())
+                text, today=reference_date(self.clock()), now=self.clock()
             )
         )
 
     def rename_reserve(self, item_id: str, text: str) -> None:
-        self._gesture(lambda session: session.rename_reserve(item_id, text))
+        self._gesture(
+            lambda session: session.rename_reserve(item_id, text, now=self.clock())
+        )
 
     def set_reserve_priority(self, item_id: str, *, priority: bool) -> None:
         self._gesture(
-            lambda session: session.set_reserve_priority(item_id, priority=priority)
+            lambda session: session.set_reserve_priority(
+                item_id, priority=priority, now=self.clock()
+            )
         )
 
     def delete_from_reserve(self, item_id: str) -> None:
-        self._gesture(lambda session: session.delete_from_reserve(item_id))
+        self._gesture(
+            lambda session: session.delete_from_reserve(item_id, now=self.clock())
+        )
 
     def move_reserve_before(self, item_id: str, target_id: str | None) -> None:
-        self._gesture(lambda session: session.move_reserve_before(item_id, target_id))
+        self._gesture(
+            lambda session: session.move_reserve_before(
+                item_id, target_id, now=self.clock()
+            )
+        )
 
     def draw_from_reserve(self, item_id: str) -> Task:
-        return self._gesture(lambda session: session.draw_from_reserve(item_id))
+        return self._gesture(
+            lambda session: session.draw_from_reserve(item_id, now=self.clock())
+        )
 
     def send_to_reserve(self, task_id: str) -> ReserveItem:
         return self._gesture(
             lambda session: session.send_to_reserve(
-                task_id, today=reference_date(self.clock())
+                task_id, today=reference_date(self.clock()), now=self.clock()
             )
         )
 
     def add_to_tomorrow(self, text: str) -> PreparedTask:
-        return self._gesture(lambda session: session.add_to_tomorrow(text))
+        return self._gesture(
+            lambda session: session.add_to_tomorrow(text, now=self.clock())
+        )
 
     def rename_tomorrow(self, task_id: str, text: str) -> None:
-        self._gesture(lambda session: session.rename_tomorrow(task_id, text))
+        self._gesture(
+            lambda session: session.rename_tomorrow(task_id, text, now=self.clock())
+        )
 
     def set_tomorrow_priority(self, task_id: str, *, priority: bool) -> None:
         self._gesture(
-            lambda session: session.set_tomorrow_priority(task_id, priority=priority)
+            lambda session: session.set_tomorrow_priority(
+                task_id, priority=priority, now=self.clock()
+            )
         )
 
     def delete_from_tomorrow(self, task_id: str) -> None:
-        self._gesture(lambda session: session.delete_from_tomorrow(task_id))
+        self._gesture(
+            lambda session: session.delete_from_tomorrow(task_id, now=self.clock())
+        )
 
     def move_tomorrow_before(self, task_id: str, target_id: str | None) -> None:
-        self._gesture(lambda session: session.move_tomorrow_before(task_id, target_id))
+        self._gesture(
+            lambda session: session.move_tomorrow_before(
+                task_id, target_id, now=self.clock()
+            )
+        )
 
     def move_to_tomorrow(self, task_id: str) -> PreparedTask:
-        return self._gesture(lambda session: session.move_to_tomorrow(task_id))
+        return self._gesture(
+            lambda session: session.move_to_tomorrow(task_id, now=self.clock())
+        )
 
     def move_reserve_to_tomorrow(self, item_id: str) -> PreparedTask:
-        return self._gesture(lambda session: session.move_reserve_to_tomorrow(item_id))
+        return self._gesture(
+            lambda session: session.move_reserve_to_tomorrow(item_id, now=self.clock())
+        )
 
     def move_to_today(self, task_id: str) -> Task:
-        return self._gesture(lambda session: session.move_to_today(task_id))
+        return self._gesture(
+            lambda session: session.move_to_today(task_id, now=self.clock())
+        )
 
     def send_tomorrow_to_reserve(self, task_id: str) -> ReserveItem:
         return self._gesture(
             lambda session: session.send_tomorrow_to_reserve(
-                task_id, today=reference_date(self.clock())
+                task_id, today=reference_date(self.clock()), now=self.clock()
             )
         )
 
@@ -932,7 +1152,11 @@ class App:
     ) -> RecurringItem:
         return self._gesture(
             lambda session: session.add_recurring(
-                text, weekdays, cadence=cadence, today=reference_date(self.clock())
+                text,
+                weekdays,
+                cadence=cadence,
+                today=reference_date(self.clock()),
+                now=self.clock(),
             )
         )
 
@@ -951,6 +1175,7 @@ class App:
                 weekdays=weekdays,
                 cadence=cadence,
                 today=reference_date(self.clock()),
+                now=self.clock(),
             )
         )
 
@@ -967,4 +1192,6 @@ class App:
         return self.session.recurring_due_tomorrow(reference_date(self.clock()))
 
     def delete_recurring(self, item_id: str) -> None:
-        self._gesture(lambda session: session.delete_recurring(item_id))
+        self._gesture(
+            lambda session: session.delete_recurring(item_id, now=self.clock())
+        )

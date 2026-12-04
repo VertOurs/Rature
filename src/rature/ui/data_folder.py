@@ -172,8 +172,8 @@ class FolderJoiner:
             heading = _("Start from an empty day?")
             lines.append(
                 _(
-                    "This empty day will also replace the data "
-                    "on your other synced devices."
+                    "Changes made on your other synced devices "
+                    "will come back at their next sync."
                 )
             )
             lines.append(_wait_for_first_sync())

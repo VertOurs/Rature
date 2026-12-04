@@ -9,7 +9,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-CURRENT_VERSION = 4
+CURRENT_VERSION = 5
 _logger = logging.getLogger(__name__)
 
 
@@ -82,6 +82,41 @@ def _tomorrow(data: dict[str, Any]) -> dict[str, Any]:
     migrated = {**data, "version": 4}
     if "reserve" in data:
         migrated["tomorrow"] = []
+    return migrated
+
+
+# What version 5 gives every modification time it adds: 1 January 1970,
+# UTC, as models.EPOCH serialises it. Fixed text, so that two devices
+# migrating the same file get exactly the same result.
+_EPOCH_TEXT = "1970-01-01T00:00:00+00:00"
+
+
+@_migration(4)
+def _modification_times(data: dict[str, Any]) -> dict[str, Any]:
+    """Version 5: what the merge needs (docs/adr/0010-merge-across-devices.md).
+
+    Every task, prepared task, reserve item and template gains "modified";
+    every file gains the day's "removed", "order_modified" and
+    "locked_modified"; the main file also gains the reserve's and
+    Tomorrow's order times. All dated 1 January 1970, traces empty: any
+    real change wins over them. Deletion entries do not change. A new dict,
+    and an entry that is not an object raises TypeError, like the steps
+    above. A list that is not a list is left as it is, for validation to
+    refuse: iterating a dict would quietly turn it into an empty list.
+    """
+    migrated = {
+        **data,
+        "version": 5,
+        "removed": [],
+        "order_modified": _EPOCH_TEXT,
+        "locked_modified": _EPOCH_TEXT,
+    }
+    for key in ("tasks", "reserve", "tomorrow", "recurring"):
+        if isinstance(data.get(key), list):
+            migrated[key] = [{**entry, "modified": _EPOCH_TEXT} for entry in data[key]]
+    if "reserve" in data:
+        migrated["reserve_order_modified"] = _EPOCH_TEXT
+        migrated["tomorrow_order_modified"] = _EPOCH_TEXT
     return migrated
 
 

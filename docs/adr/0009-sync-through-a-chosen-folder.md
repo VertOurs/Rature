@@ -1,7 +1,9 @@
 # ADR 0009: synchronisation through a chosen folder
 
 - **Date**: 2026-10-31
-- **Status**: accepted
+- **Status**: accepted. The "no merge engine" decision and the
+  postponed deterministic day rollover are superseded by
+  [ADR 0010](0010-merge-across-devices.md), 2026-12-03
 
 ## Context
 
@@ -268,8 +270,8 @@ already covered: it is unreadable, and falls into the blocking message.
 - **A deterministic day rollover** (identifiers derived from the date and
   the source, no run timestamp, stable serialisation). With the deferred
   write it would only protect `archive/<D>.json`, and only when
-  `data.json` is already in conflict. Postponed, see
-  `docs/internal/ROADMAP.md`, "Repoussé volontairement".
+  `data.json` is already in conflict. Postponed on 31 October 2026, then
+  taken up by ADR 0010 on 3 December 2026.
 
 ## Consequences
 
@@ -344,3 +346,14 @@ pCloud is used through its Sync feature, which keeps a real local folder.
 Its virtual drive `~/pCloudDrive` is not a supported data folder: it is a
 network file system whose files are fetched on demand, which the
 read-before-write and atomic-write rules were never designed for.
+
+## Addendum (2026-12-03): merge
+
+Filen, the tool VertOurs now uses, keeps no conflict copy: the most recent
+file overwrites the other, and a change can be lost without any trace.
+Rature now merges the file it reads again with what it holds, item by item,
+instead of replacing its memory, and the day rollover becomes
+deterministic. See [ADR 0010](0010-merge-across-devices.md). The rest of
+this decision stands: the chosen folder, reading again before every write,
+the conflict banner, the blocking message, joining a folder, undo by
+identifier.

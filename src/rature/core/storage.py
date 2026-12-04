@@ -17,18 +17,32 @@ from typing import Any
 
 from rature.core import validation as check
 from rature.core.migrations import CURRENT_VERSION, migrate
-from rature.core.models import PreparedTask, RecurringItem, ReserveItem
+from rature.core.models import (
+    EPOCH,
+    PreparedTask,
+    RecurringItem,
+    ReserveItem,
+    Trace,
+    TraceList,
+    trace_order,
+    utc,
+)
 from rature.core.session import DAY_KEYS, Day, Session
 
 FILE_VERSION = CURRENT_VERSION
 _MAIN_FILE = "data.json"
+_PRIVATE_COPY = "private-copy.json"
+_PRIVATE_COPY_KEYS = frozenset({"data_dir", "written_at", "data"})
 _ARCHIVE_DIR = "archive"
 _ARCHIVE_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.json$")
-# The temporary names of _atomic_write_json and _back_up_before_migration,
-# and nothing else: a sync tool writes its own temporary files in this same
-# folder (.syncthing.data.json.tmp), and removing one would break a delivery.
-_MAIN_TEMP_NAME = re.compile(r"\.data\.json(\.v\d+\.bak)?\.\d+\.tmp")
-_ARCHIVE_TEMP_NAME = re.compile(r"\.\d{4}-\d{2}-\d{2}\.json\.\d+\.tmp")
+# The temporary names of _atomic_write_json, _back_up_before_migration and
+# copy_aside, and nothing else: a sync tool writes its own temporary files
+# in this same folder (.syncthing.data.json.tmp), and removing one would
+# break a delivery.
+_MAIN_TEMP_NAME = re.compile(
+    r"\.data\.json(\.v\d+\.bak|\.\d{8}-\d{6}(-\d+)?\.bak)?\.\d+\.tmp"
+)
+_ARCHIVE_TEMP_NAME = re.compile(r"\.\d{4}-\d{2}-\d{2}\.json(\.v\d+\.bak)?\.\d+\.tmp")
 # The names sync tools give the version they kept aside (SPECIFICATION.md
 # §2.9): Syncthing's .sync-conflict-, and pCloud's conflicted, seen both as
 # data.json.conflicted and as data [conflicted].json.
@@ -37,16 +51,33 @@ _logger = logging.getLogger(__name__)
 
 # The whole key set of each file, after migration (validation.exact_keys).
 _ARCHIVE_KEYS = DAY_KEYS | {"version"}
-_MAIN_KEYS = _ARCHIVE_KEYS | {"reserve", "tomorrow", "recurring"}
+_MAIN_KEYS = _ARCHIVE_KEYS | {
+    "reserve",
+    "tomorrow",
+    "recurring",
+    "reserve_order_modified",
+    "tomorrow_order_modified",
+}
 
 
-def _day_part(data: dict[str, Any]) -> dict[str, Any]:
-    return {key: data[key] for key in DAY_KEYS}
+def _day_part(data: dict[str, Any], removed: list[Any]) -> dict[str, Any]:
+    return {**{key: data[key] for key in DAY_KEYS}, "removed": removed}
 
 
 def xdg_data_dir() -> Path:
     root = os.environ.get("XDG_DATA_HOME")
     base = Path(root) if root else Path.home() / ".local" / "share"
+    return base / "rature"
+
+
+def xdg_state_dir() -> Path:
+    """This device's own state, never synced (docs/adr/0010, "Private copy").
+
+    Flatpak sets XDG_STATE_HOME to ~/.var/app/<app-id>/.local/state inside
+    the sandbox, so the same rule finds the folder there.
+    """
+    root = os.environ.get("XDG_STATE_HOME")
+    base = Path(root) if root else Path.home() / ".local" / "state"
     return base / "rature"
 
 
@@ -58,14 +89,33 @@ class Store:
     reserve: list[ReserveItem] = field(default_factory=list)
     tomorrow: list[PreparedTask] = field(default_factory=list)
     recurring: list[RecurringItem] = field(default_factory=list)
+    # docs/adr/0010: the traces of the reserve, Tomorrow and the templates.
+    # On disk they share the main file's "removed" list with the day's own
+    # traces, each trace naming its list: the day's keys sit at the top
+    # level of the main file, so there is only one "removed".
+    removed: list[Trace] = field(default_factory=list)
+    reserve_order_modified: datetime = EPOCH
+    tomorrow_order_modified: datetime = EPOCH
+
+    def __post_init__(self) -> None:
+        # Here rather than in Session: a naive time read from the file must
+        # fail inside from_dict, where App reports an unreadable file.
+        self.reserve_order_modified = utc(self.reserve_order_modified)
+        self.tomorrow_order_modified = utc(self.tomorrow_order_modified)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "version": FILE_VERSION,
             **self.day.to_dict(),
+            "removed": [
+                trace.to_dict()
+                for trace in sorted(self.day.removed + self.removed, key=trace_order)
+            ],
             "reserve": [item.to_dict() for item in self.reserve],
             "tomorrow": [task.to_dict() for task in self.tomorrow],
             "recurring": [item.to_dict() for item in self.recurring],
+            "reserve_order_modified": utc(self.reserve_order_modified).isoformat(),
+            "tomorrow_order_modified": utc(self.tomorrow_order_modified).isoformat(),
         }
 
     @classmethod
@@ -74,8 +124,17 @@ class Store:
         # written, so a missing "reserve" is a damaged file, not an empty
         # reserve to save over the real one.
         check.exact_keys(data, _MAIN_KEYS)
+        traces = [Trace.from_dict(trace) for trace in check.objects(data, "removed")]
+        day_traces = [t.to_dict() for t in traces if t.list == TraceList.DAY]
         return cls(
-            day=Day.from_dict(_day_part(data)),
+            day=Day.from_dict(_day_part(data, day_traces)),
+            removed=[trace for trace in traces if trace.list != TraceList.DAY],
+            reserve_order_modified=datetime.fromisoformat(
+                check.text(data, "reserve_order_modified")
+            ),
+            tomorrow_order_modified=datetime.fromisoformat(
+                check.text(data, "tomorrow_order_modified")
+            ),
             reserve=[
                 ReserveItem.from_dict(item) for item in check.objects(data, "reserve")
             ],
@@ -95,6 +154,9 @@ class Store:
             reserve=session.reserve,
             tomorrow=session.tomorrow,
             recurring=session.recurring,
+            removed=session.removed,
+            reserve_order_modified=session.reserve_order_modified,
+            tomorrow_order_modified=session.tomorrow_order_modified,
         )
 
     def into_session(self) -> Session:
@@ -103,6 +165,9 @@ class Store:
             reserve=self.reserve,
             tomorrow=self.tomorrow,
             recurring=self.recurring,
+            removed=self.removed,
+            reserve_order_modified=self.reserve_order_modified,
+            tomorrow_order_modified=self.tomorrow_order_modified,
         )
 
 
@@ -358,8 +423,55 @@ def _holds_conflict_copy(directory: Path) -> bool:
         return False
 
 
+@dataclass(frozen=True, kw_only=True)
+class PrivateCopy:
+    """What this device last wrote, and where (docs/adr/0010, "Private copy")."""
+
+    data_dir: Path
+    written_at: datetime
+    store: Store
+
+
+def private_copy_path() -> Path:
+    return xdg_state_dir() / _PRIVATE_COPY
+
+
+def keep_private_copy(store: Store, *, data_dir: Path, written_at: datetime) -> None:
+    """Write the private copy of what was just written to data_dir.
+
+    Atomic and private, as the main file: it holds the same texts.
+    """
+    target = xdg_state_dir()
+    target.mkdir(parents=True, exist_ok=True, mode=0o700)
+    copy = {
+        "data_dir": str(data_dir),
+        "written_at": utc(written_at).isoformat(),
+        "data": store.to_dict(),
+    }
+    _atomic_write_json(target / _PRIVATE_COPY, copy)
+
+
+def read_private_copy() -> PrivateCopy:
+    """The private copy, its data migrated as the main file's are.
+
+    Raises FileNotFoundError without one, and ValueError, KeyError,
+    TypeError or FutureVersionError for one that does not load.
+    """
+    raw = check.mapping(json.loads(private_copy_path().read_bytes()), "copy")
+    check.exact_keys(raw, _PRIVATE_COPY_KEYS)
+    return PrivateCopy(
+        data_dir=Path(check.text(raw, "data_dir")),
+        written_at=utc(datetime.fromisoformat(check.text(raw, "written_at"))),
+        store=Store.from_dict(migrate(raw["data"])),
+    )
+
+
+def forget_private_copy() -> None:
+    private_copy_path().unlink(missing_ok=True)
+
+
 def set_aside_path(now: datetime, *, data_dir: Path | None = None) -> Path:
-    """The name set_aside would give the main file now: data.json.<stamp>.bak.
+    """The name a file set aside now gets: data.json.<stamp>.bak.
 
     The stamp comes from the caller, not the system clock: storage never
     reads it. On a name collision (two within the same second), a numeric
@@ -382,6 +494,24 @@ def set_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
     """
     dest = set_aside_path(now, data_dir=data_dir)
     main_file_path(data_dir=data_dir).rename(dest)
+    return dest
+
+
+def copy_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
+    """Copy the main file to set_aside_path's name; return the copy's path.
+
+    Joining another folder (SPECIFICATION.md §3.17): the main file stays
+    where it is, untouched. In a synchronised folder, a rename would reach
+    every other device, which would lose its data file (issue #235). The
+    copy never overwrites a file, like the backup before migration.
+    """
+    content = main_file_path(data_dir=data_dir).read_bytes()
+    dest = set_aside_path(now, data_dir=data_dir)
+    # A file that took the name since set_aside_path looked: the next free
+    # name, so that the name returned is always the copy's.
+    while not _write_new(dest, content):
+        dest = set_aside_path(now, data_dir=data_dir)
+    _fsync_dir(dest.parent)
     return dest
 
 
@@ -417,6 +547,7 @@ def archive(
 ) -> Path:
     """Write the day to archive/<day.date>.json, overwriting any earlier archive.
 
+    The caller merges an earlier archive in first (archived_day, App).
     archive/ is always created if missing. With create_data_dir=False, the
     data folder above it never is: see save.
     """
@@ -452,6 +583,56 @@ def list_archives(*, data_dir: Path | None = None) -> list[date]:
     return sorted(dates, reverse=True)
 
 
+def archived_day(day_date: date, *, data_dir: Path | None = None) -> Day | None:
+    """The archive of day_date already on disk, to merge with, or None.
+
+    docs/adr/0010, "Two versions at different dates": an archive that
+    exists is merged, never overwritten, and one in an older format is
+    first backed up like the main file before a migration
+    (SPECIFICATION.md §2.7.10), as archive/<date>.json.v<N>.bak. Raises
+    what load_archive raises for an archive that does not load, and
+    ValueError for one that holds another date than its name.
+    """
+    path = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR / f"{day_date.isoformat()}.json"
+    try:
+        original = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    day, version = _decode_archive(original)
+    if day.date != day_date:
+        raise ValueError(f"{path.name} holds the day of {day.date}")
+    if version < CURRENT_VERSION:
+        _back_up_before_migration(path, original, version)
+    return day
+
+
+def _decode_archive(original: bytes) -> tuple[Day, int]:
+    """The Day in an archive's bytes and the version they were written in."""
+    raw = json.loads(original.decode("utf-8"))
+    migrated = migrate(raw)
+    check.exact_keys(migrated, _ARCHIVE_KEYS)
+    # migrate has validated raw: a dict with an int version.
+    return Day.from_dict(_day_part(migrated, migrated["removed"])), raw["version"]
+
+
+def set_archive_aside(day_date: date, *, data_dir: Path | None = None) -> Path:
+    """Rename an archive that does not load out of the way; return its new name.
+
+    archive/<date>.json.unreadable.bak, or .unreadable-2.bak and so on:
+    never over an earlier one. Before writing this device's version of the
+    day, which cannot be merged with it (docs/adr/0010): nothing is lost.
+    """
+    directory = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR
+    name = f"{day_date.isoformat()}.json"
+    dest = directory / f"{name}.unreadable.bak"
+    suffix = 2
+    while dest.exists():
+        dest = directory / f"{name}.unreadable-{suffix}.bak"
+        suffix += 1
+    (directory / name).rename(dest)
+    return dest
+
+
 def load_archive(day_date: date, *, data_dir: Path | None = None) -> Day:
     """Load, migrate and return the archived Day for day_date.
 
@@ -465,6 +646,4 @@ def load_archive(day_date: date, *, data_dir: Path | None = None) -> Day:
     """
     directory = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR
     path = directory / f"{day_date.isoformat()}.json"
-    raw = migrate(json.loads(path.read_text(encoding="utf-8")))
-    check.exact_keys(raw, _ARCHIVE_KEYS)
-    return Day.from_dict(_day_part(raw))
+    return _decode_archive(path.read_bytes())[0]

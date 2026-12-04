@@ -9,7 +9,7 @@ in for the sync tool having delivered the file.
 import json
 import logging
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -24,6 +24,9 @@ from rature.core.app import (
 from rature.core.migrations import FutureVersionError
 from rature.core.session import Session
 from rature.core.storage import Store, load, load_archive
+
+# Any moment will do: these tests do not look at modification times.
+_GESTURE_TIME = datetime(2026, 8, 24, 12, 0, tzinfo=UTC)
 
 PARIS = timezone(timedelta(hours=2))
 MONDAY = date(2026, 8, 24)
@@ -85,9 +88,11 @@ def test_waking_up_before_the_delivery_loses_nothing(data_dir: Path) -> None:
     assert [task.text for task in stored.day.tasks] == ["first gesture of tuesday"]
 
 
-def test_a_gesture_on_a_task_redrawn_by_the_second_rollover_is_refused(
+def test_a_gesture_on_a_task_redrawn_by_the_second_rollover_applies(
     data_dir: Path,
 ) -> None:
+    # docs/adr/0010, "A deterministic day rollover": the second rollover
+    # gives the recurring task the same identifier, so the gesture finds it.
     laptop = _device(data_dir)
     laptop.add_recurring("water the plants", [TUESDAY.weekday()])
     desktop = _device(data_dir)
@@ -95,17 +100,18 @@ def test_a_gesture_on_a_task_redrawn_by_the_second_rollover_is_refused(
     drawn_first = laptop.session.day.tasks[0]
     assert drawn_first.text == "water the plants"
     desktop.add("evening, on the desktop")
-    before = _main_bytes(data_dir)
 
-    with pytest.raises(GestureRefusedError):
-        laptop.strike(drawn_first.id)
+    laptop.strike(drawn_first.id)
 
-    assert _main_bytes(data_dir) == before
     assert laptop.session.day.date == TUESDAY
     redrawn = laptop.session.day.tasks[0]
-    assert redrawn.text == "water the plants"
-    assert redrawn.id != drawn_first.id
-    assert not redrawn.done
+    assert redrawn.id == drawn_first.id
+    assert redrawn.done
+    stored = load(data_dir=data_dir)
+    assert stored.day.tasks[0].id == drawn_first.id
+    assert stored.day.tasks[0].done
+    archived = load_archive(MONDAY, data_dir=data_dir)
+    assert [task.text for task in archived.tasks] == ["evening, on the desktop"]
 
 
 def test_undo_is_refused_once_the_other_device_wrote_the_rollover(
@@ -169,8 +175,10 @@ def test_a_refused_gesture_that_changed_memory_first_is_taken_back(
     _device(data_dir).add("from the desktop")
     real_rename = Session.rename
 
-    def rename_then_fail(session: Session, task_id: str, text: str) -> None:
-        real_rename(session, task_id, text)
+    def rename_then_fail(
+        session: Session, task_id: str, text: str, *, now: datetime
+    ) -> None:
+        real_rename(session, task_id, text, now=now)
         raise ValueError("refused halfway")
 
     monkeypatch.setattr(Session, "rename", rename_then_fail)
@@ -202,7 +210,7 @@ def test_undo_never_moves_to_an_older_deletion(data_dir: Path) -> None:
     laptop.delete(older)
     laptop.delete(newer)
     desktop = _device(data_dir)
-    desktop.session.undo_deletion(newer)
+    desktop.session.undo_deletion(newer, now=_GESTURE_TIME)
     storage.save(Store.from_session(desktop.session), data_dir=data_dir)
 
     with pytest.raises(GestureRefusedError):
@@ -322,6 +330,54 @@ def test_a_file_that_no_longer_loads_stops_the_gesture_unwritten(
     assert (data_dir / "data.json").read_text() == "not json"
 
 
+def _newer_version(path: Path) -> None:
+    raw = json.loads(path.read_text())
+    raw["version"] += 1
+    path.write_text(json.dumps(raw))
+
+
+def test_an_unreadable_file_stops_every_read_until_set_aside(data_dir: Path) -> None:
+    # SPECIFICATION.md §3.6: a file that does not load is never taken as
+    # read, however many times it is read again.
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    path = data_dir / "data.json"
+    path.write_text("half delivered")
+
+    for _ in range(2):
+        with pytest.raises(DataFileUnreadableError):
+            laptop.add("never written")
+    with pytest.raises(DataFileUnreadableError):
+        laptop.try_again()
+    assert path.read_text() == "half delivered"
+
+    laptop.save_device_data()
+
+    (aside,) = data_dir.glob("data.json.*.bak")
+    assert aside.read_text() == "half delivered"
+    assert [task.text for task in load(data_dir=data_dir).day.tasks] == [
+        "from the laptop"
+    ]
+
+
+def test_a_newer_file_stops_every_read_and_every_write(data_dir: Path) -> None:
+    laptop = _device(data_dir)
+    laptop.add("from the laptop")
+    path = data_dir / "data.json"
+    _newer_version(path)
+    before = path.read_bytes()
+
+    for _ in range(2):
+        with pytest.raises(FutureVersionError):
+            laptop.add("never written")
+    with pytest.raises(FutureVersionError):
+        laptop.try_again()
+    with pytest.raises(FutureVersionError):
+        laptop.save_device_data()
+
+    assert path.read_bytes() == before
+
+
 def _fail_next_save(app: App, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
     def disk_full(*_args: object, **_kwargs: object) -> str:
         raise OSError("disk full")
@@ -332,41 +388,39 @@ def _fail_next_save(app: App, monkeypatch: pytest.MonkeyPatch, text: str) -> Non
             app.add(text)
 
 
-def test_fresh_data_replacing_an_unsaved_gesture_leaves_a_warning(
-    data_dir: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+def test_an_unsaved_gesture_is_merged_with_fresh_data(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # docs/adr/0010: fresh data is merged with memory, never put in its
+    # place, so a gesture whose write failed reaches the file with the next.
     laptop = _device(data_dir)
     laptop.add("from the laptop")
-    _fail_next_save(laptop, monkeypatch, "secret, never saved")
+    _fail_next_save(laptop, monkeypatch, "kept in memory")
     _device(data_dir).add("from the desktop")
 
-    with caplog.at_level(logging.WARNING, logger="rature.core.app"):
-        laptop.add("second from the laptop")
+    laptop.add("second from the laptop")
 
-    assert "could not be saved" in caplog.text
-    assert "secret" not in caplog.text
-    assert [task.text for task in load(data_dir=data_dir).day.tasks] == [
-        "from the laptop",
+    tasks = load(data_dir=data_dir).day.tasks
+    assert sorted(task.text for task in tasks) == [
         "from the desktop",
+        "from the laptop",
+        "kept in memory",
         "second from the laptop",
     ]
+    assert len({task.num for task in tasks}) == len(tasks)
+    assert not laptop.write_failed
 
 
 def test_an_unsaved_gesture_survives_on_an_unchanged_file(
-    data_dir: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     laptop = _device(data_dir)
     laptop.add("from the laptop")
     _fail_next_save(laptop, monkeypatch, "kept in memory")
 
-    with caplog.at_level(logging.WARNING, logger="rature.core.app"):
-        laptop.add("written with it")
+    laptop.add("written with it")
 
-    assert "could not be saved" not in caplog.text
+    assert not laptop.write_failed
     assert [task.text for task in load(data_dir=data_dir).day.tasks] == [
         "from the laptop",
         "kept in memory",
@@ -374,7 +428,9 @@ def test_an_unsaved_gesture_survives_on_an_unchanged_file(
     ]
 
 
-def test_pending_archives_of_replaced_data_are_dropped(data_dir: Path) -> None:
+def test_a_pending_archive_already_written_elsewhere_stays_one_archive(
+    data_dir: Path,
+) -> None:
     laptop = _device(data_dir)
     laptop.add("from the laptop")
     desktop = _device(data_dir, TUESDAY)

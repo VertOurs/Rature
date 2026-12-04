@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from rature.core import storage
 from rature.core.migrations import FutureVersionError
 from rature.core.models import (
     Origin,
@@ -28,6 +29,7 @@ from rature.core.storage import (
     _atomic_write_json,
     _back_up_before_migration,
     archive,
+    copy_aside,
     data_dir_exists,
     list_archives,
     load,
@@ -46,10 +48,10 @@ STAMP = datetime(2026, 8, 24, 14, 32, 7, tzinfo=PARIS)
 
 def make_store() -> Store:
     session = Session(Day(date=date(2026, 8, 24)))
-    session.add("café résumé")
-    done = session.add("done thing")
+    session.add("café résumé", now=STAMP)
+    done = session.add("done thing", now=STAMP)
     session.strike(done.id, now=STAMP)
-    dropped = session.add("dropped")
+    dropped = session.add("dropped", now=STAMP)
     session.delete(dropped.id, now=STAMP)
     return Store(
         day=session.day,
@@ -247,6 +249,55 @@ def test_set_aside_does_not_overwrite_a_same_second_collision(
     ) == "first"
 
 
+# Joining another folder copies the main file aside, never renames it
+# (issue #235): the previous folder may be synchronised with other devices.
+
+
+def test_copy_aside_copies_and_leaves_the_main_file(tmp_path: Path) -> None:
+    save(make_store(), data_dir=tmp_path)
+    original = (tmp_path / "data.json").read_bytes()
+    dest = copy_aside(STAMP, data_dir=tmp_path)
+    assert dest == tmp_path / "data.json.20260824-143207.bak"
+    assert dest.read_bytes() == original
+    assert (tmp_path / "data.json").read_bytes() == original
+    assert stat.S_IMODE(dest.stat().st_mode) == 0o600
+
+
+def test_copy_aside_does_not_overwrite_a_same_second_collision(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "data.json.20260824-143207.bak").write_text("first", encoding="utf-8")
+    (tmp_path / "data.json").write_text("second", encoding="utf-8")
+    dest = copy_aside(STAMP, data_dir=tmp_path)
+    assert dest == tmp_path / "data.json.20260824-143207-2.bak"
+    assert dest.read_text(encoding="utf-8") == "second"
+    assert (tmp_path / "data.json.20260824-143207.bak").read_text(
+        encoding="utf-8"
+    ) == "first"
+
+
+def test_copy_aside_takes_the_next_name_if_one_appears_meanwhile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A file that takes the name between the look and the write: the copy
+    # goes to the next free name, and the name returned is the copy's.
+    (tmp_path / "data.json").write_text("ours", encoding="utf-8")
+    taken = tmp_path / "data.json.20260824-143207.bak"
+    real = storage.set_aside_path
+
+    def late(now: datetime, *, data_dir: Path | None = None) -> Path:
+        path = real(now, data_dir=data_dir)
+        if not taken.exists():
+            taken.write_text("arrived meanwhile", encoding="utf-8")
+        return path
+
+    monkeypatch.setattr(storage, "set_aside_path", late)
+    dest = copy_aside(STAMP, data_dir=tmp_path)
+    assert dest == tmp_path / "data.json.20260824-143207-2.bak"
+    assert dest.read_text(encoding="utf-8") == "ours"
+    assert taken.read_text(encoding="utf-8") == "arrived meanwhile"
+
+
 def test_reserve_and_recurring_survive_the_round_trip(tmp_path: Path) -> None:
     save(make_store(), data_dir=tmp_path)
     loaded = load(data_dir=tmp_path)
@@ -307,7 +358,7 @@ def test_archive_logs_the_written_path(
 
 def test_archive_keeps_the_deletion_journal(tmp_path: Path) -> None:
     session = Session(Day(date=date(2026, 8, 24)))
-    gone = session.add("gone")
+    gone = session.add("gone", now=STAMP)
     session.delete(gone.id, now=STAMP)
     path = archive(session.day, data_dir=tmp_path)
     archived = json.loads(path.read_text(encoding="utf-8"))
@@ -388,9 +439,9 @@ def test_load_archive_raises_for_invalid_json(tmp_path: Path) -> None:
 
 def test_store_from_session_captures_the_three_parts() -> None:
     session = Session(Day(date=date(2026, 8, 24)))
-    session.add("day task")
-    session.add_to_reserve("later", today=date(2026, 8, 20))
-    session.add_recurring("weekly", [2])
+    session.add("day task", now=STAMP)
+    session.add_to_reserve("later", today=date(2026, 8, 20), now=STAMP)
+    session.add_recurring("weekly", [2], now=STAMP)
     store = Store.from_session(session)
     assert store.day is session.day
     assert store.reserve is session.reserve
@@ -407,8 +458,8 @@ def test_store_into_session_hands_the_three_parts_back() -> None:
 
 def test_a_session_survives_save_from_session_then_into_session(tmp_path: Path) -> None:
     session = Session(Day(date=date(2026, 8, 24)))
-    item = session.add_to_reserve("errand", today=date(2026, 8, 10))
-    drawn = session.draw_from_reserve(item.id)
+    item = session.add_to_reserve("errand", today=date(2026, 8, 10), now=STAMP)
+    drawn = session.draw_from_reserve(item.id, now=STAMP)
     save(Store.from_session(session), data_dir=tmp_path)
     loaded = load(data_dir=tmp_path).into_session()
     assert loaded.day.tasks[0].source.created == drawn.source.created
@@ -431,7 +482,15 @@ def test_a_hand_written_task_round_trips(tmp_path: Path) -> None:
     assert load(data_dir=tmp_path).day == day
 
 
-@pytest.mark.parametrize("name", [".data.json.4242.tmp", ".data.json.v3.bak.4242.tmp"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        ".data.json.4242.tmp",
+        ".data.json.v3.bak.4242.tmp",
+        ".data.json.20261203-184500.bak.4242.tmp",
+        ".data.json.20261203-184500-2.bak.4242.tmp",
+    ],
+)
 def test_remove_stale_temp_files_removes_rature_names_next_to_the_data_file(
     tmp_path: Path, name: str
 ) -> None:
@@ -446,6 +505,19 @@ def test_remove_stale_temp_files_removes_rature_names_in_the_archive(
     archive_dir = tmp_path / "archive"
     archive_dir.mkdir()
     stale = archive_dir / ".2026-08-24.json.4242.tmp"
+    stale.write_text("left by a crash")
+    remove_stale_temp_files(data_dir=tmp_path)
+    assert not stale.exists()
+
+
+def test_remove_stale_temp_files_removes_an_archive_backup_left_halfway(
+    tmp_path: Path,
+) -> None:
+    # archived_day backs an older archive up through _write_new, which
+    # writes this temporary name first (docs/adr/0010).
+    archive_dir = tmp_path / "archive"
+    archive_dir.mkdir()
+    stale = archive_dir / ".2026-08-24.json.v4.bak.4242.tmp"
     stale.write_text("left by a crash")
     remove_stale_temp_files(data_dir=tmp_path)
     assert not stale.exists()
@@ -466,6 +538,8 @@ def test_remove_stale_temp_files_removes_rature_names_in_the_archive(
         ".data.json.4242.tmp.bak",
         "x.data.json.4242.tmp",
         ".data.json.bad.4242.tmp",
+        ".data.json.2026-12-03.bak.4242.tmp",
+        ".data.json.20261203-184500.bak.tmp",
         # An archive's temporary name means nothing outside archive/.
         ".2026-08-24.json.4242.tmp",
     ],
@@ -523,7 +597,8 @@ def test_remove_stale_temp_files_matches_what_the_writers_really_use(
     save(make_store(), data_dir=tmp_path)
     archive(Day(date=date(2026, 8, 24)), data_dir=tmp_path)
     _back_up_before_migration(main_file_path(data_dir=tmp_path), b"{}", 3)
-    assert len(used) == 3
+    copy_aside(datetime(2026, 12, 3, 18, 45, tzinfo=PARIS), data_dir=tmp_path)
+    assert len(used) == 4
     for path in used:
         path.write_text("left by a crash")
 

@@ -13,6 +13,7 @@ import pytest
 
 from rature.core import storage, validation
 from rature.core.app import App, DataFileUnreadableError, StartupOutcome
+from rature.core.migrations import migrate
 from rature.core.models import (
     Deletion,
     Origin,
@@ -22,7 +23,7 @@ from rature.core.models import (
     ReserveSource,
     Task,
 )
-from rature.core.session import Day
+from rature.core.session import DAY_KEYS, Day
 
 FORMATS = Path(__file__).parent / "data" / "formats"
 TAGS = sorted(path.name for path in FORMATS.iterdir() if path.is_dir())
@@ -179,6 +180,116 @@ def test_a_wrong_type_is_refused(
         _load(tmp_path, data)
 
 
+# The fields of format version 5 (docs/adr/0010), on a file already at
+# version 5: on a version 4 file the migration would write them over.
+
+AT = "2026-08-27T07:00:00+00:00"
+
+
+def _current_main_file() -> dict[str, Any]:
+    data = migrate(_main_file())
+    data["removed"] = [
+        {"id": "t1", "list": "day", "at": AT},
+        {"id": "r9", "list": "reserve", "at": AT},
+    ]
+    return data
+
+
+WRONG_TYPES_V5 = [
+    (("removed",), {}),
+    (("removed",), ["a trace"]),
+    (("order_modified",), 0),
+    (("locked_modified",), None),
+    (("reserve_order_modified",), 1),
+    (("tomorrow_order_modified",), False),
+    (("tasks", "modified"), 0),
+    (("reserve", "modified"), None),
+    (("tomorrow", "modified"), []),
+    (("recurring", "modified"), 1.5),
+    (("removed", "id"), 7),
+    (("removed", "list"), 1),
+    (("removed", "at"), None),
+]
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    WRONG_TYPES_V5,
+    ids=[f"{'.'.join(p)}={v!r}" for p, v in WRONG_TYPES_V5],
+)
+def test_a_wrong_type_in_a_version_5_field_is_refused(
+    tmp_path: Path, path: tuple[str, ...], value: object
+) -> None:
+    data = _current_main_file()
+    _set(data, path, value)
+    with pytest.raises(TypeError):
+        _load(tmp_path, data)
+
+
+WRONG_VALUES_V5 = [
+    (("tasks", "modified"), "yesterday"),
+    (("tasks", "modified"), "2026-08-27T09:00:00"),
+    (("reserve", "modified"), "2026-08-27T09:00:00"),
+    (("removed", "list"), "archive"),
+    (("removed", "at"), "2026-08-27T09:00:00"),
+    (("order_modified",), "2026-08-27T09:00:00"),
+    (("locked_modified",), "soon"),
+]
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    WRONG_VALUES_V5,
+    ids=[f"{'.'.join(p)}={v!r}" for p, v in WRONG_VALUES_V5],
+)
+def test_a_wrong_value_in_a_version_5_field_is_refused(
+    tmp_path: Path, path: tuple[str, ...], value: object
+) -> None:
+    # A time without an offset included: it could not be compared with the
+    # other device's.
+    data = _current_main_file()
+    _set(data, path, value)
+    with pytest.raises(ValueError):
+        _load(tmp_path, data)
+
+
+def test_an_unknown_key_in_a_trace_is_refused(tmp_path: Path) -> None:
+    data = _current_main_file()
+    data["removed"][0]["note"] = "x"
+    with pytest.raises(ValueError, match="unexpected keys: note"):
+        _load(tmp_path, data)
+
+
+def test_a_version_5_file_keeps_its_traces_and_times(tmp_path: Path) -> None:
+    data = _current_main_file()
+    data["tasks"][0]["modified"] = "2026-08-27T07:30:00.000250+00:00"
+    data["order_modified"] = "2026-08-27T07:45:00+00:00"
+    store = _load(tmp_path, data)
+    assert store.to_dict() == data
+
+
+def _write_archive(tmp_path: Path, trace: dict[str, str]) -> None:
+    day = migrate(_main_file())
+    archive = {key: day[key] for key in [*DAY_KEYS, "version"]}
+    archive["removed"] = [trace]
+    (tmp_path / "archive").mkdir()
+    (tmp_path / "archive" / "2026-08-27.json").write_text(
+        json.dumps(archive), encoding="utf-8"
+    )
+
+
+def test_a_version_5_archive_with_traces_loads(tmp_path: Path) -> None:
+    _write_archive(tmp_path, {"id": "t1", "list": "day", "at": AT})
+    loaded = storage.load_archive(date(2026, 8, 27), data_dir=tmp_path)
+    assert [trace.id for trace in loaded.removed] == ["t1"]
+
+
+def test_an_archive_refuses_a_trace_of_another_list(tmp_path: Path) -> None:
+    _write_archive(tmp_path, {"id": "r9", "list": "reserve", "at": AT})
+    with pytest.raises(ValueError, match="own list"):
+        storage.load_archive(date(2026, 8, 27), data_dir=tmp_path)
+
+
 def test_an_empty_done_at_is_refused_not_read_as_null(tmp_path: Path) -> None:
     data = _main_file()
     struck = next(task for task in data["tasks"] if task["done"])
@@ -273,7 +384,8 @@ def test_the_generated_files_are_not_edited_by_hand() -> None:
 
 
 def test_load_leaves_the_input_untouched() -> None:
-    data = _main_file()
+    # Migrated first: the fixture is a version 4 file, Store reads version 5.
+    data = migrate(_main_file())
     original = copy.deepcopy(data)
     storage.Store.from_dict(data)
     assert data == original
