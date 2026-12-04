@@ -294,7 +294,9 @@ download() {
   info "Downloading $name..."
   fetch "$name" "$work/$name" ||
     die "$EXIT_FEED" "the download of $name failed."
-  actual=$(sha512sum "$work/$name" | cut -d ' ' -f 1)
+  # From its standard input: given a name with a backslash, sha512sum
+  # escapes its output.
+  actual=$(sha512sum <"$work/$name" | cut -d ' ' -f 1)
   [[ $actual == "$expected" ]] ||
     die "$EXIT_CHECKSUM" "$name does not match the checksum of the release" \
       "feed. Nothing was installed."
