@@ -35,6 +35,7 @@ TOOLS = (
     "chmod",
     "cp",
     "cut",
+    "dirname",
     "find",
     "grep",
     "head",
@@ -83,6 +84,7 @@ for argument in "$@"; do
   url=$argument
 done
 echo "curl $url" >>"$SANDBOX/calls"
+echo "$*" >>"$SANDBOX/curl-arguments"
 if [ -e "$SANDBOX/offline" ]; then
   echo "curl: (6) Could not resolve host" >&2
   exit 6
@@ -110,6 +112,12 @@ if [ -e "$SANDBOX/package-refused" ]; then
   echo "Error: nothing provides a dependency" >&2
   exit 1
 fi
+if [ -e "$SANDBOX/package-does-nothing" ]; then
+  exit 0
+fi
+# apt reads the package as an unprivileged user of its own.
+for last in "$@"; do :; done
+find "$(dirname "$last")" -maxdepth 0 -perm -o+rx >>"$SANDBOX/readable-by-others"
 root=$SETUP_FILEN_SYSROOT
 mkdir -p "$root/opt/Filen" "$root/usr/bin"
 for target in "$root/opt/Filen/Filen" "$root/usr/bin/Filen"; do
@@ -748,6 +756,7 @@ def test_a_known_family_without_its_package_manager_gets_the_appimage(
 
     assert run.status == 0, run.err
     assert computer.appimage.exists()
+    assert not any(call.startswith("sudo") for call in computer.calls)
 
 
 def test_a_computer_without_os_release_gets_the_appimage(computer: Computer) -> None:
@@ -780,6 +789,40 @@ def test_a_package_the_package_manager_refuses_falls_back_on_the_appimage(
     assert not computer.package_installed
     assert computer.appimage.exists()
     assert computer.exec_line().startswith("env APPIMAGE_EXTRACT_AND_RUN=1 ")
+
+
+def test_a_package_manager_that_installs_nothing_falls_back_on_the_appimage(
+    computer: Computer,
+) -> None:
+    computer.fedora()
+    computer.flag("package-does-nothing")
+
+    run = computer.run()
+
+    assert run.status == 0, run.err
+    assert "falling back on the AppImage" in run.err
+    assert str(computer.appimage) in computer.exec_line()
+
+
+def test_the_package_is_handed_over_in_a_folder_others_can_read(
+    computer: Computer,
+) -> None:
+    computer.ubuntu()
+
+    computer.run()
+
+    (folder,) = (computer.sandbox / "readable-by-others").read_text().splitlines()
+    assert folder.startswith(str(computer.sandbox))
+
+
+def test_curl_is_held_to_https(computer: Computer) -> None:
+    computer.distribution("aerynos")
+
+    computer.run()
+
+    arguments = (computer.sandbox / "curl-arguments").read_text().splitlines()
+    assert len(arguments) == 2
+    assert all("--fail" in line and "--proto =https" in line for line in arguments)
 
 
 def test_a_package_installed_without_its_usr_bin_link_is_started_from_opt(
@@ -939,6 +982,37 @@ def test_an_appimage_that_cannot_run_or_sits_in_a_cache_is_not_reused(
     assert str(computer.appimage) in computer.exec_line()
 
 
+def test_among_several_appimages_the_first_by_path_is_reused(
+    computer: Computer,
+) -> None:
+    computer.distribution("aerynos")
+    for folder in ("zeta", "beta", "alpha", "gamma"):
+        kept = computer.home / folder / "Filen.AppImage"
+        kept.parent.mkdir()
+        kept.write_bytes(b"an earlier download")
+        kept.chmod(0o755)
+
+    run = computer.run()
+
+    assert run.status == 0, run.err
+    assert f'"{computer.home}/alpha/Filen.AppImage"' in computer.exec_line()
+
+
+def test_a_leftover_of_an_interrupted_download_is_cleared(
+    computer: Computer,
+) -> None:
+    computer.distribution("arch")
+    computer.command("filen-desktop", FAKE_FILEN)
+    leftover = computer.appimage.with_name("Filen.AppImage.part")
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"half")
+
+    run = computer.run()
+
+    assert run.status == 0, run.err
+    assert not leftover.exists()
+
+
 def test_an_appimage_left_unfinished_is_downloaded_again(computer: Computer) -> None:
     computer.distribution("aerynos")
     computer.appimage.parent.mkdir(parents=True)
@@ -1030,16 +1104,14 @@ def test_the_xdg_folders_of_the_user_are_respected(computer: Computer) -> None:
 
 def test_nothing_is_left_in_the_temporary_folder(computer: Computer) -> None:
     computer.fedora()
+    before = {path.name for path in computer.sandbox.iterdir()}
 
     computer.run()
     computer.run("--appimage")
 
-    assert sorted(path.name for path in computer.sandbox.iterdir()) == [
-        "calls",
-        "feed",
-        "machine",
-        "uid",
-    ]
+    logs = {"curl-arguments", "readable-by-others"}
+    after = {path.name for path in computer.sandbox.iterdir()}
+    assert after - before - logs == set()
 
 
 # Help and version.
