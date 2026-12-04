@@ -71,9 +71,27 @@ def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
     day.strike(bread.task_id)
 
     assert day.rows == [
-        Row(task_id=bread.task_id, num=2, text="buy bread", struck=True),
-        Row(task_id=day.rows[1].task_id, num=1, text="call the plumber", struck=False),
-        Row(task_id=day.rows[2].task_id, num=3, text="water the plants", struck=False),
+        Row(
+            task_id=bread.task_id,
+            num=2,
+            text="buy bread",
+            struck=True,
+            priority=False,
+        ),
+        Row(
+            task_id=day.rows[1].task_id,
+            num=1,
+            text="call the plumber",
+            struck=False,
+            priority=False,
+        ),
+        Row(
+            task_id=day.rows[2].task_id,
+            num=3,
+            text="water the plants",
+            struck=False,
+            priority=False,
+        ),
     ]
     assert _written(folder) == [
         ("call the plumber", False),
@@ -97,6 +115,49 @@ def test_undoing_a_strike_writes_it_and_puts_the_task_back_among_the_active_ones
         (2, "buy bread", False),
     ]
     assert _written(folder) == [("call the plumber", False), ("buy bread", False)]
+
+
+def _priorities(folder: Path) -> list[tuple[str, bool]]:
+    tasks = storage.load(data_dir=folder).day.tasks
+    return [(task.text, task.priority) for task in tasks]
+
+
+def test_marking_as_priority_writes_it_and_moves_nothing(
+    day: DayPresenter, folder: Path
+) -> None:
+    day.add("call the plumber")
+    day.add("buy bread")
+
+    day.set_priority(day.rows[1].task_id, priority=True)
+
+    assert [(row.num, row.text, row.priority) for row in day.rows] == [
+        (1, "call the plumber", False),
+        (2, "buy bread", True),
+    ]
+    assert _priorities(folder) == [("call the plumber", False), ("buy bread", True)]
+
+
+def test_removing_the_priority_writes_it(day: DayPresenter, folder: Path) -> None:
+    day.add("call the plumber")
+    day.set_priority(day.rows[0].task_id, priority=True)
+
+    day.set_priority(day.rows[0].task_id, priority=False)
+
+    assert not day.rows[0].priority
+    assert _priorities(folder) == [("call the plumber", False)]
+
+
+def test_a_struck_task_keeps_its_priority_and_can_change_it(
+    day: DayPresenter,
+) -> None:
+    day.add("call the plumber")
+    day.set_priority(day.rows[0].task_id, priority=True)
+    day.strike(day.rows[0].task_id)
+    assert day.rows[0].priority
+
+    day.set_priority(day.rows[0].task_id, priority=False)
+
+    assert (day.rows[0].struck, day.rows[0].priority) == (True, False)
 
 
 def test_deleting_writes_it_and_removes_the_row(

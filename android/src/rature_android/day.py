@@ -26,6 +26,7 @@ class Row:
     num: int
     text: str
     struck: bool
+    priority: bool
 
 
 class DayPresenter:
@@ -43,7 +44,13 @@ class DayPresenter:
     def rows(self) -> list[Row]:
         """The struck block on top, then the active tasks (§3.2)."""
         return [
-            Row(task_id=task.id, num=task.num, text=task.text, struck=task.done)
+            Row(
+                task_id=task.id,
+                num=task.num,
+                text=task.text,
+                struck=task.done,
+                priority=task.priority,
+            )
             for task in self._companion.app.session.view()
         ]
 
@@ -84,6 +91,12 @@ class DayPresenter:
     def unstrike(self, task_id: str) -> None:
         """Undo the strike: the task goes back among the active ones (§3.2)."""
         self._companion.perform(lambda app: app.unstrike(task_id))
+
+    def set_priority(self, task_id: str, *, priority: bool) -> None:
+        """Mark or unmark: a marker only, the task does not move (§2.5)."""
+        self._companion.perform(
+            lambda app: app.set_priority(task_id, priority=priority)
+        )
 
     def delete(self, task_id: str) -> None:
         """Delete without a confirmation (§2.3): the undo is what protects."""
