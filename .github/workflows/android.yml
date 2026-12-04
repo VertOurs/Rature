@@ -162,12 +162,12 @@ jobs:
           timeout 120 adb wait-for-device
           timeout 600 sh -c \
             'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 5; done'
-      - run: adb install "$RUNNER_TEMP/apk/rature.apk"
+      - run: timeout 300 adb install "$RUNNER_TEMP/apk/rature.apk"
       # core is read from its one home, as the tests do. Unbuffered: the
       # log shows where the script is while it waits.
       - run: PYTHONPATH=../src python -u smoke.py
       - name: What the emulator and the application said
-        if: failure()
+        if: failure() || cancelled()
         run: |
           cat "$RUNNER_TEMP/emulator.log" || true
           timeout 30 adb logcat -d -t 300 || true
