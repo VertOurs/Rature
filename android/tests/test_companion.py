@@ -356,6 +356,28 @@ def test_another_folder_leaves_behind_what_the_first_one_could_not_write(
     assert storage.load(data_dir=folder).day.tasks == []
 
 
+def test_a_path_no_file_system_can_hold_is_out_of_reach(private: Path) -> None:
+    companion = _launched(private)
+
+    companion.use_folder("/storage/emulated/0/Sync\0Rature")
+
+    assert companion.screen is Screen.BLOCKED
+    assert companion.blocked is not None
+    assert companion.blocked.title == "Rature cannot reach its data folder."
+
+
+def test_such_a_path_kept_from_an_earlier_launch_blocks_at_the_next_one(
+    private: Path,
+) -> None:
+    settings.write_folder(private, Path("/storage/emulated/0/Sync\0Rature"))
+
+    companion = _launched(private)
+
+    assert companion.screen is Screen.BLOCKED
+    companion.choose_folder()
+    assert companion.screen is Screen.FOLDER
+
+
 # Opening the data.
 
 

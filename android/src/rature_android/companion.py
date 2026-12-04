@@ -194,8 +194,9 @@ class Companion:
         data_dir = self._data_dir
         try:
             if self._app is None:
-                if not data_dir.is_absolute():
-                    # A path typed by hand, relative to nowhere on a phone.
+                if not data_dir.is_absolute() or "\0" in str(data_dir):
+                    # A path typed by hand: relative to nowhere on a phone,
+                    # or one that no file system can hold.
                     raise DataFolderUnreachableError(data_dir)
                 self._app = App.open(
                     data_dir,
