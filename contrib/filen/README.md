@@ -19,14 +19,15 @@ Neither is part of the application: the Flatpak does not ship them.
 ./setup-filen.sh
 ```
 
-It needs `bash`, `curl` and the usual command-line tools. Run it as
-yourself, never with `sudo`: it asks for administrator rights itself when
-it installs a package.
+It needs `bash` 4 or later, `curl`, and the GNU core utilities with
+`find`, `grep`, `sed` and `awk`. Run it as yourself, never with `sudo`:
+it asks for administrator rights itself when it installs a package.
 
-A Filen that is already installed is reused, whatever installed it: the
-official package, the AUR, a Snap, a Nix profile, or an AppImage kept in
-your home folder. Otherwise the script downloads Filen from its official
-release feed:
+A Filen that is already installed is reused: the official package, a
+`filen-desktop` or `Filen` command on the `PATH` (the AUR, a Nix
+profile), a Snap, or an executable AppImage named `Filen*.AppImage` kept
+in your home folder, up to six folders deep. A Flatpak is not looked for.
+Otherwise the script downloads Filen from its official release feed:
 
 | Distribution | What is installed |
 |---|---|
@@ -58,12 +59,14 @@ again changes nothing.
 `XDG_CONFIG_HOME` and `XDG_DATA_HOME` are respected.
 
 The script only rewrites or removes an autostart file that carries its
-key. When another autostart file already starts Filen, it reports that
-file, leaves it as it is, and writes none of its own: remove the other
-file and run the script again to let it take over.
+key. When another autostart file already starts Filen, it still installs
+Filen if it is missing, reports that file, leaves it as it is, and writes
+none of its own: remove the other file and run the script again to let
+it take over.
 
-`--uninstall` removes the two files above. It does not remove a system
-package and tells you the command that does.
+`--uninstall` removes the two files above, and nothing else: not an
+AppImage it found elsewhere and reused, and not a system package. For the
+official `.rpm` or `.deb` it prints the command that removes it.
 
 ### What it checks
 
@@ -72,7 +75,7 @@ package and tells you the command that does.
   damaged download; the checksum comes from the same server as the file,
   so it is not a signature.
 - If administrator rights are refused, the script stops. If the package
-  manager refuses the package, it falls back on the AppImage and says so.
+  manager refuses the package, it falls back to the AppImage and says so.
 
 ### Exit status
 
@@ -82,20 +85,20 @@ package and tells you the command that does.
 | 1 | unexpected failure |
 | 2 | unknown option |
 | 3 | run as root or with `sudo` |
-| 4 | the Filen release feed cannot be reached, or a download failed |
+| 4 | the Filen release feed cannot be reached or read, or a download failed |
 | 5 | a download does not match the checksum of the feed |
 | 6 | administrator rights refused or unavailable |
 | 7 | unsupported processor architecture |
 
 ### Known limits
 
-- Ubuntu 23.10 and later restrict unprivileged user namespaces, which the
-  sandbox of an AppImage built on Electron relies on: the Filen AppImage
-  may refuse to start there. Prefer the `.deb`, which the script installs
-  by default on Ubuntu.
-- Only `x86_64` and `aarch64` are published by Filen.
-- The script does not start Filen: it does at your next login, or start
-  it yourself once.
+- Since Ubuntu 23.10, AppArmor can restrict unprivileged user namespaces,
+  which the sandbox of an AppImage built on Electron relies on. Where it
+  does, the Filen AppImage may refuse to start: prefer the `.deb`, which
+  the script installs by default on Ubuntu.
+- The script supports `x86_64` and `aarch64` only.
+- The script does not start Filen. Filen starts at your next login; to
+  sync right away, start it once yourself.
 
 ## The NixOS module
 
@@ -105,13 +108,14 @@ Copy `filen.nix` beside your configuration and import it:
 imports = [ ./filen.nix ];
 ```
 
-It has no option. It installs `filen-desktop` from nixpkgs and an
+It takes no options. It installs `filen-desktop` from nixpkgs and an
 autostart file in `/etc/xdg/autostart` that starts it with `--hidden`,
 for every user. The script never changes a Nix configuration.
 
 ## Tests
 
-`tests/test_contrib_filen.py` runs the script in a sandbox: a made-up
+[`tests/test_contrib_filen.py`](../../tests/test_contrib_filen.py) runs
+the script in a sandbox: a made-up
 home folder and distribution, and stand-ins for `curl`, `sudo`, `dnf` and
 `apt-get`. Nothing is installed and no network is reached. The same file
 runs `shellcheck` and `shfmt` on this folder. The module is not evaluated
