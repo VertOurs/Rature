@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from collections.abc import Callable
 from gettext import gettext as _
 from pathlib import Path
 
@@ -66,7 +67,12 @@ class CompanionView:
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             controls=[self._banner, self._tasks, self._entry],
         )
-        self._day_bar = ft.AppBar(actions=[self._main_menu()])
+        self._undo = ft.IconButton(
+            icon=ft.Icons.RESTORE_FROM_TRASH,
+            tooltip=_("Undo delete"),
+            on_click=self._do(self._day.undo_delete),
+        )
+        self._day_bar = ft.AppBar(actions=[self._undo, self._main_menu()])
         self._path = ft.TextField(label=_("Folder path"))
 
     async def start(self) -> None:
@@ -234,6 +240,7 @@ class CompanionView:
         self._banner.visible = self._companion.write_failed
         self._entry.disabled = not self._day.can_add
         self._entry.hint_text = self._day.entry_hint
+        self._undo.disabled = not self._day.can_undo
         self._day_bar.title = self._day.title
 
     def _write_failure_banner(self) -> ft.Container:
@@ -247,20 +254,79 @@ class CompanionView:
         )
 
     def _task_row(self, row: Row) -> ft.Control:
+        task_id = row.task_id
         decoration = ft.TextDecoration.LINE_THROUGH if row.struck else None
-        strike = None
-        if not row.struck:
+        if row.struck:
+            strike = ft.IconButton(
+                icon=ft.Icons.UNDO,
+                tooltip=_("Undo the strike"),
+                on_click=self._do(lambda: self._day.unstrike(task_id)),
+            )
+        else:
             strike = ft.IconButton(
                 icon=ft.Icons.CHECK,
                 tooltip=_("Strike through"),
-                data=row.task_id,
-                on_click=self._on_strike,
+                on_click=self._do(lambda: self._day.strike(task_id)),
             )
+        # Deleting is never a button of the line (§2.2): the last entry of
+        # its menu.
+        menu = [self._priority_entry(row)]
+        if row.can_go_back:
+            menu.append(
+                ft.PopupMenuItem(
+                    content=_("Send back to the reserve"),
+                    on_click=self._do(lambda: self._day.send_back(task_id)),
+                )
+            )
+        menu.append(
+            ft.PopupMenuItem(
+                content=_("Delete"),
+                on_click=self._do(lambda: self._day.delete(task_id)),
+            )
+        )
         return ft.ListTile(
             leading=ft.Text(str(row.num)),
             title=ft.Text(row.text, style=ft.TextStyle(decoration=decoration)),
-            trailing=strike,
+            trailing=self._end_of_row(strike, menu, priority=row.priority),
         )
+
+    def _priority_entry(self, row: Row) -> ft.PopupMenuItem:
+        task_id = row.task_id
+        if row.priority:
+            return ft.PopupMenuItem(
+                content=_("Remove priority"),
+                on_click=self._do(
+                    lambda: self._day.set_priority(task_id, priority=False)
+                ),
+            )
+        return ft.PopupMenuItem(
+            content=_("Mark as priority"),
+            on_click=self._do(lambda: self._day.set_priority(task_id, priority=True)),
+        )
+
+    def _end_of_row(
+        self, button: ft.IconButton, menu: list[ft.PopupMenuItem], *, priority: bool
+    ) -> ft.Control:
+        """What ends a line: the marker, its one button, then its menu."""
+        controls: list[ft.Control] = []
+        if priority:
+            controls.append(ft.Icon(ft.Icons.STAR, tooltip=_("Priority")))
+        controls.append(button)
+        controls.append(
+            ft.PopupMenuButton(
+                icon=ft.Icons.MORE_VERT, tooltip=_("More options"), items=menu
+            )
+        )
+        return ft.Row(tight=True, spacing=0, controls=controls)
+
+    def _do(self, gesture: Callable[[], object]) -> Callable[[], None]:
+        """A handler that runs one gesture, then draws what it changed."""
+
+        def handler() -> None:
+            gesture()
+            self.show()
+
+        return handler
 
     async def _on_add(self, event: ft.Event[ft.TextField]) -> None:
         if self._day.add(event.control.value):
@@ -269,10 +335,6 @@ class CompanionView:
         # A read that failed replaced the entry by the blocking message.
         if self._companion.screen is Screen.VIEWS:
             await self._entry.focus()
-
-    def _on_strike(self, event: ft.Event[ft.IconButton]) -> None:
-        self._day.strike(event.control.data)
-        self.show()
 
     def _on_try_again(self) -> None:
         self._companion.load()

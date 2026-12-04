@@ -39,7 +39,17 @@ FOLDER_SCREEN = [
     "Use This Folder",
 ]
 MENU = ["Main menu", "Data Folder…"]
-EMPTY_DAY = ["Monday 24 August", *MENU, "The list is empty.", "Add a task…"]
+DAY_HEADER = ["Monday 24 August", "Undo delete", *MENU]
+EMPTY_DAY = [*DAY_HEADER, "The list is empty.", "Add a task…"]
+# What ends a line of the day: its one button, then its menu.
+ACTIVE = [
+    "Strike through",
+    "More options",
+    "Mark as priority",
+    "Send back to the reserve",
+    "Delete",
+]
+STRUCK = ["Undo the strike", "More options", "Mark as priority", "Delete"]
 
 
 class _Page:
@@ -117,7 +127,7 @@ def _texts(control: object) -> list[str]:
         return [str(control.value)]
     if isinstance(control, ft.TextField):
         return [str(control.label or control.hint_text)]
-    if isinstance(control, ft.PopupMenuButton):
+    if isinstance(control, ft.PopupMenuButton | ft.IconButton | ft.Icon):
         found.append(str(control.tooltip))
     for name in ("leading", "title", "actions", "items", "content", "controls"):
         child = getattr(control, name, None)
@@ -147,7 +157,7 @@ def _button(page: _Page, label: str) -> ft.Control:
     def search(control: object) -> ft.Control | None:
         if getattr(control, "on_click", None) and _texts(control) == [label]:
             return control  # type: ignore[return-value]
-        for name in ("actions", "items", "content", "controls"):
+        for name in ("actions", "items", "content", "controls", "trailing"):
             child = getattr(control, name, None)
             for item in child if isinstance(child, list) else [child]:
                 if item is not None and not isinstance(item, str):
@@ -160,6 +170,15 @@ def _button(page: _Page, label: str) -> ft.Control:
     found = search(page.appbar) or search(body)
     assert found is not None, f"no button {label!r} in {_shown(page)}"
     return found
+
+
+def _in_row(row: ft.Control, label: str) -> ft.Control:
+    """The button or the menu entry of one line that carries this label."""
+    for control in row.trailing.controls:  # type: ignore[attr-defined]
+        for item in [control, *getattr(control, "items", [])]:
+            if getattr(item, "on_click", None) and _texts(item) == [label]:
+                return item  # type: ignore[no-any-return]
+    raise AssertionError(f"no {label!r} in {_texts(row)}")
 
 
 def _rows(view: CompanionView) -> list[ft.ListTile]:
@@ -390,10 +409,10 @@ def test_a_redraw_of_the_day_keeps_its_controls(
     assert page.controls == [body], "the entry keeps its focus and the keyboard"
     assert page.appbar is bar
     assert _shown(page) == [
-        "Monday 24 August",
-        *MENU,
+        *DAY_HEADER,
         "1",
         "call the plumber",
+        *ACTIVE,
         "Add a task…",
     ]
 
@@ -403,24 +422,124 @@ def test_the_rows_show_the_number_and_the_text_struck_ones_crossed_out(
 ) -> None:
     companion.perform(lambda app: app.add("call the plumber"))
     companion.perform(lambda app: app.add("buy bread"))
-    (plumber, _bread) = companion.app.session.view()
+    view.show()
 
-    view._on_strike(SimpleNamespace(control=SimpleNamespace(data=plumber.id)))  # type: ignore[arg-type]
+    _click(_in_row(_rows(view)[0], "Strike through"))
 
     assert _shown(page) == [
-        "Monday 24 August",
-        *MENU,
+        *DAY_HEADER,
         "1",
         "call the plumber",
+        *STRUCK,
         "2",
         "buy bread",
+        *ACTIVE,
         "Add a task…",
     ]
     struck, active = _rows(view)
     assert struck.title.style.decoration == ft.TextDecoration.LINE_THROUGH  # type: ignore[union-attr]
-    assert struck.trailing is None
     assert active.title.style.decoration is None  # type: ignore[union-attr]
-    assert active.trailing.tooltip == "Strike through"  # type: ignore[union-attr]
+
+
+def test_a_struck_row_offers_to_undo_the_strike(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    (task,) = companion.app.session.view()
+    companion.perform(lambda app: app.strike(task.id))
+    view.show()
+
+    _click(_in_row(_rows(view)[0], "Undo the strike"))
+
+    assert _shown(page) == [
+        *DAY_HEADER,
+        "1",
+        "call the plumber",
+        *ACTIVE,
+        "Add a task…",
+    ]
+    assert not companion.app.session.view()[0].done
+
+
+def test_the_row_menu_marks_as_priority_then_offers_to_remove_it(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    view.show()
+
+    _click(_in_row(_rows(view)[0], "Mark as priority"))
+
+    assert _shown(page) == [
+        *DAY_HEADER,
+        "1",
+        "call the plumber",
+        "Priority",
+        "Strike through",
+        "More options",
+        "Remove priority",
+        "Send back to the reserve",
+        "Delete",
+        "Add a task…",
+    ]
+
+    _click(_in_row(_rows(view)[0], "Remove priority"))
+
+    assert _shown(page) == [
+        *DAY_HEADER,
+        "1",
+        "call the plumber",
+        *ACTIVE,
+        "Add a task…",
+    ]
+
+
+def test_the_row_menu_sends_an_active_task_back_to_the_reserve(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    view.show()
+
+    _click(_in_row(_rows(view)[0], "Send back to the reserve"))
+
+    assert _shown(page) == EMPTY_DAY
+    assert [item.text for item in companion.app.session.reserve] == ["call the plumber"]
+
+
+def test_delete_is_the_last_entry_of_the_row_menu_and_asks_nothing(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    view.show()
+    assert _texts(_rows(view)[0])[-1] == "Delete"
+
+    _click(_in_row(_rows(view)[0], "Delete"))
+
+    assert _shown(page) == EMPTY_DAY
+    assert not page.dialogs, "no confirmation, and no message"
+
+
+def test_undo_delete_is_disabled_until_a_deletion_then_brings_the_task_back(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    view.show()
+    undo = _button(page, "Undo delete")
+    assert undo.disabled
+
+    _click(_in_row(_rows(view)[0], "Delete"))
+
+    assert not undo.disabled
+
+    _click(undo)
+
+    assert _shown(page) == [
+        *DAY_HEADER,
+        "1",
+        "call the plumber",
+        *ACTIVE,
+        "Add a task…",
+    ]
+    assert undo.disabled
 
 
 def _submit(view: CompanionView, text: str) -> None:
@@ -447,10 +566,10 @@ def test_adding_shows_the_task_and_empties_the_entry_which_keeps_the_focus(
     _submit(view, "call the plumber")
 
     assert _shown(page) == [
-        "Monday 24 August",
-        *MENU,
+        *DAY_HEADER,
         "1",
         "call the plumber",
+        *ACTIVE,
         "Add a task…",
     ]
     assert view._entry.value == ""
@@ -496,8 +615,7 @@ def test_a_frozen_list_disables_the_entry_and_says_so(
 
     assert view._entry.disabled
     assert _shown(page) == [
-        "Monday 24 August",
-        *MENU,
+        *DAY_HEADER,
         "The list is empty.",
         "The list is frozen.",
     ]
@@ -524,7 +642,7 @@ def test_a_failed_write_shows_the_banner_above_the_list_until_a_write_succeeds(
 
     view.show()
 
-    assert _shown(page)[3] == "Changes could not be saved to disk."
+    assert _shown(page)[4] == "Changes could not be saved to disk."
 
     companion.perform(lambda app: app.add("buy bread"))
     view.show()
@@ -543,7 +661,8 @@ def test_a_brief_message_is_shown_once(
     (task,) = companion.app.session.view()
     other_device(folder, tmp_path).delete(task.id)
 
-    view._on_strike(SimpleNamespace(control=SimpleNamespace(data=task.id)))  # type: ignore[arg-type]
+    view.show()
+    _click(_in_row(_rows(view)[0], "Strike through"))
     view.show()
 
     (snack_bar,) = page.dialogs
@@ -635,10 +754,10 @@ def test_a_change_made_elsewhere_shows_without_a_gesture_and_keeps_the_entry(
     view._tick()
 
     assert _shown(page) == [
-        "Monday 24 August",
-        *MENU,
+        *DAY_HEADER,
         "1",
         "from the desktop",
+        *ACTIVE,
         "Add a task…",
     ]
     assert page.controls == [body]
@@ -727,10 +846,10 @@ def test_a_blocking_message_takes_the_place_of_the_day(
     _click(_button(page, "Try Again"))
 
     assert _shown(page) == [
-        "Monday 24 August",
-        *MENU,
+        *DAY_HEADER,
         "1",
         "from the desktop",
+        *ACTIVE,
         "Add a task…",
     ]
 
@@ -788,6 +907,7 @@ def test_the_start_opens_the_chosen_folder_in_the_language_of_the_phone(
 
     assert device.title == "Rature"
     assert _shown(device)[1:] == [
+        "Annuler la suppression",
         "Menu principal",
         "Dossier de données…",
         "La liste est vide.",
