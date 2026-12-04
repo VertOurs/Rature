@@ -32,6 +32,15 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   description de la pull request #240. Le journal de la session autonome
   est retiré de la branche : ses décisions sont dans l'ADR 0010 et la
   fiche de cadrage, ses idées dans la ROADMAP.
+- **4 décembre 2026 : script d'installation de Filen**, outil d'appoint
+  hors chantier (`docs/internal/CADRAGE-FILEN.md`). Écrit en session
+  autonome sur la branche `feat/filen-installer`, étapes G1 à G3 :
+  `contrib/filen/setup-filen.sh`, `contrib/filen/filen.nix`, leur README,
+  et `tests/test_contrib_filen.py` (bac à sable, `shellcheck`, `shfmt`).
+  Reste à VertOurs : les décisions à valider et le test manuel sur un PC
+  sous Fedora et un PC sous NixOS, listés dans le journal
+  `docs/internal/JOURNAL-AUTONOME.md` de la branche et dans la pull
+  request. Version : mineure, celle qui suit `2.4.0`.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation

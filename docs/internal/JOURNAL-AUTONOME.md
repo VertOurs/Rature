@@ -154,7 +154,7 @@ session, `filen.nix` n'a même pas été évalué).
 Commits : `1b7dca6` (bogue trouvé par les tests), `f3e1fb4` (tests), puis
 les compléments.
 
-`tests/test_contrib_filen.py`, 81 tests : les 15 cas du prototype
+`tests/test_contrib_filen.py`, 79 tests à la fin de G2 : les 15 cas du prototype
 (`test_01` à `test_15`), sha512 faux, manifeste sans sha512 lisible,
 `--uninstall`, fichier marqué contre fichier non marqué, familles,
 processeurs, Filen déjà présent, ligne `Exec`, aide et version,
@@ -219,7 +219,24 @@ Tests existants modifiés : aucun.
 Non vérifiable ici : `filen.nix` n'est pas évalué (pas de Nix) ; un test
 garde seulement ses trois lignes utiles.
 
-### G3. Documents : EN COURS
+### G3. Documents : EN COURS (barrière : relecture et CI à passer)
+
+- `contrib/filen/README.md` : usage, ce qui est installé par famille,
+  fichiers écrits, vérifications, codes de sortie, limites connues
+  (Ubuntu 23.10 et suivantes), module NixOS, tests
+- `README.md` : sous-section « Filen » de « Using Rature on several
+  computers », avec le lien
+- `CHANGELOG.md` : Unreleased, Added
+- `docs/ARCHITECTURE.md` : `contrib/` dans l'arborescence (la structure
+  du dépôt change)
+- `ROADMAP.md` : G1 à G3 cochées ; `STATE.md` à jour
+- Cinq tests de plus dans `tests/test_contrib_filen.py` (84 en tout) :
+  les codes de sortie du README sont ceux de `--help`, aucun lien relatif
+  mort dans les deux README, le README principal renvoie à l'outil, Meson
+  n'installe rien de `contrib/` (F4)
+
+Le README de l'outil dit ce que le sha512 ne garantit pas : il vient du
+même serveur que le fichier, ce n'est pas une signature.
 
 ## Idées
 

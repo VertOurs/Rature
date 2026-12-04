@@ -864,9 +864,9 @@ pour la synchronisation de l'ADR 0010. Cadrage validé le 4 décembre 2026
 (`docs/internal/CADRAGE-FILEN.md`). Session autonome après la sortie de
 `2.4.0`, sur sa propre branche.
 
-- [ ] G1. `setup-filen.sh` et le module `filen.nix`
-- [ ] G2. Tests `pytest` en bac à sable, `shellcheck` et `shfmt`
-- [ ] G3. Documentation et CHANGELOG
+- [x] G1. `setup-filen.sh` et le module `filen.nix`
+- [x] G2. Tests `pytest` en bac à sable, `shellcheck` et `shfmt`
+- [x] G3. Documentation et CHANGELOG
 - [ ] Test manuel sur un PC sous Fedora et un PC sous NixOS, par
       VertOurs
 
