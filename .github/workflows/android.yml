@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
 
-# The Android companion (docs/adr/0011-android-companion.md): its checks.
+# The Android companion (docs/adr/0011-android-companion.md): its checks,
+# then a test APK. Nothing here publishes anything: the APK is an artifact
+# of the run, signed with the debug key.
 
 name: Android
 
 on:
   pull_request:
-    # What the companion is made of, and this workflow.
+    # What the APK is made of, and this workflow.
     paths: &android-paths
       - 'android/**'
       - 'src/rature/__init__.py'
@@ -53,3 +55,32 @@ jobs:
       # Every module but the Flet view, 100% of the branches.
       - run: pytest --cov
 
+  apk:
+    needs: companion
+    runs-on: ubuntu-latest
+    # A first build downloads the Flutter and Android SDKs; a hung one
+    # must not hold a runner for six hours.
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: sudo apt-get update && sudo apt-get install --yes gettext
+      - run: python -m pip install --upgrade pip
+      - run: pip install --group build
+      # core and the catalogues, into the folder flet build packages.
+      - run: python stage.py
+      # Installs the Flutter SDK, the JDK and the Android SDK it needs.
+      # Without a keystore, the release APK is signed with the debug key.
+      - run: flet build apk --yes --verbose
+      - name: Size of the APK
+        run: ls -l build/apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rature-android-test-apk
+          path: android/build/apk
+          if-no-files-found: error
