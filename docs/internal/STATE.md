@@ -40,6 +40,12 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Reste à VertOurs : les décisions à valider et le test manuel sur un PC
   sous Fedora et un PC sous NixOS, listés dans la pull request #244.
   Version : mineure, celle qui suit `2.4.0`.
+  Test NixOS 26.11 (Lenovo, 4 décembre) : Filen plantait au démarrage,
+  construit par nixpkgs avec Electron 45 alors qu'il vise Electron 43
+  (`app.isUnityRunning()` retiré en Electron 44). `filen.nix` le
+  construit désormais avec `electron_43-bin` quand l'Electron par défaut
+  est 44 ou plus. Le même correctif, appliqué en overlay sur le Lenovo,
+  fait démarrer Filen.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation
