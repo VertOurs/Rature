@@ -96,6 +96,8 @@ class Screen:
     def read(self) -> list[Node]:
         """The screen now; nothing while it cannot be read, as during a start."""
         try:
+            # A dump that fails can leave the file of the previous one.
+            self._run("shell", "rm", "-f", _DUMP)
             self._run("shell", "uiautomator", "dump", _DUMP)
             return nodes(self._run("shell", "cat", _DUMP))
         except (subprocess.SubprocessError, ElementTree.ParseError):

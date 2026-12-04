@@ -34,6 +34,7 @@ WITH_KEYBOARD = _dump(
     _node("Use This Folder", "[40,700][1040,800]", "android.widget.Button"),
 )
 DAY = _dump(_node("1\ncall the plumber", "[0,200][1080,340]"))
+SILENT_FAILURE = "a dump that writes no file and reports no error"
 
 
 class _Emulator:
@@ -43,19 +44,27 @@ class _Emulator:
         self.screens = list(screens)
         self.commands: list[tuple[str, ...]] = []
         self.pushed = ""
+        # What the file of the dump holds on the device.
+        self.dump: str | None = None
 
     def __call__(self, *arguments: str) -> str:
+        if arguments[:3] == ("shell", "rm", "-f"):
+            self.dump = None
+            return ""
         if arguments[:3] == ("shell", "uiautomator", "dump"):
-            if self.screens[0] is None:
-                self.screens.pop(0)
-                raise subprocess.CalledProcessError(1, "adb")
-            return "UI hierchary dumped"
-        if arguments[:2] == ("shell", "cat"):
             shown = self.screens[0]
             if len(self.screens) > 1:
                 self.screens.pop(0)
-            assert shown is not None
-            return shown
+            if shown is None:
+                raise subprocess.CalledProcessError(1, "adb")
+            # uiautomator can fail without an error status: no new file.
+            if shown != SILENT_FAILURE:
+                self.dump = shown
+            return "UI hierchary dumped"
+        if arguments[:2] == ("shell", "cat"):
+            if self.dump is None:
+                raise subprocess.CalledProcessError(1, "adb")
+            return self.dump
         if arguments[0] == "push":
             self.pushed = Path(arguments[1]).read_text()
         self.commands.append(arguments)
@@ -113,6 +122,14 @@ def test_a_screen_that_cannot_be_read_yet_shows_nothing(
     unreadable: str | None,
 ) -> None:
     assert _screen(_Emulator(unreadable, DAY)).read() == []
+
+
+def test_a_dump_that_fails_in_silence_does_not_show_the_previous_screen() -> None:
+    screen = _screen(_Emulator(FOLDER_SCREEN, SILENT_FAILURE, DAY))
+
+    assert [node.text for node in screen.read()][-1] == "Use This Folder"
+    assert screen.read() == []
+    assert [node.centre for node in screen.read()] == [(540, 270)]
 
 
 def test_waiting_reads_again_until_the_text_is_there() -> None:
