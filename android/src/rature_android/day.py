@@ -63,6 +63,11 @@ class DayPresenter:
             return _("The list is frozen.")
         return _("Add a task…")
 
+    @property
+    def can_undo(self) -> bool:
+        """Whether a deletion made on this device can still be undone (§3.2)."""
+        return self._companion.app.can_undo
+
     def add(self, text: str) -> bool:
         """Add a task; whether the entry empties (§3.2).
 
@@ -79,3 +84,11 @@ class DayPresenter:
     def unstrike(self, task_id: str) -> None:
         """Undo the strike: the task goes back among the active ones (§3.2)."""
         self._companion.perform(lambda app: app.unstrike(task_id))
+
+    def delete(self, task_id: str) -> None:
+        """Delete without a confirmation (§2.3): the undo is what protects."""
+        self._companion.perform(lambda app: app.delete(task_id))
+
+    def undo_delete(self) -> None:
+        """Bring back the last task deleted on this device (§3.2)."""
+        self._companion.perform(lambda app: app.undo_last_deletion())

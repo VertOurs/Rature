@@ -9,6 +9,7 @@ import pytest
 from rature.core import storage
 from rature_android.companion import Companion
 from rature_android.day import DayPresenter, Row
+from support import other_device
 
 
 @pytest.fixture
@@ -96,6 +97,76 @@ def test_undoing_a_strike_writes_it_and_puts_the_task_back_among_the_active_ones
         (2, "buy bread", False),
     ]
     assert _written(folder) == [("call the plumber", False), ("buy bread", False)]
+
+
+def test_deleting_writes_it_and_removes_the_row(
+    day: DayPresenter, folder: Path
+) -> None:
+    day.add("call the plumber")
+    day.add("buy bread")
+
+    day.delete(day.rows[0].task_id)
+
+    assert [(row.num, row.text) for row in day.rows] == [(2, "buy bread")]
+    assert _written(folder) == [("buy bread", False)]
+
+
+def test_nothing_can_be_undone_before_a_deletion_on_this_device(
+    day: DayPresenter, companion: Companion, folder: Path, tmp_path: Path
+) -> None:
+    day.add("call the plumber")
+    assert not day.can_undo
+
+    desktop = other_device(folder, tmp_path)
+    desktop.delete(desktop.session.day.tasks[0].id)
+    companion.poll()
+
+    assert day.rows == []
+    assert not day.can_undo, "deleted on the desktop: its own undo"
+
+
+def test_undoing_a_deletion_brings_the_task_back_at_its_place_with_its_number(
+    day: DayPresenter, folder: Path
+) -> None:
+    day.add("call the plumber")
+    day.add("buy bread")
+    day.add("water the plants")
+    day.strike(day.rows[1].task_id)
+    day.delete(day.rows[0].task_id)
+    assert day.can_undo
+
+    day.undo_delete()
+
+    assert [(row.num, row.text, row.struck) for row in day.rows] == [
+        (2, "buy bread", True),
+        (1, "call the plumber", False),
+        (3, "water the plants", False),
+    ]
+    assert not day.can_undo
+    assert _written(folder) == [
+        ("call the plumber", False),
+        ("buy bread", True),
+        ("water the plants", False),
+    ]
+
+
+def test_deletions_are_undone_one_at_a_time_the_last_one_first(
+    day: DayPresenter,
+) -> None:
+    day.add("call the plumber")
+    day.add("buy bread")
+    day.delete(day.rows[0].task_id)
+    day.delete(day.rows[0].task_id)
+
+    day.undo_delete()
+
+    assert [row.text for row in day.rows] == ["buy bread"]
+    assert day.can_undo
+
+    day.undo_delete()
+
+    assert [row.text for row in day.rows] == ["call the plumber", "buy bread"]
+    assert not day.can_undo
 
 
 def test_numbers_are_the_tasks_own_and_never_recounted(day: DayPresenter) -> None:
