@@ -281,9 +281,13 @@ class CompanionView:
 
     async def _on_lifecycle(self, event: ft.AppLifecycleStateChangeEvent) -> None:
         if event.state is ft.AppLifecycleState.RESUME:
-            await self._read_access()
-            self._companion.resume()
-            self.show()
+            try:
+                await self._read_access()
+            finally:
+                # An access that cannot be read stands as it stood: the
+                # data is read again all the same (§2.10).
+                self._companion.resume()
+                self.show()
         else:
             # On its way out or behind another application (§2.10).
             self._companion.pause()

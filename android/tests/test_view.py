@@ -257,6 +257,29 @@ def test_the_access_is_read_again_at_each_return_to_the_foreground(
     assert _shown(page) == PERMISSION_SCREEN
 
 
+def test_an_access_that_cannot_be_read_does_not_keep_the_data_from_being_read(
+    page: _Page,
+    private: Path,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings.write_folder(private, folder)
+    permission = _Permission(PermissionStatus.GRANTED)
+    _on_android(page, private, permission)
+    other_device(folder, tmp_path).add("from the desktop")
+
+    async def fail(_permission: Permission) -> PermissionStatus | None:
+        raise TimeoutError("the permission service did not answer")
+
+    monkeypatch.setattr(permission, "get_status", fail)
+
+    with pytest.raises(TimeoutError):
+        _resume(page)
+
+    assert "from the desktop" in _shown(page)
+
+
 def test_leaving_the_foreground_redraws_nothing(page: _Page, private: Path) -> None:
     _on_android(page, private, _Permission(PermissionStatus.GRANTED))
     updates = page.updates
