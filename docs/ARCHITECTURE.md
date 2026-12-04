@@ -328,7 +328,9 @@ and the same merge. It follows the split of `core/` and `ui/`:
   runs every gesture, and keeps what the view must show afterwards: the
   write-failure banner, a brief message, or the message that takes the
   place of the views when a read fails. `DayPresenter` gives the Day view
-  its date, its rows and its gestures.
+  its date, its rows and its gestures. For now the data lives in the
+  application's private storage: the choice of the synced folder is the
+  next step of the companion.
 - `view.py` is the only module that imports Flet. It draws the state
   again after every gesture and decides nothing. Its tests build each
   state without a screen; how it looks is checked on a phone.

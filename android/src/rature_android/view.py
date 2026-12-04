@@ -146,6 +146,10 @@ async def main(page: ft.Page) -> None:
         locale_dir=_LOCALE_DIR,
     )
     page.title = _("Rature")
+    # Temporary: the first slice keeps its data in the application's
+    # private storage, as a first launch. SPECIFICATION.md §2.10 has no
+    # default folder; choosing the synced folder replaces this at step A5
+    # of chantier 11 (docs/internal/ROADMAP.md).
     private = Path(os.environ["FLET_APP_STORAGE_DATA"])
     companion = Companion(data_dir=private / "data", state_dir=private / "state")
     companion.load()

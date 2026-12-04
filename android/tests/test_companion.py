@@ -35,7 +35,9 @@ def _refuse(*_args: object, **_kwargs: object) -> str:
 # Opening the data.
 
 
-def test_a_first_launch_opens_an_empty_day(companion: Companion) -> None:
+def test_the_first_slice_opens_its_private_folder_on_an_empty_day(
+    companion: Companion,
+) -> None:
     assert companion.blocked is None
     assert companion.app.session.day.date == MONDAY
     assert _texts(companion) == []

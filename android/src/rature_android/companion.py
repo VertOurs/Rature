@@ -2,9 +2,14 @@
 # SPDX-FileCopyrightText: 2026 VertOurs
 """The companion's state: the data it shows, or why it shows none.
 
-SPECIFICATION.md §2.10 and §3.18. No Flet here: the view reads this state
-and calls these methods, as ``ui/`` does with ``core`` on the desktop
-(docs/adr/0002, docs/adr/0011-android-companion.md).
+SPECIFICATION.md §3.18. No Flet here: the view reads this state and calls
+these methods, as ``ui/`` does with ``core`` on the desktop (docs/adr/0002,
+docs/adr/0011-android-companion.md).
+
+Temporary: the folder is opened as the desktop opens its default one, a
+first launch included. On a folder the user chose, §2.10 allows neither;
+that comes with the choice of the folder, step A5 of chantier 11
+(docs/internal/ROADMAP.md).
 """
 
 from __future__ import annotations
