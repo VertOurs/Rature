@@ -8,7 +8,8 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A6 (Jour complet et Réserve). A1 à A5 sont FAITES
+- Étape en cours : A6 (Jour complet et Réserve) : code et documents
+  faits, relecture et CI à lire. A1 à A5 sont FAITES
 - Le job `ui` de `ci.yml` échoue depuis `ae2ab19` sur une panne de
   `dl.flathub.org`, avant tout test (voir A5) : à relire à chaque push
 - Lire la fiche, puis la section « Étapes » ci-dessous
@@ -653,6 +654,78 @@ trois règles) :
     `Cancel`, que la spécification ne prévoit pas. À juger sur le
     téléphone
 
+### A6. Jour complet et Réserve : en cours
+
+- **Vue Jour** (`day.py`, `view.py`) : une ligne finit par l'étoile de
+  priorité, le bouton qui raye ou déraye, puis le menu `More options` :
+  `Mark as priority` ou `Remove priority`, `Send back to the reserve`
+  (tâche en cours, non issue d'une récurrente), `Delete` en dernier, sans
+  confirmation. En tête, `Undo delete`, insensible tant que cet appareil
+  n'a rien à annuler
+- **Vue Réserve** (`reserve.py`, `view.py`) : les éléments dans leur
+  ordre, `Send to the day` (insensible sur une liste figée), le menu de
+  priorité, la saisie `Add to the reserve…`. Aucune suppression (§2.10)
+- **Barre de navigation** en bas, `Day` et `Reserve` ; absente des écrans
+  de permission, de dossier et de message bloquant
+- Chaque geste est un appel à `App` par `Companion.perform` : le `core`
+  du bureau, sans une ligne changée. Les échecs passent donc par les
+  chemins de A3 et A5 (bandeau, message bref, message bloquant)
+- **Un test par geste**, dans la présentation (effet en mémoire et dans
+  le fichier) et dans la vue (le bouton ou l'entrée de menu qui le
+  lance) : dérayer, supprimer, annuler la suppression (à sa place, avec
+  son numéro, la dernière d'abord, jamais celle d'un autre appareil),
+  priorité (posée, retirée, sur une tâche rayée), renvoi en réserve
+  (refusé à une rayée et à une récurrente), ajout à la réserve, envoi au
+  jour (avec sa priorité, refusé sur une liste figée), priorité en
+  réserve. La suite du compagnon passe de 140 à 178 tests, toujours à
+  100 % des branches hors `view.py`
+- Aucune chaîne nouvelle : toutes existent dans les catalogues du bureau
+  (`Undo delete`, `Undo the strike`, `More options`, `Priority`, `Mark
+  as priority`, `Remove priority`, `Send back to the reserve`, `Delete`,
+  `Send to the day`, `Add to the reserve…`, `The reserve is empty.`,
+  `Day`, `Reserve`). Leurs références `#:` ne nomment pas encore
+  `android/` ; la prochaine `rature-update-po` les complétera
+- Tests de A3 et A5 modifiés, et pourquoi : la fiche ajoute en A6 des
+  boutons à chaque ligne et une barre en bas. Les tests de la vue lisent
+  maintenant les infobulles des boutons d'icône et les destinations de
+  la barre, donc leurs listes attendues s'allongent ; `Row` gagne
+  `priority` et `can_go_back`, que le test des lignes nomme ; la saisie
+  du jour s'appelle `_day_entry` depuis que la réserve a la sienne.
+  Aucun n'est affaibli
+- Essai réel dans un navigateur (Chromium, 412 x 800) : rayer et
+  dérayer, étoile de priorité, renvoi en réserve (la priorité suit),
+  passage à la Réserve, ajout, envoi au jour (nouveau numéro, l'ancien
+  n'est pas réutilisé), suppression puis `Undo delete` (le bouton
+  s'allume puis s'éteint, la tâche revient avec son numéro). Aucune
+  erreur dans la console
+- Documents : `SPECIFICATION.md` §3.18 (textes de ligne, une saisie par
+  vue), `docs/ARCHITECTURE.md`, `CHANGELOG.md`
+- Commits : `5f4f7b4` (dérayer), `9cbfa43` (supprimer et annuler),
+  `2f3f144` (priorité), `ee7567b` (renvoi en réserve), `c03c2a3`
+  (présentation de la réserve), `f1a3904` (vue Jour complète), `106e2ae`
+  (vue Réserve et barre), puis les documents
+
+**DÉCISIONS À VALIDER**
+
+36. **Chaque vue a sa propre zone de saisie** : ce qui est tapé dans le
+    Jour y reste pendant qu'on regarde la Réserve, et l'inverse. Option
+    écartée : une seule zone pour les deux vues, qui ferait ajouter à la
+    réserve une phrase commencée pour le jour. Écrit dans §3.18
+37. **La vue affichée (`Day` ou `Reserve`) est un état de la vue**, pas
+    de la présentation : après l'écran du dossier ou un message
+    bloquant, on retrouve la vue où l'on était. Option écartée : revenir
+    toujours au Jour
+38. **Icônes choisies sans les avoir vues sur un téléphone** : un
+    calendrier et une boîte pour la barre, une coche et une flèche de
+    retour pour rayer et dérayer, l'étoile du bureau pour la priorité,
+    une flèche vers le haut pour `Send to the day`, une corbeille avec
+    flèche pour `Undo delete`. Leur texte n'apparaît qu'à l'appui long.
+    À juger sur le téléphone
+39. **`Send back to the reserve` est dans le menu de ligne**, comme
+    §3.18 l'écrit, et non un bouton comme sur le bureau : la ligne ne
+    garde qu'un bouton. Rien à valider de plus que la spécification,
+    sinon à l'usage
+
 ### Checklist du test manuel (à compléter d'étape en étape)
 
 Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
@@ -704,6 +777,23 @@ cela n'est vérifiable dans une session cloud.
       retour à la liste. Dire si un bouton de retour manque (décision 35)
 - [ ] Rayer sur le téléphone : la tâche est rayée sur le bureau après la
       synchro, et l'inverse
+- [ ] Dérayer une tâche : elle redescend parmi les tâches en cours
+- [ ] Menu de ligne (trois points) : `Mark as priority` pose l'étoile,
+      `Remove priority` la retire ; `Send back to the reserve` n'existe
+      ni sur une tâche rayée ni sur une récurrente ; `Delete` est en
+      dernier et ne demande rien
+- [ ] Supprimer une tâche : le bouton `Undo delete` de l'en-tête
+      s'allume ; il ramène la tâche à sa place avec son numéro, puis
+      s'éteint
+- [ ] Barre du bas, `Reserve` : ajouter un élément, `Send to the day`
+      (la tâche arrive en fin de jour avec sa priorité), priorité par le
+      menu. Figer la liste sur le bureau : `Send to the day` devient
+      insensible, la saisie de la réserve reste utilisable
+- [ ] Commencer une phrase dans le Jour, passer à la Réserve, revenir :
+      la phrase est toujours là
+- [ ] Les icônes se comprennent-elles sans leur texte (décision 38) ?
+      Boutons et menu de ligne assez grands pour le doigt ? Un texte long
+      passe-t-il à la ligne sans pousser les boutons hors de l'écran ?
 - [ ] L'écriture marche vraiment dans le dossier synchronisé : après un
       geste, pas de bandeau « Changes could not be saved to disk. », et
       aucun fichier `.data.json.*.tmp` ne reste dans le dossier
