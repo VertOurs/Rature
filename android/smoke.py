@@ -86,7 +86,7 @@ class Screen:
 
     def __init__(
         self,
-        run: Adb = adb,
+        run: Adb,
         *,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
@@ -142,9 +142,7 @@ def says(text: str) -> Callable[[Node], bool]:
     return lambda node: text in node.text
 
 
-def run(
-    screen: Screen, run_adb: Adb = adb, *, report: Callable[[str], None] = print
-) -> None:
+def run(screen: Screen, run_adb: Adb, *, report: Callable[[str], None] = print) -> None:
     """Start the application on the example data; SmokeError if it fails."""
     with tempfile.TemporaryDirectory() as desktop:
         example = write_example(Path(desktop) / "Rature")
