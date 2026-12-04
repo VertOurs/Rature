@@ -17,6 +17,11 @@ def _pyproject_version() -> str:
     return data["project"]["version"]
 
 
+def _android_version() -> str:
+    text = (REPO / "android" / "pyproject.toml").read_text(encoding="utf-8")
+    return tomllib.loads(text)["project"]["version"]
+
+
 def _meson_version() -> str:
     text = (REPO / "meson.build").read_text(encoding="utf-8")
     match = re.search(r"\bversion:\s*'([^']*)'", text)
@@ -58,6 +63,7 @@ def test_version_sources_agree() -> None:
     sources = {
         "rature.__version__": rature.__version__,
         "pyproject.toml": _pyproject_version(),
+        "android/pyproject.toml": _android_version(),
         "meson.build": _meson_version(),
         "metainfo latest release": _metainfo_latest_release(),
         "build-aux/aur/PKGBUILD": _pkgbuild_version(),
