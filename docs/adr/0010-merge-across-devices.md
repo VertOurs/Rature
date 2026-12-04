@@ -103,7 +103,7 @@ statistics and undo.
 other can end up in both places (rule 1). A gesture or a rollover that
 then moves one of them into the list that holds the other keeps a single
 version there, by the rule below: the same item, never two with one
-identifier. *To be validated by VertOurs* (step E4).
+identifier.
 
 ### Merging one item
 
@@ -115,8 +115,7 @@ identifier. *To be validated by VertOurs* (step E4).
   (see "The day"): compared with its number, the renumbered task would
   get its old number back at the next merge with the version before it,
   then a third one, and the merge would not be idempotent. A number given
-  by a merge is always the higher, so it stays. *To be validated by
-  VertOurs* (step E4).
+  by a merge is always the higher, so it stays.
 - An item is removed if a trace of its list has `at >= modified`. A trace
   whose item has `modified > at` is dropped: the item was changed after
   it left.
@@ -132,7 +131,7 @@ and at file level `reserve_order_modified` and `tomorrow_order_modified`.
   The sequences compared hold the items the merge keeps, not those a
   trace removes: otherwise a version could win on an item it is about to
   lose, then lose to the merge's own result, and the next merge would turn
-  the order back. *To be validated by VertOurs* (step E4).
+  the order back.
 - The result is the kept items in the base order, then the items the base
   does not know, in the order of the other version.
 - Recurring templates are never reordered: with no reorder time, they
@@ -152,14 +151,14 @@ recent reorder.
   does not change `modified`.
 - `locked`: the one with the greater `locked_modified`; on a tie, not
   frozen, unless both versions are (two identical copies stay frozen).
-  *To be validated by VertOurs* (step E4): taken word for word, A3 would
-  unfreeze a frozen day merged with its own copy.
+  Taken word for word, the scoping sheet's first wording would unfreeze a
+  frozen day merged with its own copy.
 - Deletion journal: the union by `(id, deleted_at)`, minus the entries
   whose task is present with `modified > deleted_at` (the deletion was
   undone elsewhere), sorted by `(deleted_at, id)`. A task deleted on both
   devices at different times keeps one entry per device: the statistics
   count it twice, and undoing it restores the latest entry and removes
-  them all. *To be validated by VertOurs* (step E4).
+  them all.
 - A task restored by an undo whose number another task now holds (two
   tasks added at the same time on both devices, one of them deleted)
   takes the counter, as the merge would give it.
@@ -206,11 +205,11 @@ date it rolls to, nothing else.
   back by hand thus leaves its trace on the derived identifier, never on
   the item the send-back created: it prevents a duplicate and removes
   nothing.
-- *To be validated by VertOurs*: a derived trace more recent than an item
+- A derived trace more recent than an item
   still in the reserve removes that item at once, as the merge would;
   otherwise merging a version with itself would change it. Only a merge
   leaves such an item.
-- *To be validated by VertOurs*: a trace of `Day.removed` does not say
+- A trace of `Day.removed` does not say
   where its task came from. The rollover takes the source of the task
   from Tomorrow when the task is there, and otherwise treats it as born
   in the day. A task drawn from the reserve and sent back by hand thus
@@ -224,7 +223,7 @@ date it rolls to, nothing else.
   after also become traces of the new day, same identifier, same `at`: a
   prepared task deleted or sent back on one device does not come back
   through the other device's rollover, since a prepared task keeps its
-  identifier when it enters the day. *To be validated by VertOurs*: which
+  identifier when it enters the day. Which
   local day a UTC time falls in depends on a time zone the data does not
   hold, so the rollover hands on every trace of Tomorrow dated at most two
   days before the ending day, in UTC. The margin covers every time zone,
@@ -236,7 +235,7 @@ date it rolls to, nothing else.
 
 The duplicate check of `SPECIFICATION.md` §2.7.8 still compares against
 each device's own reserve. **Known limits**: a duplicate in the reserve
-remains possible, rarely. *To be validated by VertOurs*: a task drawn from
+remains possible, rarely. A task drawn from
 the reserve, moved to Tomorrow and deleted there leaves no trace on its
 reserve item, and the other device's rollover can give that item back
 (rule 1). A new reserve item is still created on the date of the day that
@@ -254,14 +253,19 @@ backup as before a migration (`SPECIFICATION.md` §2.7.10). An archive
 that does not load, unreadable or holding another date than its name,
 is renamed aside to `YYYY-MM-DD.json.unreadable.bak` (then `-2`, `-3`)
 and the day is written in its place: never overwritten, never a reason
-to stop the write. *To be validated by VertOurs* (step E5); rejected:
+to stop the write. Rejected:
 refusing the write, which would block every gesture on one damaged
 archive. An archive from a newer version stops the write instead, like
 the main file: an older version never writes over a newer format.
 
-**Known limits**: two devices writing the same archive at the same moment,
-without seeing each other, keep only one version: the sync tool keeps
-one, and archives have no private copy. An open Archives or Statistics
+**Known limits**: two devices that each archive the same day before the
+other's archive has reached them keep only one version: the sync tool
+keeps one, and archives have no private copy. What only the other device
+struck or added that day is then missing from the history; the data file
+itself loses nothing. The window runs from each device's rollover to the
+delivery of the archives, not only "at the same moment". Accepted by
+VertOurs for `2.4.0` on 4 December 2026; a way to close it is noted in
+`docs/internal/ROADMAP.md`. An open Archives or Statistics
 window is not refreshed when a merge rewrites an archive: the change shows
 the next time it opens.
 
@@ -288,7 +292,7 @@ Checked in the Flatpak documentation (`docs/conventions.rst` of
 always sets `XDG_STATE_HOME` to `~/.var/app/<app-id>/.local/state`. The
 copy lives in `private-copy.json` there.
 
-Settled at step E5, *to be validated by VertOurs*:
+Settled at step E5:
 
 - "More than 30 days old" counts from the date of the file's day, not
   from the clock: the same measure as the purge of the traces (rule 2),
@@ -313,8 +317,7 @@ first as today. If it is identical, nothing is written: two devices left
 open never bounce writes between them. "Differs" compares the data
 (`Store.to_dict`), not the bytes. The traces and the deletion journal are
 written in a fixed order, by time, whatever their order in memory: two
-versions holding the same ones are the same data. *To be validated by
-VertOurs* (step E4).
+versions holding the same ones are the same data.
 
 A gesture keeps its shape: read again (hence merge), apply, write. The
 refused replay and its toast stay (ADR 0009): the target may have been
@@ -330,7 +333,7 @@ automatic re-read) is handled like a gesture's failed write today
 banner shows, and the next read tries again. At startup too: the
 application does not quit.
 
-Settled at step E5, *to be validated by VertOurs*:
+Settled at step E5:
 
 - "The next read tries again" holds on an unchanged file too: a merge
   that could not be written is written at the next read whatever the
@@ -368,7 +371,7 @@ return do not change.
 No file watching: notifications do not cross the Flatpak portal (spike of
 31 October 2026, ADR 0009).
 
-Settled at step E6, *to be validated by VertOurs*:
+Settled at step E6:
 
 - The 30 seconds live in `App.poll`, not in the timer: the timer only
   calls it, and the rule is tested in `core/` with an injected clock
@@ -440,6 +443,16 @@ data, without merging: merging while joining is out of scope.
 - Joining a folder (`SPECIFICATION.md` §3.17), apart from issue #235
 - `FutureVersionError`: an older version never writes a newer format
 - Undo by identifier, limited to the deletions made on this device
+
+## Decisions validated after the second review
+
+The steps settled a number of cases the scoping sheet did not foresee,
+each recorded above with the option set aside. A second, independent
+review replayed them (two devices behind a sync tool that overwrites,
+800 random runs, no loss in the data file). VertOurs validated them all
+on 4 December 2026, the two that amend the letter of the scoping sheet
+included: the tie on a day task ("Merging one item") and the tie on the
+freeze ("The day").
 
 ## Questions settled after the first review
 
