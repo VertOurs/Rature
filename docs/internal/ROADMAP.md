@@ -814,6 +814,10 @@ Syncthing et pCloud.
 
 ## Chantier 11 : compagnon Android, Jour et Réserve
 
+Cadrage du 4 décembre 2026 : `docs/internal/CADRAGE-ANDROID.md`. Il fait
+foi sur les points ci-dessous qu'il tranche (outil, synchro côté
+téléphone, première tranche gardée au lieu d'un prototype jetable).
+
 - [ ] ADR 0011 : réouverture de « Application Android dédiée » et
       « Version mobile » sous une forme limitée. Argument : le même
       `rature.core` (Python pur, sans `gi`) plus une interface légère, pas
