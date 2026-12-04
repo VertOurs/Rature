@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VertOurs
+"""The Day view without its widgets: read, add, strike (SPECIFICATION.md §3.18)."""
+
+from pathlib import Path
+
+import pytest
+
+from rature.core import storage
+from rature_android.companion import Companion
+from rature_android.day import DayPresenter, Row
+
+
+@pytest.fixture
+def day(companion: Companion) -> DayPresenter:
+    return DayPresenter(companion)
+
+
+def _written(data_dir: Path) -> list[tuple[str, bool]]:
+    tasks = storage.load(data_dir=data_dir).day.tasks
+    return [(task.text, task.done) for task in tasks]
+
+
+def test_the_title_is_the_long_date_of_the_day(day: DayPresenter) -> None:
+    assert day.title == "Monday 24 August"
+
+
+def test_a_day_without_tasks_has_no_rows(day: DayPresenter) -> None:
+    assert day.rows == []
+    assert day.can_add
+
+
+def test_adding_writes_the_task_and_empties_the_entry(
+    day: DayPresenter, data_dir: Path
+) -> None:
+    assert day.add("call the plumber")
+
+    (row,) = day.rows
+    assert (row.num, row.text, row.struck) == (1, "call the plumber", False)
+    assert _written(data_dir) == [("call the plumber", False)]
+
+
+def test_adding_trims_the_text(day: DayPresenter) -> None:
+    day.add("  call the plumber \n")
+
+    assert [row.text for row in day.rows] == ["call the plumber"]
+
+
+@pytest.mark.parametrize("text", ["", "   ", "\n\t"])
+def test_an_empty_text_adds_nothing_and_stays_in_the_entry(
+    day: DayPresenter, data_dir: Path, text: str
+) -> None:
+    assert not day.add(text)
+
+    assert day.rows == []
+    assert not data_dir.exists(), "nothing was written"
+
+
+def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
+    day: DayPresenter, data_dir: Path
+) -> None:
+    day.add("call the plumber")
+    day.add("buy bread")
+    day.add("water the plants")
+    bread = day.rows[1]
+
+    day.strike(bread.task_id)
+
+    assert day.rows == [
+        Row(task_id=bread.task_id, num=2, text="buy bread", struck=True),
+        Row(task_id=day.rows[1].task_id, num=1, text="call the plumber", struck=False),
+        Row(task_id=day.rows[2].task_id, num=3, text="water the plants", struck=False),
+    ]
+    assert _written(data_dir) == [
+        ("call the plumber", False),
+        ("buy bread", True),
+        ("water the plants", False),
+    ]
+
+
+def test_numbers_are_the_tasks_own_and_never_recounted(day: DayPresenter) -> None:
+    day.add("call the plumber")
+    day.add("buy bread")
+    day.strike(day.rows[0].task_id)
+
+    assert [(row.num, row.struck) for row in day.rows] == [(1, True), (2, False)]
+
+
+def test_a_list_frozen_on_the_desktop_cannot_be_added_to(
+    day: DayPresenter, companion: Companion
+) -> None:
+    companion.app.lock()
+
+    assert not day.can_add
+
+
+def test_an_add_that_could_not_be_written_stays_in_the_entry(
+    day: DayPresenter, companion: Companion, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(storage, "save", refuse)
+
+    assert not day.add("call the plumber")
+
+    assert companion.write_failed

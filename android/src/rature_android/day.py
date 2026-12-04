@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VertOurs
+"""The Day view, without its widgets (SPECIFICATION.md §3.18).
+
+What the view shows and what its gestures do, in plain Python: no Flet
+here (docs/adr/0011-android-companion.md).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from rature.core.dates import long_date
+
+if TYPE_CHECKING:
+    from rature_android.companion import Companion
+
+
+@dataclass(frozen=True, kw_only=True)
+class Row:
+    """One task of the day, as its line shows it."""
+
+    task_id: str
+    num: int
+    text: str
+    struck: bool
+
+
+class DayPresenter:
+    """The day on screen: its date, its lines, and its gestures."""
+
+    def __init__(self, companion: Companion) -> None:
+        self._companion = companion
+
+    @property
+    def title(self) -> str:
+        """The long date of the day (§3.8)."""
+        return long_date(self._companion.app.session.day.date)
+
+    @property
+    def rows(self) -> list[Row]:
+        """The struck block on top, then the active tasks (§3.2)."""
+        return [
+            Row(task_id=task.id, num=task.num, text=task.text, struck=task.done)
+            for task in self._companion.app.session.view()
+        ]
+
+    @property
+    def can_add(self) -> bool:
+        """False on a list frozen on the desktop: adding is refused (§2.1)."""
+        return not self._companion.app.session.day.locked
+
+    def add(self, text: str) -> bool:
+        """Add a task; whether the entry empties (§3.2).
+
+        A text of spaces only adds nothing, and the entry keeps it.
+        """
+        text = text.strip()
+        if not text:
+            return False
+        return self._companion.perform(lambda app: app.add(text))
+
+    def strike(self, task_id: str) -> None:
+        self._companion.perform(lambda app: app.strike(task_id))
