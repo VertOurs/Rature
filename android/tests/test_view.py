@@ -518,6 +518,19 @@ def test_the_row_menu_marks_as_priority_then_offers_to_remove_it(
     ]
 
 
+def test_the_priority_marker_takes_the_accent_colour(
+    view: CompanionView, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    (task,) = companion.app.session.view()
+    companion.perform(lambda app: app.set_priority(task.id, priority=True))
+
+    view.show()
+
+    marker = _rows(view)[0].trailing.controls[0]  # type: ignore[union-attr]
+    assert (marker.icon, marker.color) == (ft.Icons.STAR, ft.Colors.PRIMARY)
+
+
 def test_the_row_menu_sends_an_active_task_back_to_the_reserve(
     view: CompanionView, page: _Page, companion: Companion
 ) -> None:

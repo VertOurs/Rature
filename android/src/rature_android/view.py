@@ -371,7 +371,10 @@ class CompanionView:
         """What ends a line: the marker, its one button, then its menu."""
         controls: list[ft.Control] = []
         if priority:
-            controls.append(ft.Icon(ft.Icons.STAR, tooltip=_("Priority")))
+            # In the accent colour, never in red (§3.2).
+            controls.append(
+                ft.Icon(ft.Icons.STAR, color=ft.Colors.PRIMARY, tooltip=_("Priority"))
+            )
         controls.append(button)
         controls.append(
             ft.PopupMenuButton(
