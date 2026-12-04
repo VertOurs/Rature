@@ -913,7 +913,7 @@ lançable ici (SDK GNOME absent) : la CI tranche.
   `session.py`, `app.py`, `storage.py`). 20 tuées par les tests existants,
   2 non applicables (motif ambigu), 2 survivantes, toutes deux dans
   `app.py` : la fusion d'une archive en attente (à corriger, corrigé) et
-  la borne des 5 minutes (détail, non traité), voir E5.
+  la borne des 5 minutes (détail, corrigé ensuite), voir E5.
 - **Mutations lancées d'abord contre le seul nouveau test de propriété**,
   puis contre la suite complète : six règles. Quatre échouent dans le
   nouveau test (copie privée débranchée, mémoire remplacée, trace qui
@@ -943,7 +943,10 @@ y raye des tâches ; le lendemain matin les deux PC passent le jour avant
 de s'être synchronisés. Les tâches rayées sur un seul PC restent non
 rayées dans l'archive gardée (ou absentes si elles avaient été ajoutées
 là), et l'item de réserve correspondant est bien retiré. Rien n'est
-touché : c'est une limite écrite dans la fiche. **À décider par
+touché, et ce n'est pas un « à corriger » reporté : D6 accepte cette
+limite en toutes lettres, la lever demanderait un mécanisme nouveau
+(copie privée des archives) que la fiche exclut (« les archives n'ont pas
+de copie privée »), donc une décision de la fiche à changer. **À décider par
 VertOurs** : l'accepter telle quelle pour `2.4.0` (recommandé, avec la
 formulation de l'ADR à élargir) ou la traiter avant. Piste notée dans la
 ROADMAP.
@@ -1017,8 +1020,10 @@ A6, A9.
 - détail, corrigé (`9ad78e5`) : des commentaires du code citaient les
   numéros de la fiche (A3, A6, R6, R10), parfois comme des parties de
   l'ADR, qui n'a pas ces repères. Remplacés par les sections de l'ADR
-- détail, non traité : la borne exacte des 5 minutes de l'avertissement
-  d'horloge n'est pas testée (`>` contre `>=`), sans conséquence
+- détail, corrigé : la borne exacte des 5 minutes de l'avertissement
+  d'horloge n'était pas testée (`>` contre `>=`). Cas « 5 minutes
+  pile : pas d'avertissement » ajouté au test paramétré ; la mutation
+  échoue désormais
 - textes d'A7 : une seule chaîne, marquée `_()`, présente dans les six
   catalogues, `msgfmt --check` vert. Le français est correct (« Les
   modifications faites sur vos autres appareils synchronisés reviendront
