@@ -134,6 +134,19 @@ def test_starting_empty_keeps_its_copy_in_the_folder_passed_in(
     assert not state_dir.exists()
 
 
+def test_a_file_delivered_before_starting_empty_keeps_the_folder_passed_in(
+    data_dir: Path, private: Path, state_dir: Path
+) -> None:
+    App.open(data_dir, clock=_on(MONDAY)).add("delivered in the meantime")
+    storage.forget_private_copy()
+
+    phone = App.start_empty(data_dir, state_dir=private, clock=_on(MONDAY, 11))
+    phone.add("from the phone")
+
+    assert storage.read_private_copy(state_dir=private).data_dir == data_dir
+    assert not storage.private_copy_path().exists()
+
+
 def test_joining_a_folder_forgets_the_copy_in_the_folder_passed_in(
     tmp_path: Path, private: Path, state_dir: Path
 ) -> None:
