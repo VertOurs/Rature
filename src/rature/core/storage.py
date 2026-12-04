@@ -24,10 +24,13 @@ FILE_VERSION = CURRENT_VERSION
 _MAIN_FILE = "data.json"
 _ARCHIVE_DIR = "archive"
 _ARCHIVE_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.json$")
-# The temporary names of _atomic_write_json and _back_up_before_migration,
-# and nothing else: a sync tool writes its own temporary files in this same
-# folder (.syncthing.data.json.tmp), and removing one would break a delivery.
-_MAIN_TEMP_NAME = re.compile(r"\.data\.json(\.v\d+\.bak)?\.\d+\.tmp")
+# The temporary names of _atomic_write_json, _back_up_before_migration and
+# copy_aside, and nothing else: a sync tool writes its own temporary files
+# in this same folder (.syncthing.data.json.tmp), and removing one would
+# break a delivery.
+_MAIN_TEMP_NAME = re.compile(
+    r"\.data\.json(\.v\d+\.bak|\.\d{8}-\d{6}(-\d+)?\.bak)?\.\d+\.tmp"
+)
 _ARCHIVE_TEMP_NAME = re.compile(r"\.\d{4}-\d{2}-\d{2}\.json\.\d+\.tmp")
 # The names sync tools give the version they kept aside (SPECIFICATION.md
 # §2.9): Syncthing's .sync-conflict-, and pCloud's conflicted, seen both as
@@ -359,7 +362,7 @@ def _holds_conflict_copy(directory: Path) -> bool:
 
 
 def set_aside_path(now: datetime, *, data_dir: Path | None = None) -> Path:
-    """The name set_aside would give the main file now: data.json.<stamp>.bak.
+    """The name a file set aside now gets: data.json.<stamp>.bak.
 
     The stamp comes from the caller, not the system clock: storage never
     reads it. On a name collision (two within the same second), a numeric
@@ -382,6 +385,24 @@ def set_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
     """
     dest = set_aside_path(now, data_dir=data_dir)
     main_file_path(data_dir=data_dir).rename(dest)
+    return dest
+
+
+def copy_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
+    """Copy the main file to set_aside_path's name; return the copy's path.
+
+    Joining another folder (SPECIFICATION.md §3.17): the main file stays
+    where it is, untouched. In a synchronised folder, a rename would reach
+    every other device, which would lose its data file (issue #235). The
+    copy never overwrites a file, like the backup before migration.
+    """
+    content = main_file_path(data_dir=data_dir).read_bytes()
+    dest = set_aside_path(now, data_dir=data_dir)
+    # A file that took the name since set_aside_path looked: the next free
+    # name, so that the name returned is always the copy's.
+    while not _write_new(dest, content):
+        dest = set_aside_path(now, data_dir=data_dir)
+    _fsync_dir(dest.parent)
     return dest
 
 
