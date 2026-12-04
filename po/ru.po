@@ -905,7 +905,7 @@ msgstr "Путь к папке"
 
 #: android/src/rature_android/view.py
 msgid "Choose the data folder"
-msgstr "Выберите папку данных"
+msgstr "Выбрать папку данных"
 
 #: android/src/rature_android/view.py
 msgid "The folder that your sync tool keeps in sync with your other devices."

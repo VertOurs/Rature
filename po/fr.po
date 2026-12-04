@@ -924,7 +924,7 @@ msgstr "Choisir le dossier de données"
 #: android/src/rature_android/view.py
 msgid "The folder that your sync tool keeps in sync with your other devices."
 msgstr ""
-"Le dossier que votre outil de synchronisation garde à jour avec vos autres "
+"Le dossier que votre outil de synchronisation tient à jour sur vos autres "
 "appareils."
 
 #: android/src/rature_android/view.py
@@ -940,8 +940,8 @@ msgid ""
 "Its data lives in a folder that your sync tool keeps up to date. Allow \"All "
 "files access\" for Rature."
 msgstr ""
-"Ses données vivent dans un dossier que votre outil de synchronisation tient "
-"à jour. Autorisez « Accès à tous les fichiers » pour Rature."
+"Ses données se trouvent dans un dossier que votre outil de synchronisation "
+"tient à jour. Autorisez « Accès à tous les fichiers » pour Rature."
 
 #: android/src/rature_android/view.py
 msgid "Allow Access"
