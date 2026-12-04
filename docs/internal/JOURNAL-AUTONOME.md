@@ -7,9 +7,12 @@ fusion dans `main`.
 
 ## Reprise
 
-- Branche `feat/filen-installer`, PR brouillon
+- Branche `feat/filen-installer`, PR brouillon #244
   « feat: add a Filen setup script for synced folders ».
-- G1 et G2 FAITES. G3 (documents) EN COURS.
+- G1, G2 et G3 FAITES, barrière passée pour chacune. Session terminée à
+  12 h 10, heure de Paris.
+- Reste à VertOurs : un point à trancher avant la fusion (README et ADR
+  0010, voir G3), onze décisions à valider, le test manuel.
 
 ## Référence avant toute modification
 
@@ -219,7 +222,7 @@ Tests existants modifiés : aucun.
 Non vérifiable ici : `filen.nix` n'est pas évalué (pas de Nix) ; un test
 garde seulement ses trois lignes utiles.
 
-### G3. Documents : EN COURS (barrière : relecture et CI à passer)
+### G3. Documents : FAITE
 
 - `contrib/filen/README.md` : usage, ce qui est installé par famille,
   fichiers écrits, vérifications, codes de sortie, limites connues
@@ -238,10 +241,115 @@ garde seulement ses trois lignes utiles.
 Le README de l'outil dit ce que le sha512 ne garantit pas : il vient du
 même serveur que le fichier, ce n'est pas une signature.
 
+Commits : `c664fb6`, `96c4b9b`, `c0d26c8`, puis les corrections de la
+relecture (`067b56f`, `61841ad`, `d31e735`).
+
+Relecture indépendante (sous-agent) : rien de faux dans le code, aucun
+lien mort, aucune donnée personnelle. Un point classé bloquant, qui est
+une décision de VertOurs (ci-dessous), et six « à corriger », traités :
+
+- limite d'Ubuntu reformulée en ce qui est su (AppArmor peut restreindre
+  depuis la 23.10 ; le réglage par défaut des versions suivantes n'a pas
+  été relu)
+- phrase sur le lancement de Filen réécrite
+- `--uninstall` : le README dit ce qu'il laisse (AppImage réutilisée,
+  paquet système) et pour quels paquets il donne la commande
+- « whatever installed it » remplacé par la liste de ce qui est reconnu
+- `STATE.md` ne renvoie plus à ce journal, qui disparaît avant la fusion
+- journal et ROADMAP d'accord sur l'état de G3
+
+Détails traités : code 4 décrit en entier, outils nécessaires nommés
+(bash 4), architectures dites du script et non de Filen, lien vers le
+fichier de tests, « falls back to », Snap cherché sous le seul nom
+`filen-desktop` (le motif `filen*` aurait pris la CLI).
+
+Détails laissés :
+
+- un fichier de démarrage dont la ligne `Exec` contient « filen » dans
+  un autre mot (`--filename`) compte comme un fichier qui lance Filen
+- « does nothing on Linux » et « creates no conflict copy » sont au
+  présent, sans version : conformes à la fiche et à l'ADR 0010, non
+  vérifiables ici
+- le test de liens ne vérifie pas les ancres (il n'y en a aucune) et ne
+  couvre que les deux README
+
+CI : run 47321611871 vert sur `d31e735`, les sept jobs, sans relance.
+
+**À TRANCHER PAR VERTOURS AVANT LA FUSION**
+
+12. **Le README nomme Filen avant le test sur deux PC.** L'ADR 0010 dit :
+    « The README names Filen only after a real test on two computers »,
+    et ce test reste à faire (`STATE.md`). La fiche (F4) demande pourtant
+    la section Filen du README, et elle fait foi : la section est écrite,
+    sans dire que Rature est « testée » avec Filen. Recommandé : ne
+    fusionner la PR qu'après le test sur deux PC, qui est de toute façon
+    le critère de fin. Écarté : retirer la ligne de l'ADR, qui est une
+    décision validée.
+
 ## Idées
 
-(rien)
+- Vérifier le Snap de Filen sur une source (nom exact) et, s'il existe,
+  tester le cas sur un vrai Ubuntu
+- Évaluer `filen.nix` en CI (`nix-instantiate --parse` ou un job Nix) :
+  demande un outil de plus, à valider
+- Une signature des paquets de Filen, si Filen en publie une un jour,
+  remplacerait la simple somme de contrôle
+- Lancer Filen à la fin du script (option `--start`), pour ne pas
+  attendre la session suivante
 
 ## Fin de session
 
-(à écrire)
+Session du 4 décembre 2026, de 11 h 34 à 12 h 10 (heure de Paris).
+
+1. **G1, G2 et G3 sont FAITES**, chacune avec sa barrière : contrôles
+   verts, relecture d'un sous-agent traitée, CI verte, journal poussé.
+2. **Livré** : `contrib/filen/setup-filen.sh`, `contrib/filen/filen.nix`,
+   leur README, 84 tests en bac à sable (les 15 cas du prototype
+   compris), section Filen du README, CHANGELOG, ARCHITECTURE, ROADMAP,
+   STATE.
+3. **À trancher avant la fusion** : le point 12 (README et ADR 0010), et
+   les onze décisions à valider de G1 et G2.
+4. **Non vérifié ici** : le flux `cdn.filen.io` lui-même (hôte hors de la
+   liste du réseau de la session ; faits relus sur la publication GitHub
+   de Filen et sur electron-builder), une vraie installation, `filen.nix`
+   (jamais évalué, pas de Nix).
+5. **Version** : un `feat`, donc mineure, celle qui suit `2.4.0`. Aucune
+   release, aucune fusion faite. Ce journal se retire avant la fusion.
+
+### Checklist du test manuel (VertOurs)
+
+Avant tout :
+
+- [ ] `curl -fsSL https://cdn.filen.io/@filen/desktop/release/latest/latest-linux.yml`
+      répond et liste `Filen_linux_x86_64.rpm` avec un `sha512`
+
+PC sous Fedora :
+
+- [ ] retirer le fichier de démarrage du prototype dans
+      `~/.config/autostart/`
+- [ ] `contrib/filen/setup-filen.sh` : Filen déjà présent est réutilisé
+      (ou le `.rpm` est installé), et
+      `~/.config/autostart/setup-filen.desktop` existe avec
+      `X-Setup-Filen-Managed=true`
+- [ ] le relancer : « already », rien ne change
+- [ ] fermer la session et la rouvrir : Filen tourne, sans fenêtre
+- [ ] `contrib/filen/setup-filen.sh --uninstall` : le fichier de démarrage
+      a disparu, la commande de retrait du paquet est affichée
+- [ ] réinstaller, puis essayer une fois `--appimage` sur un compte ou
+      une machine sans Filen : l'AppImage démarre bien avec
+      `APPIMAGE_EXTRACT_AND_RUN=1`, et Filen se met à jour sans casser le
+      fichier de démarrage
+
+PC sous NixOS :
+
+- [ ] lancer le script : il n'écrit rien, renvoie à `filen.nix` et
+      signale les restes du prototype
+- [ ] remplacer l'ancien `filen.nix` par `contrib/filen/filen.nix`,
+      rebuild : la configuration s'évalue
+- [ ] fermer la session et la rouvrir : Filen tourne, sans fenêtre
+      (`/etc/xdg/autostart/filen-desktop.desktop` est bien lu)
+
+Les deux :
+
+- [ ] un changement dans Rature sur un PC arrive sur l'autre sans avoir
+      lancé Filen à la main
