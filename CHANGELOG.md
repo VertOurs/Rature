@@ -25,6 +25,11 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   every 5 seconds: a change made on another computer shows within seconds
   of its arrival. A data file the sync tool is still writing gets 30
   seconds before the error message.
+- An optional helper for folders synced with Filen, outside the
+  application (`contrib/filen/`): `setup-filen.sh` installs the Filen
+  desktop client if it is missing, checked against the sha512 of its
+  release feed, and starts it hidden at login; `filen.nix` does the same
+  on NixOS. Filen's own "launch at startup" setting does nothing on Linux.
 
 ### Changed
 

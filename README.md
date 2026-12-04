@@ -155,6 +155,15 @@ until you remove it; it never reads, merges or deletes a conflict copy.
 Which folder is used stays a setting of each computer: it never travels
 with the data ([ADR 0009](docs/adr/0009-sync-through-a-chosen-folder.md)).
 
+### Filen
+
+[Filen](https://filen.io/) keeps a real local folder too, and creates no
+conflict copy: the merge above is what keeps both computers' changes. Its
+desktop client does not start by itself on Linux, and a sync tool that is
+not running syncs nothing. [`contrib/filen/`](contrib/filen/README.md)
+holds an optional script that installs Filen if it is missing and starts
+it hidden at login, and a NixOS module that does the same.
+
 ## Status
 
 Version 2 is complete, in daily use, and updates itself from the repository
