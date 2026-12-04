@@ -95,11 +95,11 @@ class _Device:
             added.append(f"task {next(world.numbers)}")
             return added[-1]
 
-        def renamed(item: object) -> str:
-            return f"{_name(item.text)}, renamed {next(world.numbers)}"  # type: ignore[attr-defined]
+        def renamed(text: str) -> str:
+            return f"{_name(text)}, renamed {next(world.numbers)}"
 
-        def gone_for_good(item: object) -> None:
-            world.removed.add(_name(item.text))  # type: ignore[attr-defined]
+        def gone_for_good(text: str) -> None:
+            world.removed.add(_name(text))
 
         gestures: list[Callable[[], object]] = [
             lambda: app.add(new()),
@@ -114,7 +114,7 @@ class _Device:
             task = rng.choice(session.day.tasks)
             gestures += [
                 lambda: app.unstrike(task.id) if task.done else app.strike(task.id),
-                lambda: app.rename(task.id, renamed(task)),
+                lambda: app.rename(task.id, renamed(task.text)),
                 lambda: app.set_priority(task.id, priority=not task.priority),
                 lambda: app.delete(task.id),
                 lambda: app.move_before(task.id, None),
@@ -125,19 +125,19 @@ class _Device:
             item = rng.choice(session.reserve)
             gestures += [
                 lambda: app.draw_from_reserve(item.id),
-                lambda: app.rename_reserve(item.id, renamed(item)),
+                lambda: app.rename_reserve(item.id, renamed(item.text)),
                 lambda: app.move_reserve_before(item.id, None),
                 lambda: app.move_reserve_to_tomorrow(item.id),
-                lambda: (gone_for_good(item), app.delete_from_reserve(item.id)),
+                lambda: (gone_for_good(item.text), app.delete_from_reserve(item.id)),
             ]
         if session.tomorrow:
             prepared = rng.choice(session.tomorrow)
             gestures += [
                 lambda: app.move_to_today(prepared.id),
-                lambda: app.rename_tomorrow(prepared.id, renamed(prepared)),
+                lambda: app.rename_tomorrow(prepared.id, renamed(prepared.text)),
                 lambda: app.send_tomorrow_to_reserve(prepared.id),
                 lambda: (
-                    gone_for_good(prepared),
+                    gone_for_good(prepared.text),
                     app.delete_from_tomorrow(prepared.id),
                 ),
             ]
