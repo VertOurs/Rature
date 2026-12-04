@@ -6,6 +6,16 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **4 décembre 2026 : compagnon Android, chantier 11 ouvert.** Cadrage
+  validé par VertOurs le même jour (`docs/internal/CADRAGE-ANDROID.md`),
+  travail en session autonome selon `docs/internal/MODE-AUTONOME.md`, sur
+  la branche `feat/android-companion`, étapes A1 à A7 dans `ROADMAP.md`.
+  L'avancement étape par étape, les décisions à valider et la checklist
+  du test sur le téléphone sont dans
+  `docs/internal/JOURNAL-AUTONOME.md`, sur cette branche. A1 faite :
+  ADR 0011 (`docs/adr/0011-android-companion.md`), `SPECIFICATION.md`
+  §2.10 et §3.18, roadmap redécoupée. Version : la fin du chantier donne
+  `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
   Filen ne crée aucune copie de conflit, la synchro de l'ADR 0009 y perd

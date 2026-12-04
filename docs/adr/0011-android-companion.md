@@ -1,0 +1,206 @@
+# ADR 0011: an Android companion for the day and the reserve
+
+- **Date**: 2026-12-04
+- **Status**: accepted. Reopens "Dedicated Android application" and
+  "Mobile version", both set aside until the planning of version 3, in a
+  limited form. Settles the "Open risk" of ADR 0009. ADR 0010 stands
+  unchanged.
+
+## Context
+
+ADR 0010 made the synchronisation safe between devices: each device merges
+the data file instead of replacing it. A phone is then a device like any
+other, provided it can read and write the same `data.json`.
+
+VertOurs uses the method away from the computer too: adding a task when it
+comes to mind, striking one when it is done. Chantier 11 of
+`docs/internal/ROADMAP.md` gives the phone a companion limited to the Day
+and Reserve views. The scoping, decision by decision, is recorded in French
+in `docs/internal/CADRAGE-ANDROID.md`, validated on 4 December 2026. This
+ADR restates it.
+
+A complete mobile version stays rejected: two full interfaces to maintain
+for life is too much for one person. What makes a companion affordable is
+that `rature.core` is pure Python with no GTK import (ADR 0002): the phone
+runs the same business logic, the same merge and the same day rollover, and
+only a thin interface is new.
+
+## Principle
+
+The phone reads and writes the same `data.json` as the computers, in a
+real local folder that a third-party tool keeps in sync with Filen. The
+companion synchronises nothing itself (`SPECIFICATION.md` §2.9): it does
+what the desktop does, with the same `core`, hence the same merge.
+
+Three rules settle any case this ADR does not foresee, in this order:
+
+1. **The desktop does not change**: no regression, no visible behaviour
+   modified on the desktop
+2. **Never a silent loss**, as in ADR 0010
+3. **The simplest** design that keeps 1 and 2
+
+## Decision
+
+### The tool: Flet
+
+The companion is written with [Flet](https://flet.dev) (Python on top of
+Flutter), pinned to an exact version. `flet build apk` runs in GitHub
+Actions, installs the JDK and the Android SDK by itself, and bundles
+CPython: `rature.core`, which needs Python 3.13 or later, runs as it is.
+The APK bundles CPython 3.14, the version of the GNOME runtime the desktop
+ships on.
+
+### Synchronisation on the phone: a real local folder
+
+A third-party tool synchronises a local folder of the phone with Filen, in
+both directions. The companion reads and writes that folder like the
+desktop reads and writes its own. The candidate is FolderSync, whose list
+of services names Filen and which offers a two-way synchronisation.
+Choosing and setting up the tool is done on the phone by the user, never
+in the code: Rature names no tool and talks to none.
+
+### Access to the folder: "All files access"
+
+The companion asks for the Android permission `MANAGE_EXTERNAL_STORAGE`
+("All files access") at its first launch. It gives a real file path to a
+folder another application writes, so the atomic write (`os.replace`,
+ADR 0003) and the private copy of ADR 0010 work as they do on the desktop.
+
+**Accepted consequence**: the Play Store restricts this permission. The
+companion is distributed as an APK only, as the desktop stays out of
+Flathub (ADR 0001).
+
+### Scope
+
+The Day and Reserve views. Gestures: add, strike, unstrike, delete with
+undo; draw from the reserve, send back to the reserve; priority.
+
+Out of scope: Tomorrow, editing the recurring tasks, archives, statistics,
+drag and drop, and any setting other than the data folder.
+
+The day rollover runs on the phone as on the desktop (same `core`,
+ADR 0010, "A deterministic day rollover"). It is an obligation, not an
+option: a device that did not roll over would hand yesterday's list back
+to the others.
+
+### A first slice that is kept, not a throwaway prototype
+
+The roadmap planned a throwaway prototype. It is replaced by a first slice
+that works end to end (Day: read, add, strike), at the quality level of
+the repository, kept and extended afterwards. What it must validate is
+unchanged: `core` on Android, the date formats, the permission and the
+size of the APK.
+
+### Where it lives, and how `core` is shared
+
+- A folder `android/` at the root of the repository holds the Flet
+  application, its own `pyproject.toml` with its Android dependencies, and
+  its tests.
+- `core` is never copied into the repository: the build of the APK takes
+  it from `src/rature/core`. How (a local dependency, or a copy at build
+  time) is settled when the first slice is built, and recorded here at
+  that step.
+- The Android identifier is `io.github.vertours.rature`.
+- The logic of each screen lives in a presentation module in pure Python,
+  with no Flet import, tested at 100 % of its branches. The Flet view
+  stays thin, as `ui/` does on the desktop (ADR 0002).
+
+### New dependencies
+
+`flet` and `flet-permission-handler`, both under Apache-2.0, in exact
+versions, in `android/pyproject.toml` only. Neither enters the Flatpak nor
+the root `pyproject.toml`: the desktop gains no dependency.
+
+### A portable `core`, with nothing changed on the desktop
+
+- `%-d`, a GNU extension of `strftime` used in `core/dates.py`, is
+  replaced by a portable formatting. The desktop shows the same text;
+  tests prove it.
+- The data folder and the state folder (the private copy) are passed as
+  parameters instead of depending on the XDG variables only. On the phone,
+  the private copy goes to the application's private storage.
+- Everything else in `core` stays as it is. A test checks that `core`
+  imports nothing specific to the desktop.
+
+### Distribution and version
+
+- A new workflow, `.github/workflows/android.yml`, builds a test APK,
+  signed with the debug key, and attaches it to the run as an artifact.
+- A signed APK is attached to the GitHub releases later. The signing key
+  is a secret VertOurs creates himself.
+- The end of chantier 11 gives `3.0.0`
+  (`docs/internal/ROADMAP.md`). Nothing is published before.
+
+### Language
+
+As on the desktop: an interface in English, every visible string through
+`_()`, the same gettext domain, and an up-to-date French catalogue.
+
+### Re-read and merge on the phone
+
+The companion reads the data again every 5 seconds while it is in the
+foreground, and when it comes back to the foreground. It does nothing in
+the background. A file the sync tool is still writing gets the same 30
+seconds as on the desktop (ADR 0010, "Automatic re-read").
+
+## What does not change
+
+- The desktop: code, behaviour, Flatpak, tests
+- ADR 0010: the merge, the traces, the private copy, the day rollover
+- No network, no account, no synchronisation in Rature
+
+## Facts checked
+
+On 4 December 2026, on the sources of the day: PyPI and the repository of
+Flet (`flet-dev/flet`, its `website/docs` and the code of the released
+packages), the repository of rclone and the releases of Round Sync.
+
+- Flet 1.1.4 (26 November 2026, Apache-2.0, Python 3.10 or later).
+  `flet build apk` installs JDK 17 and the Android SDK when they are
+  missing, and downloads the Flutter SDK it needs. Android permissions are
+  declared in `[tool.flet.android.permission]`. `--split-per-abi` builds
+  one APK per architecture. `FLET_CLI_LOG_FORMAT=github` formats the log
+  for GitHub Actions. Without a keystore, a release build is signed with
+  the debug key.
+- Bundled CPython: 3.14 by default since Flet 0.86.0; 3.12, 3.13 and 3.14
+  available. The version follows `--python-version`, then
+  `requires-python`: `>=3.13` resolves to 3.14.
+- `flet-permission-handler` 1.1.4 (Apache-2.0, pinned to `flet==1.1.4`):
+  `Permission.MANAGE_EXTERNAL_STORAGE`, on Android 11 and later, and
+  `open_app_settings()`.
+- rclone supports Filen since 1.73. The latest release of Round Sync that
+  names its rclone is on 1.68.
+- Not checked again by the session that wrote this ADR, whose network
+  could not reach their sites: what FolderSync and the Filen application
+  do. The scoping sheet records them as checked on the same day:
+  FolderSync lists Filen among its services and offers a two-way
+  synchronisation, with no action by default when both sides changed,
+  adjustable per folder pair; the Filen application has no folder
+  synchronisation on mobile.
+
+## Alternatives rejected
+
+- **BeeWare (Toga).** Credible, but less verified here than Flet.
+- **Kotlin.** It would mean rewriting `core` and its merge: two code
+  bases, and two merges that must give the same result for ever.
+- **The Filen application.** No folder synchronisation on mobile, only
+  the upload of photos and offline files.
+- **Round Sync.** Its rclone is too old for Filen.
+- **Talking to Filen's API.** Network and an account inside the
+  application, against `SPECIFICATION.md` §2.9.
+- **The Storage Access Framework.** No real path, hence no atomic write.
+- **A throwaway prototype.** An unattended session writes at showcase
+  level anyway: throwing the result away would be lost work.
+
+## Consequences
+
+- `docs/internal/SPECIFICATION.md` gains §2.10 (the companion) and §3.18
+  (its interface)
+- The work is split into steps A1 to A7 in `docs/internal/ROADMAP.md`,
+  chantier 11, on one branch, `feat/android-companion`, with one draft
+  pull request
+- What cannot be verified without a phone (the application on a real
+  device, the permission, the sync tool) is a manual test by VertOurs,
+  listed in the pull request
+- The criterion that closes chantier 11 is unchanged: a week of real use,
+  phone and desktop on the same data, with no loss

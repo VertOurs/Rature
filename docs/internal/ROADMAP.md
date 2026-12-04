@@ -814,46 +814,39 @@ Syncthing et pCloud.
 
 ## Chantier 11 : compagnon Android, Jour et Réserve
 
-Cadrage du 4 décembre 2026 : `docs/internal/CADRAGE-ANDROID.md`. Il fait
-foi sur les points ci-dessous qu'il tranche (outil, synchro côté
-téléphone, première tranche gardée au lieu d'un prototype jetable).
+Cadrage validé le 4 décembre 2026 (`docs/internal/CADRAGE-ANDROID.md`,
+ADR 0011). Réouverture de « Application Android dédiée » et « Version
+mobile » sous une forme limitée : le même `rature.core` (Python pur, sans
+`gi`) plus une interface légère écrite avec Flet, pas une deuxième base.
+Le téléphone lit et écrit le même `data.json` que les PC, dans un vrai
+dossier local qu'un outil tiers garde synchronisé (`SPECIFICATION.md`
+§2.10, §3.18).
 
-- [ ] ADR 0011 : réouverture de « Application Android dédiée » et
-      « Version mobile » sous une forme limitée. Argument : le même
-      `rature.core` (Python pur, sans `gi`) plus une interface légère, pas
-      une deuxième base
-- [ ] À revoir dans l'ADR 0011 : ce chantier supposait Syncthing sur
-      Android (cadrage du chantier 10, point 1). Le chantier 10 s'est fait avec pCloud, puis Filen (ADR 0010) ; l'outil côté téléphone est à
-      choisir, et son comportement à vérifier, pas de mémoire. Aucune
-      source ne montre que l'application Android de pCloud synchronise un
-      dossier local dans les deux sens (ses notes de version ne citent que
-      l'envoi automatique). Trois pistes, relevées le 17 novembre 2026 :
-      - **Piste 1, recommandée** : un outil tiers, type FolderSync (sa
-        fiche liste pCloud parmi les services gérés), synchronise un vrai
-        dossier local avec pCloud. Le compagnon lit et écrit ce dossier
-        comme le bureau, l'ADR 0009 s'applique inchangé
-      - **Piste 2, déconseillée** : passer par le fournisseur de documents
-        de pCloud (Storage Access Framework). Pas de vrai chemin, donc pas
-        de `os.replace` : l'écriture atomique de l'ADR 0003 tombe
-      - **Piste 3, déconseillée** : parler à l'API de pCloud. Réseau et
-        compte dans l'application, contraire à `SPECIFICATION.md` §2.9
-        (Rature ne synchronise rien elle-même), et dépendance nouvelle
+Travail en sessions autonomes (`docs/internal/MODE-AUTONOME.md`) sur une
+seule branche, `feat/android-companion`, une PR en brouillon. Le prototype
+jetable prévu à l'origine est remplacé par une première tranche gardée
+(étape A3).
 
-      À vérifier sur le téléphone, en ouverture de l'ADR 0011 : la
-      synchronisation dans les deux sens de FolderSync avec pCloud, le nom
-      de ses copies de conflit, et l'accès du compagnon au dossier
-      (stockage limité d'Android). Si la piste 1 échoue, rouvrir le choix
-      de l'outil plutôt que tordre le design. Rien à coder pour Android
-      avant
-- [ ] Prototype jetable avant tout : un écran qui lit une copie de
-      `data.json`, ajoute et raye, en APK installé sur le téléphone de
-      VertOurs. Il valide `core` sur Android, les formats de date (`%-d`
-      est une extension GNU), l'outil (Flet ou BeeWare) et la taille de
-      l'APK
-- [ ] Périmètre : vues Jour et Réserve. Hors périmètre : Demain, édition
-      des récurrentes, archives, statistiques, glisser-déposer
-- [ ] Même dépôt que le bureau, `core` partagé sans duplication
-- [ ] APK joint aux releases
+- [x] A1. ADR 0011, `SPECIFICATION.md` (§2.10, §3.18), cette roadmap.
+      Aucun code
+- [ ] A2. `core` portable : date sans `%-d`, dossier d'état en paramètre,
+      test qui interdit dans `core` tout import propre au bureau
+- [ ] A3. Squelette `android/` et première tranche Jour : lire, ajouter,
+      rayer. Présentation en Python pur, testée à 100 % des branches
+- [ ] A4. `.github/workflows/android.yml` : APK de test en artefact
+- [ ] A5. Choix du dossier, permission « Accès à tous les fichiers »,
+      copie privée, relecture toutes les 5 secondes, passage du jour
+- [ ] A6. Jour complet et Réserve : dérayer, supprimer et annuler, tirer,
+      renvoyer, priorité
+- [ ] A7. Facultative : test de fumée sur émulateur Android en CI
+- [ ] Test sur le téléphone par VertOurs : APK installé, permission,
+      outil de synchronisation réglé, geste dans les deux sens (checklist
+      dans la PR)
+- [ ] APK signé joint aux releases, avec une clé créée par VertOurs
+
+Périmètre : vues Jour et Réserve. Hors périmètre : Demain, édition des
+récurrentes, archives, statistiques, glisser-déposer, réglages autres que
+le dossier. Même dépôt que le bureau, `core` partagé sans duplication.
 
 **Critère de fin** : une semaine d'usage réel, téléphone et bureau sur les
 mêmes données, sans perte.
