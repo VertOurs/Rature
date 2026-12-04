@@ -41,8 +41,9 @@ def _fill(pattern: str, day: date) -> str:
     """The pattern with each named part replaced by day's.
 
     The day of the month is written here, not by strftime: its code for a
-    number without a leading zero is a GNU extension, missing from the C
-    library of other systems (docs/adr/0011-android-companion.md).
+    number without a leading zero is an extension outside the C and POSIX
+    standards, which no other system has to know
+    (docs/adr/0011-android-companion.md).
     """
     return (
         pattern.replace("{weekday}", day.strftime("%A"))

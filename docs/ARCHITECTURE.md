@@ -23,7 +23,7 @@ rature/
 │   │   ├── session.py          Rules: add, strike, day rollover
 │   │   ├── merge.py            Merge two versions of the data, item by item
 │   │   ├── recurrence.py       Which recurring templates apply on a date
-│   │   ├── storage.py          XDG paths, atomic JSON writes, archiving
+│   │   ├── storage.py          Data paths, atomic JSON writes, archiving
 │   │   ├── migrations.py       Version-to-version migration base
 │   │   ├── app.py              Coordination: App, one Session, one clock
 │   │   ├── export.py           Render a day as plain text (§3.12)
@@ -124,7 +124,7 @@ and `latest_time` gives the latest time a version holds, to note a device
 clock set in the future.
 
 ### `core/storage.py`
-XDG paths, reading, atomic writing, archiving. The atomic-write procedure,
+Data paths, reading, atomic writing, archiving. The atomic-write procedure,
 directory `fsync` included, is in
 [`docs/adr/0003-single-json-file.md`](adr/0003-single-json-file.md).
 
@@ -148,7 +148,7 @@ desktop's. A device without them, the Android companion (ADR 0011), passes
 its own, and `App.open` hands `state_dir` down. `tests/test_core_is_portable.py`
 keeps `core` free of anything else that would tie it to the desktop: an
 import outside a short list of portable standard modules, or a `strftime`
-code only the GNU C library knows.
+code with a flag, an extension outside the C and POSIX standards.
 
 When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.

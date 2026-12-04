@@ -937,7 +937,7 @@ téléphone.
 
 - La date longue prend ses noms de jour et de mois dans la locale du
   système (§3.8). Si Android ne fournit pas celle de la langue de
-  l'interface, ils restent en anglais et la date garde son format source,
+  l'interface, ils restent en anglais et la date garde son motif source,
   comme sur un bureau où cette locale n'est pas installée. À constater sur
   le téléphone
 - Rien n'a été essayé sur Android quand cette section a été écrite
@@ -1731,9 +1731,9 @@ mots de liaison, dans une seule langue.
 Depuis le chantier 11 (ADR 0011), le motif nomme ses parties entre
 accolades (`{weekday}`, `{day}`, `{month}`, `{year}`) au lieu de porter des
 codes `strftime` : le code du jour sans zéro initial, `%-d`, est une
-extension GNU, absente de la bibliothèque C d'Android. Le texte affiché sur
-le bureau est le même, dans les six langues ; des tests le comparent à
-l'ancien format, jour par jour.
+extension hors des normes C et POSIX, que rien ne garantit ailleurs que
+sur le bureau. Le texte affiché sur le bureau est le même, dans les six
+langues ; des tests le comparent à l'ancien format, jour par jour.
 
 **Cohérence de langue.** Les noms de jours et les dates longues (titre de la
 vue Jour, de la fenêtre d'archives, colonne Day des Statistiques) suivent la

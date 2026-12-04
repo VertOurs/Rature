@@ -130,9 +130,15 @@ the root `pyproject.toml`: the desktop gains no dependency.
 
 ### A portable `core`, with nothing changed on the desktop
 
-- `%-d`, a GNU extension of `strftime` used in `core/dates.py`, is
-  replaced by a portable formatting. The desktop shows the same text;
-  tests prove it.
+- `%-d`, an extension of `strftime` outside the C and POSIX standards,
+  used in `core/dates.py`, leaves `core`. The date patterns of the
+  catalogues name their parts in braces (`{weekday} {day} {month}`)
+  instead of carrying `strftime` codes, and `core` writes the day of the
+  month itself. The desktop shows the same text in its six languages;
+  tests compare it with the earlier formats, day by day. Android's C
+  library, read on 4 December 2026, does know `%-d`: the change follows
+  the scoping sheet and keeps `core` within the standards, it does not
+  fix a crash.
 - The data folder and the state folder (the private copy) are passed as
   parameters instead of depending on the XDG variables only. On the phone,
   the private copy goes to the application's private storage.
