@@ -25,9 +25,12 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   every 5 seconds: a change made on another computer shows within seconds
   of its arrival. A data file the sync tool is still writing gets 30
   seconds before the error message.
-- The first slice of an Android companion, in `android/` (ADR 0011): the
-  Day view on a phone, on the same code as the desktop. It reads the
-  list, adds a task and strikes one. Not distributed yet.
+- An Android companion, in `android/` (ADR 0011): the Day view on a
+  phone, on the same code as the desktop. It asks for "All files access",
+  opens the folder you choose, the one your sync tool keeps up to date,
+  and reads it again every 5 seconds while it is on screen. It reads the
+  list, adds a task and strikes one, and never starts an empty day by
+  itself: the data is born on the desktop. Not distributed yet.
 - An optional helper for folders synced with Filen, outside the
   application (`contrib/filen/`): `setup-filen.sh` installs the Filen
   desktop client if it is missing, checked against the sha512 of its
