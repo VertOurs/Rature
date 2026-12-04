@@ -10,8 +10,9 @@ from pathlib import Path
 import pytest
 
 from rature.core import dates
+from rature_android import settings
 from rature_android.companion import Companion
-from support import MONDAY, on
+from support import MONDAY, on, other_device
 
 
 @pytest.fixture(autouse=True)
@@ -52,18 +53,19 @@ def private(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def data_dir(private: Path) -> Path:
-    return private / "data"
+def folder(tmp_path: Path) -> Path:
+    """The synced folder, as the desktop wrote it: a Monday with no task."""
+    folder = tmp_path / "Sync" / "Rature"
+    desktop = other_device(folder, tmp_path, hour=9)
+    desktop.lock()
+    desktop.unlock()
+    return folder
 
 
 @pytest.fixture
-def state_dir(private: Path) -> Path:
-    return private / "state"
-
-
-@pytest.fixture
-def companion(data_dir: Path, state_dir: Path) -> Companion:
-    """A companion opened on a first launch, one Monday at ten."""
-    companion = Companion(data_dir=data_dir, state_dir=state_dir, clock=on(MONDAY))
-    companion.load()
+def companion(private: Path, folder: Path) -> Companion:
+    """A companion started on the folder it chose earlier, one Monday at ten."""
+    settings.write_folder(private, folder)
+    companion = Companion(private=private, clock=on(MONDAY))
+    companion.start()
     return companion

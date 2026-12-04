@@ -898,3 +898,21 @@ msgstr "Папка данных"
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "Rature хранит данные в папке: %s"
+
+#: android/src/rature_android/view.py
+msgid "Folder path"
+msgstr "Путь к папке"
+
+#: android/src/rature_android/view.py
+msgid "Choose the data folder"
+msgstr "Выберите папку данных"
+
+#: android/src/rature_android/view.py
+msgid "The folder that your sync tool keeps in sync with your other devices."
+msgstr ""
+"Папка, которую ваш инструмент синхронизации синхронизирует с другими вашими "
+"устройствами."
+
+#: android/src/rature_android/view.py
+msgid "Browse…"
+msgstr "Обзор…"

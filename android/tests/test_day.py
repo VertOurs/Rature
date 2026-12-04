@@ -16,8 +16,8 @@ def day(companion: Companion) -> DayPresenter:
     return DayPresenter(companion)
 
 
-def _written(data_dir: Path) -> list[tuple[str, bool]]:
-    tasks = storage.load(data_dir=data_dir).day.tasks
+def _written(folder: Path) -> list[tuple[str, bool]]:
+    tasks = storage.load(data_dir=folder).day.tasks
     return [(task.text, task.done) for task in tasks]
 
 
@@ -31,13 +31,13 @@ def test_a_day_without_tasks_has_no_rows(day: DayPresenter) -> None:
 
 
 def test_adding_writes_the_task_and_empties_the_entry(
-    day: DayPresenter, data_dir: Path
+    day: DayPresenter, folder: Path
 ) -> None:
     assert day.add("call the plumber")
 
     (row,) = day.rows
     assert (row.num, row.text, row.struck) == (1, "call the plumber", False)
-    assert _written(data_dir) == [("call the plumber", False)]
+    assert _written(folder) == [("call the plumber", False)]
 
 
 def test_adding_trims_the_text(day: DayPresenter) -> None:
@@ -48,16 +48,18 @@ def test_adding_trims_the_text(day: DayPresenter) -> None:
 
 @pytest.mark.parametrize("text", ["", "   ", "\n\t"])
 def test_an_empty_text_adds_nothing_and_stays_in_the_entry(
-    day: DayPresenter, data_dir: Path, text: str
+    day: DayPresenter, folder: Path, text: str
 ) -> None:
+    before = (folder / "data.json").read_bytes()
+
     assert not day.add(text)
 
     assert day.rows == []
-    assert not data_dir.exists(), "nothing was written"
+    assert (folder / "data.json").read_bytes() == before, "nothing was written"
 
 
 def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
-    day: DayPresenter, data_dir: Path
+    day: DayPresenter, folder: Path
 ) -> None:
     day.add("call the plumber")
     day.add("buy bread")
@@ -71,7 +73,7 @@ def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
         Row(task_id=day.rows[1].task_id, num=1, text="call the plumber", struck=False),
         Row(task_id=day.rows[2].task_id, num=3, text="water the plants", struck=False),
     ]
-    assert _written(data_dir) == [
+    assert _written(folder) == [
         ("call the plumber", False),
         ("buy bread", True),
         ("water the plants", False),

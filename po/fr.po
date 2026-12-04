@@ -912,3 +912,21 @@ msgstr "Dossier de données"
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "Rature garde ses données dans : %s"
+
+#: android/src/rature_android/view.py
+msgid "Folder path"
+msgstr "Chemin du dossier"
+
+#: android/src/rature_android/view.py
+msgid "Choose the data folder"
+msgstr "Choisir le dossier de données"
+
+#: android/src/rature_android/view.py
+msgid "The folder that your sync tool keeps in sync with your other devices."
+msgstr ""
+"Le dossier que votre outil de synchronisation garde à jour avec vos autres "
+"appareils."
+
+#: android/src/rature_android/view.py
+msgid "Browse…"
+msgstr "Parcourir…"

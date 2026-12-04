@@ -2,22 +2,23 @@
 # SPDX-FileCopyrightText: 2026 VertOurs
 """The companion's state: the data it shows, or why it shows none.
 
-SPECIFICATION.md §3.18. No Flet here: the view reads this state and calls
-these methods, as ``ui/`` does with ``core`` on the desktop (docs/adr/0002,
-docs/adr/0011-android-companion.md).
+SPECIFICATION.md §2.10 and §3.18. No Flet here: the view reads this state
+and calls these methods, as ``ui/`` does with ``core`` on the desktop
+(docs/adr/0002, docs/adr/0011-android-companion.md).
 
-Temporary: the folder is opened as the desktop opens its default one, a
-first launch included. On a folder the user chose, §2.10 allows neither;
-that comes with the choice of the folder, step A5 of chantier 11
-(docs/internal/ROADMAP.md).
+The data lives in a folder the user chose, which a sync tool keeps up to
+date. The companion never creates it and never starts an empty day in it:
+the data is born on the desktop.
 """
 
 from __future__ import annotations
 
+import enum
 import logging
 from dataclasses import dataclass
 from datetime import datetime
 from gettext import gettext as _
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from rature.core import storage
@@ -30,10 +31,10 @@ from rature.core.app import (
 )
 from rature.core.migrations import FutureVersionError
 from rature.core.session import LockedError
+from rature_android import settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 _logger = logging.getLogger(__name__)
 
@@ -60,22 +61,53 @@ class Blocked:
     detail: str
 
 
+class Screen(enum.Enum):
+    """What the companion shows, one screen at a time (§3.18)."""
+
+    FOLDER = enum.auto()
+    BLOCKED = enum.auto()
+    VIEWS = enum.auto()
+
+
 class Companion:
-    """Opens the data, runs the gestures and keeps what each one has to show."""
+    """Opens the data, runs the gestures and keeps what each one has to show.
+
+    ``private`` is the application's private storage: the choice of the
+    folder and the private copy (docs/adr/0010) live there, never in the
+    synced folder.
+    """
 
     def __init__(
-        self,
-        *,
-        data_dir: Path,
-        state_dir: Path,
-        clock: Callable[[], datetime] = device_clock,
+        self, *, private: Path, clock: Callable[[], datetime] = device_clock
     ) -> None:
-        self._data_dir = data_dir
-        self._state_dir = state_dir
+        self._private = private
         self._clock = clock
+        self._folder = settings.read_folder(private)
+        # The folder screen was asked for, with a folder already chosen.
+        self._choosing = False
         self._app: App | None = None
         self.blocked: Blocked | None = None
         self._notice: str | None = None
+
+    @property
+    def screen(self) -> Screen:
+        """The screen to show, in the order of priority of §3.18."""
+        if self._folder is None or self._choosing:
+            return Screen.FOLDER
+        if self.blocked is not None:
+            return Screen.BLOCKED
+        return Screen.VIEWS
+
+    @property
+    def folder(self) -> Path | None:
+        """The data folder chosen on this device, None before any choice."""
+        return self._folder
+
+    @property
+    def _data_dir(self) -> Path:
+        if self._folder is None:
+            raise RuntimeError("no folder is chosen")
+        return self._folder
 
     @property
     def app(self) -> App:
@@ -94,15 +126,57 @@ class Companion:
         notice, self._notice = self._notice, None
         return notice
 
+    def start(self) -> None:
+        """Open the folder chosen at an earlier launch, if there is one."""
+        if self._folder is not None:
+            self.load()
+
+    def choose_folder(self) -> None:
+        """Go to the folder screen, which carries the current path (§3.18)."""
+        self._choosing = True
+
+    def use_folder(self, text: str) -> bool:
+        """Open the folder whose path the field holds; whether it had one.
+
+        Choosing a folder is a start on that folder (§2.9): nothing is
+        written there but what a start writes itself. The choice is kept
+        even when the folder does not open: the blocking message offers to
+        try again, once the sync tool has brought the data.
+        """
+        path = text.strip()
+        if not path:
+            return False
+        folder = Path(path)
+        self._choosing = False
+        if folder == self._folder and self._app is not None and self.blocked is None:
+            return True  # the folder already open: nothing to start again
+        try:
+            settings.write_folder(self._private, folder)
+        except OSError:
+            # The folder is used all the same; the next launch asks again.
+            _logger.warning("could not remember the data folder %s", folder)
+        self._folder = folder
+        self._app = None
+        self.load()
+        return True
+
     def load(self) -> None:
-        """Open the data at launch, read it again on Try Again (§3.6).
+        """Open the chosen folder, or read it again on Try Again (§3.6).
 
         Either the views have data to show, or ``blocked`` says why not.
+        Nothing is written to a folder that does not open (§2.10).
         """
+        data_dir = self._data_dir
         try:
             if self._app is None:
+                if not data_dir.is_absolute():
+                    # A path typed by hand, relative to nowhere on a phone.
+                    raise DataFolderUnreachableError(data_dir)
                 self._app = App.open(
-                    self._data_dir, state_dir=self._state_dir, clock=self._clock
+                    data_dir,
+                    chosen=True,
+                    state_dir=self._private / "state",
+                    clock=self._clock,
                 )
             else:
                 self._app.try_again()

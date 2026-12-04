@@ -16,84 +16,156 @@ from pathlib import Path
 
 import flet as ft
 
-from rature_android.companion import Blocked, Companion
+from rature_android.companion import Blocked, Companion, Screen
 from rature_android.day import DayPresenter, Row
 from rature_android.language import device_language, use_language
 
 # Where stage.py compiles the catalogues, next to the package.
 _LOCALE_DIR = Path(__file__).resolve().parent.parent / "locale"
 
+_MARGIN = 16
+
 
 class CompanionView:
     """Draws the companion's state on the page, again after every gesture."""
 
-    def __init__(self, page: ft.Page, companion: Companion) -> None:
+    def __init__(
+        self, page: ft.Page, companion: Companion, *, picker: ft.FilePicker
+    ) -> None:
         self._page = page
         self._companion = companion
         self._day = DayPresenter(companion)
-        # Kept across redraws: the entry keeps its focus after an add.
+        self._picker = picker
+        self._shown: Screen | None = None
+        # The Day view keeps its controls from one redraw to the next, and
+        # only what they hold changes: the entry keeps its text, its focus
+        # and the keyboard.
         self._entry = ft.TextField(
             hint_text=_("Add a task…"),
             text_input_action=ft.TextInputAction.DONE,
             on_submit=self._on_add,
         )
+        self._banner = self._write_failure_banner()
+        self._tasks = ft.Container(expand=True)
+        self._day_view = ft.Column(
+            expand=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            controls=[self._banner, self._tasks, self._entry],
+        )
+        self._day_bar = ft.AppBar(actions=[self._main_menu()])
+        self._path = ft.TextField(label=_("Folder path"))
+
+    def start(self) -> None:
+        """Open what this device chose earlier, and draw the first screen."""
+        self._companion.start()
+        self.show()
 
     def show(self) -> None:
-        """Redraw: the blocking message if there is one, the day otherwise."""
-        blocked = self._companion.blocked
-        if blocked is not None:
-            self._page.appbar = ft.AppBar(title=_("Rature"))
-            content = self._blocking_message(blocked)
+        """Redraw the screen the companion is on (§3.18)."""
+        screen = self._companion.screen
+        if screen is Screen.VIEWS:
+            self._fill_day()
+            self._page.appbar = self._day_bar
+            content: ft.Control = self._day_view
         else:
-            self._page.appbar = ft.AppBar(title=self._day.title)
-            content = self._day_view()
-        self._page.controls.clear()
-        self._page.add(ft.SafeArea(expand=True, content=content))
+            self._page.appbar = ft.AppBar(title=_("Rature"))
+            blocked = self._companion.blocked
+            if screen is Screen.BLOCKED and blocked is not None:
+                content = self._blocking_message(blocked)
+            else:
+                content = self._folder_screen(entering=screen is not self._shown)
+        if screen is not Screen.VIEWS or screen is not self._shown:
+            self._page.controls.clear()
+            self._page.add(ft.SafeArea(expand=True, content=content))
+        self._shown = screen
         notice = self._companion.take_notice()
         if notice is not None:
             self._page.show_dialog(ft.SnackBar(content=ft.Text(notice)))
         self._page.update()
 
-    def _blocking_message(self, blocked: Blocked) -> ft.Control:
-        return ft.Column(
-            expand=True,
-            alignment=ft.MainAxisAlignment.CENTER,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Text(
-                    blocked.title,
-                    theme_style=ft.TextThemeStyle.TITLE_MEDIUM,
-                    text_align=ft.TextAlign.CENTER,
-                ),
-                ft.Text(blocked.detail, text_align=ft.TextAlign.CENTER),
-                ft.FilledButton(content=_("Try Again"), on_click=self._on_try_again),
+    def _main_menu(self) -> ft.Control:
+        return ft.PopupMenuButton(
+            icon=ft.Icons.MORE_VERT,
+            tooltip=_("Main menu"),
+            items=[
+                ft.PopupMenuItem(
+                    content=_("Data Folder…"), on_click=self._on_choose_folder
+                )
             ],
         )
 
-    def _day_view(self) -> ft.Control:
-        rows = self._day.rows
-        tasks: ft.Control
-        if rows:
-            tasks = ft.ListView(
-                expand=True, controls=[self._task_row(row) for row in rows]
-            )
-        else:
-            tasks = ft.Container(
-                expand=True,
-                alignment=ft.Alignment.CENTER,
-                content=ft.Text(_("The list is empty.")),
-            )
-        self._entry.disabled = not self._day.can_add
-        controls: list[ft.Control] = [tasks, self._entry]
-        if self._companion.write_failed:
-            controls.insert(0, self._write_failure_banner())
-        return ft.Column(
+    def _folder_screen(self, *, entering: bool) -> ft.Control:
+        if entering:
+            # The path the field carries on arrival; then the user's own.
+            folder = self._companion.folder
+            self._path.value = "" if folder is None else str(folder)
+        return ft.Container(
             expand=True,
-            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            controls=controls,
+            padding=_MARGIN,
+            content=ft.Column(
+                alignment=ft.MainAxisAlignment.CENTER,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                controls=[
+                    ft.Text(
+                        _("Choose the data folder"),
+                        theme_style=ft.TextThemeStyle.TITLE_MEDIUM,
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    ft.Text(
+                        _(
+                            "The folder that your sync tool keeps in sync "
+                            "with your other devices."
+                        ),
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    self._path,
+                    ft.OutlinedButton(content=_("Browse…"), on_click=self._on_browse),
+                    ft.FilledButton(
+                        content=_("Use This Folder"), on_click=self._on_use_folder
+                    ),
+                ],
+            ),
         )
 
-    def _write_failure_banner(self) -> ft.Control:
+    def _blocking_message(self, blocked: Blocked) -> ft.Control:
+        return ft.Container(
+            expand=True,
+            padding=_MARGIN,
+            content=ft.Column(
+                alignment=ft.MainAxisAlignment.CENTER,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Text(
+                        blocked.title,
+                        theme_style=ft.TextThemeStyle.TITLE_MEDIUM,
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    ft.Text(blocked.detail, text_align=ft.TextAlign.CENTER),
+                    ft.FilledButton(
+                        content=_("Try Again"), on_click=self._on_try_again
+                    ),
+                    ft.OutlinedButton(
+                        content=_("Choose a Folder…"), on_click=self._on_choose_folder
+                    ),
+                ],
+            ),
+        )
+
+    def _fill_day(self) -> None:
+        rows = self._day.rows
+        if rows:
+            self._tasks.alignment = None
+            self._tasks.content = ft.ListView(
+                controls=[self._task_row(row) for row in rows]
+            )
+        else:
+            self._tasks.alignment = ft.Alignment.CENTER
+            self._tasks.content = ft.Text(_("The list is empty."))
+        self._banner.visible = self._companion.write_failed
+        self._entry.disabled = not self._day.can_add
+        self._day_bar.title = self._day.title
+
+    def _write_failure_banner(self) -> ft.Container:
         return ft.Container(
             bgcolor=ft.Colors.ERROR_CONTAINER,
             padding=12,
@@ -124,15 +196,31 @@ class CompanionView:
             self._entry.value = ""
         self.show()
         # A read that failed replaced the entry by the blocking message.
-        if self._companion.blocked is None:
+        if self._companion.screen is Screen.VIEWS:
             await self._entry.focus()
 
     def _on_strike(self, event: ft.Event[ft.IconButton]) -> None:
         self._day.strike(event.control.data)
         self.show()
 
-    def _on_try_again(self, _event: ft.Event[ft.Button]) -> None:
+    def _on_try_again(self) -> None:
         self._companion.load()
+        self.show()
+
+    def _on_choose_folder(self) -> None:
+        self._companion.choose_folder()
+        self.show()
+
+    async def _on_browse(self) -> None:
+        # The system's picker does not always give a real path: what it
+        # gives goes to the field, where the user can correct it (§3.18).
+        picked = await self._picker.get_directory_path()
+        if picked:
+            self._path.value = picked
+            self._page.update()
+
+    def _on_use_folder(self) -> None:
+        self._companion.use_folder(self._path.value or "")
         self.show()
 
 
@@ -146,14 +234,8 @@ async def main(page: ft.Page) -> None:
         locale_dir=_LOCALE_DIR,
     )
     page.title = _("Rature")
-    # Temporary: the first slice keeps its data in the application's
-    # private storage, as a first launch. SPECIFICATION.md §2.10 has no
-    # default folder; choosing the synced folder replaces this at step A5
-    # of chantier 11 (docs/internal/ROADMAP.md).
-    private = Path(os.environ["FLET_APP_STORAGE_DATA"])
-    companion = Companion(data_dir=private / "data", state_dir=private / "state")
-    companion.load()
-    CompanionView(page, companion).show()
+    companion = Companion(private=Path(os.environ["FLET_APP_STORAGE_DATA"]))
+    CompanionView(page, companion, picker=ft.FilePicker()).start()
 
 
 def run() -> None:

@@ -893,3 +893,20 @@ msgstr "Datumdosierujo"
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "Rature konservas siajn datumojn en: %s"
+
+#: android/src/rature_android/view.py
+msgid "Folder path"
+msgstr "Vojo de la dosierujo"
+
+#: android/src/rature_android/view.py
+msgid "Choose the data folder"
+msgstr "Elekti la datumdosierujon"
+
+#: android/src/rature_android/view.py
+msgid "The folder that your sync tool keeps in sync with your other devices."
+msgstr ""
+"La dosierujo, kiun via sinkroniga ilo tenas sinkrona kun viaj aliaj aparatoj."
+
+#: android/src/rature_android/view.py
+msgid "Browse…"
+msgstr "Foliumi…"
