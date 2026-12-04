@@ -1258,9 +1258,18 @@ def test_the_nixos_module_installs_filen_and_starts_it_hidden() -> None:
     # the module must say, the real check is manual.
     module = SCRIPT.with_name("filen.nix").read_text()
 
-    assert "environment.systemPackages = [ pkgs.filen-desktop ];" in module
+    assert "environment.systemPackages = [ filen ];" in module
     assert 'environment.etc."xdg/autostart/filen-desktop.desktop"' in module
-    assert "Exec=${lib.getExe pkgs.filen-desktop} --hidden" in module
+    assert "Exec=${lib.getExe filen} --hidden" in module
+
+
+def test_the_nixos_module_keeps_filen_on_the_electron_it_targets() -> None:
+    # Electron 44 removed app.isUnityRunning(), which Filen calls at startup:
+    # a newer Electron stops it at once, so the module pins Electron 43.
+    module = SCRIPT.with_name("filen.nix").read_text()
+
+    assert 'lib.versionAtLeast pkgs.electron.version "44"' in module
+    assert "pkgs.filen-desktop.override { electron = pkgs.electron_43-bin; }" in module
 
 
 # The documents.

@@ -112,6 +112,11 @@ It takes no options. It installs `filen-desktop` from nixpkgs and an
 autostart file in `/etc/xdg/autostart` that starts it with `--hidden`,
 for every user. The script never changes a Nix configuration.
 
+Filen is written for Electron 43. From NixOS 26.11, nixpkgs builds it
+with a newer Electron, which no longer has a function Filen calls at
+startup, and Filen stops at once. The module then builds it with the
+prebuilt Electron 43 (`electron_43-bin`).
+
 ## Tests
 
 [`tests/test_contrib_filen.py`](../../tests/test_contrib_filen.py) runs
