@@ -58,6 +58,7 @@ def _edit(path: str) -> dict[str, object]:
         "gh release create v2.4.0",
         "gh pr merge 240 --squash",
         "gh api -X PUT repos/VertOurs/rature/pulls/240/merge",
+        "gh api -X PUT repos/VertOurs/rature/pulls/240/ccr/auto_merge",
         "ruff check . && git push --force origin feat/x",
     ],
 )
@@ -76,6 +77,9 @@ def test_forbidden_commands_are_refused_in_the_cloud(command: str) -> None:
         "git reset --soft HEAD~1",
         "gh api 'repos/VertOurs/rature/actions/runs?branch=feat/x&per_page=1'",
         "gh api repos/VertOurs/rature/pulls -f title=t -f head=feat/x -f base=main",
+        # The branch the scoping sheet imposes: refused on 3 December 2026.
+        "gh api repos/VertOurs/rature/pulls -f head=feat/merge-like-keepass -f t=x",
+        "gh api repos/VertOurs/rature/pulls/240 -f body='see feat/merge-like-keepass'",
         "pytest --cov --ignore=tests/ui",
     ],
 )
