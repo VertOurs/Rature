@@ -115,11 +115,14 @@ def test_translated_date_formats_keep_the_source_codes(
         assert "5" in rendered and "05" not in rendered, (lang, rendered)
 
 
-# What each catalogue held when the patterns were strftime formats with the
-# GNU "%-d" (docs/adr/0011-android-companion.md): the long date, then the
-# date with its year. On the desktop's C library they still give the text
-# Rature showed then, which the portable patterns must give too.
-_GNU_FORMATS_BEFORE = {
+# What each catalogue held when the patterns were strftime formats with
+# "%-d" (docs/adr/0011-android-companion.md): the long date, then the date
+# with its year. On the desktop's C library they still give the text Rature
+# showed then, which the patterns that replaced them must give too. Only
+# the six languages of that day have a row: a language added later has no
+# earlier text to keep, and a date translation changed on purpose drops
+# its row.
+_FORMATS_BEFORE = {
     "de": ("%A, %-d. %B", "%-d. %B %Y"),
     "eo": ("%A, la %-d-a de %B", "la %-d-a de %B %Y"),
     "es": ("%A, %-d de %B", "%-d de %B de %Y"),
@@ -129,19 +132,15 @@ _GNU_FORMATS_BEFORE = {
 }
 
 
-def test_every_language_has_its_earlier_date_formats_to_compare() -> None:
-    assert sorted(_GNU_FORMATS_BEFORE) == sorted(_LINGUAS)
-
-
-@pytest.mark.parametrize("lang", sorted(_GNU_FORMATS_BEFORE))
-def test_translated_date_patterns_give_the_text_the_gnu_formats_gave(
+@pytest.mark.parametrize("lang", sorted(_FORMATS_BEFORE))
+def test_translated_date_patterns_give_the_text_the_earlier_formats_gave(
     lang: str, tmp_path: Path
 ) -> None:
     mo = tmp_path / f"{lang}.mo"
     subprocess.run(["msgfmt", str(PO_DIR / f"{lang}.po"), "-o", str(mo)], check=True)
     with mo.open("rb") as handle:
         catalogue = gettext.GNUTranslations(handle)
-    long_before, year_before = _GNU_FORMATS_BEFORE[lang]
+    long_before, year_before = _FORMATS_BEFORE[lang]
     long_now = catalogue.gettext("{weekday} {day} {month}")
     year_now = catalogue.gettext("{day} {month} {year}")
     # Two years, one of them a leap year: every weekday, month and day.
