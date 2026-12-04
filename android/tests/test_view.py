@@ -7,6 +7,7 @@ texts the presentation gives. How it looks is checked on a phone.
 """
 
 import asyncio
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -584,6 +585,43 @@ def test_the_poll_waits_five_seconds_between_two_reads(
     assert waits == [5, 5, 5]
     assert "from the desktop" in _shown(page)
     assert page.updates == updates + 1, "the second read found nothing new"
+
+
+def test_a_read_that_goes_wrong_does_not_end_the_poll(
+    view: CompanionView,
+    page: _Page,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    asyncio.run(view.start())
+    waits: list[float] = []
+    poll = view._companion.poll
+
+    def poll_once_broken() -> bool:
+        if len(waits) == 1:
+            raise RuntimeError("an error nobody foresaw")
+        return poll()
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 2:
+            other_device(folder, tmp_path).add("from the desktop")
+        if len(waits) == 3:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(asyncio, "sleep", sleep)
+    monkeypatch.setattr(view._companion, "poll", poll_once_broken)
+
+    with (
+        caplog.at_level(logging.ERROR, logger="rature_android.view"),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        asyncio.run(view._poll_forever())
+
+    assert "the re-read failed" in caplog.text
+    assert "from the desktop" in _shown(page)
 
 
 def test_a_change_made_elsewhere_shows_without_a_gesture_and_keeps_the_entry(

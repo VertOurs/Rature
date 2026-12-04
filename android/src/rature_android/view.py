@@ -11,6 +11,7 @@ on a phone: nothing here can be tested without a screen.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from gettext import gettext as _
 from pathlib import Path
@@ -21,6 +22,8 @@ from flet_permission_handler import Permission, PermissionHandler, PermissionSta
 from rature_android.companion import Blocked, Companion, Screen
 from rature_android.day import DayPresenter, Row
 from rature_android.language import device_language, use_language
+
+_logger = logging.getLogger(__name__)
 
 # Where stage.py compiles the catalogues, next to the package.
 _LOCALE_DIR = Path(__file__).resolve().parent.parent / "locale"
@@ -76,7 +79,11 @@ class CompanionView:
     async def _poll_forever(self) -> None:
         while True:
             await asyncio.sleep(_POLL_SECONDS)
-            self._tick()
+            try:
+                self._tick()
+            except Exception:
+                # One read that goes wrong must not end them all (§2.10).
+                _logger.exception("the re-read failed")
 
     def _tick(self) -> None:
         # Drawn again only when something changed: a redraw under the
