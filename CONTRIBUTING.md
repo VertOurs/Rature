@@ -137,7 +137,7 @@ pytest --cov
 - The body explains why; the diff already shows what.
 - `BREAKING CHANGE:` in the footer for any data-format or behaviour break.
 - Scopes follow the tree: `core`, `ui`, `storage`, `i18n`, `flatpak`,
-  `meson`.
+  `meson`, `android`.
 
 ```
 feat(core): add reserve list with day promotion
