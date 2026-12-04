@@ -8,9 +8,9 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A7 (facultative : test de fumée sur émulateur) : job
-  vert, relecture traitée, CI des corrections à lire. A1 à A6 sont
-  FAITES
+- A1 à A7 sont FAITES : la file de la fiche est finie. Reste ce que
+  seul VertOurs peut faire : le test sur le téléphone et la validation
+  des décisions 1 à 44 (section 4, « Fin de session »)
 - Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
   `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
   vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
@@ -773,7 +773,7 @@ trois règles) :
     Jour. Option écartée : garder le bouton dans les deux vues. Écrit
     dans §3.18
 
-### A7. Test de fumée sur émulateur (facultative) : en cours
+### A7. Test de fumée sur émulateur (facultative) : FAITE
 
 - `android/smoke.py` : une boîte noire, par `adb`, sans droits root et
   sans code de test dans l'APK. Le script écrit un `data.json` avec le
@@ -838,6 +838,10 @@ trois règles) :
     `smoke` en 1 min 19 (installation de l'émulateur et de l'image :
     30 secondes ; démarrage : 28 secondes ; script : 12 secondes).
     `ci.yml` vert du premier coup (47407220182)
+  - Après les corrections de la relecture (`f25211e`) : workflow
+    « Android » **vert** (exécution 47408963423, job `smoke` vert, la
+    sortie du script visible ligne à ligne), `ci.yml` **vert** du
+    premier coup (47408963407)
 - Documents : `docs/ARCHITECTURE.md`, `CONTRIBUTING.md`
 - Commits : `71209bd` (script et tests), `fc4253d` (job), `e0d6de2`,
   `bc592ff`, `29116a7` (documents). `e0d6de2` et `bc592ff` portent
@@ -911,9 +915,13 @@ trois règles) :
     minimum de l'APK (Android 11) ferait l'affaire ; celle-ci est celle
     sur laquelle le job a été prouvé. La liste des images n'a pas pu
     être lue pendant la session (`dl.google.com` est hors du réseau) :
-    le job l'affiche désormais dans son journal. Option écartée : viser
-    à l'aveugle l'API 36, la cible de l'APK, sans savoir si une image
-    `default` existe pour elle
+    le job l'affiche désormais dans son journal. Lue ainsi le
+    4 décembre 2026 : une image `default;x86_64` existe pour chaque
+    version de `android-21` à `android-37.0`, donc aussi pour
+    `android-30` (le minimum de l'APK) et `android-36` (sa cible).
+    Option écartée au moment du choix : viser à l'aveugle l'API 36.
+    Changer d'image tient en une ligne du workflow, si VertOurs préfère
+    le minimum ou la cible
 
 ### Checklist du test manuel (à compléter d'étape en étape)
 

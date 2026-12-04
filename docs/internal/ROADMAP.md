@@ -841,7 +841,7 @@ cadrage, sans rapport avec les étapes de même nom du chantier 10.
       copie privée, relecture toutes les 5 secondes, passage du jour
 - [x] A6. Jour complet et Réserve : dérayer, supprimer et annuler, tirer,
       renvoyer, priorité
-- [ ] A7. Facultative : test de fumée sur émulateur Android en CI
+- [x] A7. Facultative : test de fumée sur émulateur Android en CI
 - [ ] Test sur le téléphone par VertOurs : APK installé, permission,
       outil de synchronisation réglé, geste dans les deux sens (checklist
       dans la PR)

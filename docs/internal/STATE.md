@@ -34,7 +34,11 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   complet (dérayer, priorité, renvoi en réserve, suppression avec
   annulation) et la Réserve (ajout, envoi au jour, priorité) derrière
   une barre de navigation, chaque geste étant un appel au `core` du
-  bureau. Reste A7 (facultative), puis le test sur le téléphone.
+  bureau. A7 faite : la CI installe l'APK sur un émulateur et vérifie,
+  par `android/smoke.py`, qu'il démarre et affiche une tâche lue dans un
+  vrai `data.json`. Reste le test sur le téléphone par VertOurs
+  (checklist et lien vers l'APK dans le journal, « Fin de session »),
+  puis la validation des décisions du journal.
   Version : la fin du chantier donne `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
