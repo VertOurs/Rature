@@ -30,10 +30,16 @@ PROTECTED_PATHS = (
     "pyproject.toml",
     "CLAUDE.md",
     "LICENSE",
+    "docs/internal/CADRAGE-ANDROID.md",
     "docs/internal/CADRAGE-FILEN.md",
     "docs/internal/CADRAGE-FUSION.md",
     "docs/internal/MODE-AUTONOME.md",
 )
+
+# Files a session may still write inside a protected folder: a new
+# workflow of its own cannot weaken the checks of ci.yml
+# (CADRAGE-ANDROID.md, D9).
+ALLOWED_PATHS = (".github/workflows/android.yml",)
 
 # `git`, then any `-C <dir>` or `-c <key=value>` options, then the subcommand.
 _GIT = r"\bgit(?:\s+-[cC]\s+\S+)*\s+"
@@ -83,6 +89,8 @@ def _protected(file_path: str, root: Path) -> str | None:
         relative = path.resolve().relative_to(root).as_posix()
     except ValueError:
         return None  # outside the repository: not ours to guard
+    if relative in ALLOWED_PATHS:
+        return None
     for protected in PROTECTED_PATHS:
         if protected.endswith("/"):
             if relative.startswith(protected):
