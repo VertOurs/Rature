@@ -81,6 +81,23 @@ def test_striking_writes_it_and_lifts_the_task_into_the_struck_block(
     ]
 
 
+def test_undoing_a_strike_writes_it_and_puts_the_task_back_among_the_active_ones(
+    day: DayPresenter, folder: Path
+) -> None:
+    day.add("call the plumber")
+    day.add("buy bread")
+    bread = day.rows[1]
+    day.strike(bread.task_id)
+
+    day.unstrike(bread.task_id)
+
+    assert [(row.num, row.text, row.struck) for row in day.rows] == [
+        (1, "call the plumber", False),
+        (2, "buy bread", False),
+    ]
+    assert _written(folder) == [("call the plumber", False), ("buy bread", False)]
+
+
 def test_numbers_are_the_tasks_own_and_never_recounted(day: DayPresenter) -> None:
     day.add("call the plumber")
     day.add("buy bread")

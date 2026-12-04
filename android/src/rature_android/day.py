@@ -75,3 +75,7 @@ class DayPresenter:
 
     def strike(self, task_id: str) -> None:
         self._companion.perform(lambda app: app.strike(task_id))
+
+    def unstrike(self, task_id: str) -> None:
+        """Undo the strike: the task goes back among the active ones (§3.2)."""
+        self._companion.perform(lambda app: app.unstrike(task_id))
