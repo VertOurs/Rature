@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1260,3 +1261,44 @@ def test_the_nixos_module_installs_filen_and_starts_it_hidden() -> None:
     assert "environment.systemPackages = [ pkgs.filen-desktop ];" in module
     assert 'environment.etc."xdg/autostart/filen-desktop.desktop"' in module
     assert "Exec=${lib.getExe pkgs.filen-desktop} --hidden" in module
+
+
+# The documents.
+
+README = SCRIPT.with_name("README.md")
+ROOT = CONTRIB.parent
+LINK = re.compile(r"\]\(([^)#]+)(?:#[^)]*)?\)")
+
+
+def test_the_readme_documents_the_exit_statuses_of_the_help(
+    computer: Computer,
+) -> None:
+    usage = computer.run("--help").out
+    in_help = dict(re.findall(r"^  (\d)  (.+)$", usage, flags=re.MULTILINE))
+    in_readme = dict(re.findall(r"^\| (\d) \| (.+) \|$", README.read_text(), re.M))
+
+    assert len(in_help) == 8
+    assert {k: v.replace("`", "") for k, v in in_readme.items()} == in_help
+
+
+@pytest.mark.parametrize("document", [README, ROOT / "README.md"])
+def test_no_relative_link_of_the_documents_is_dead(document: Path) -> None:
+    links = [link for link in LINK.findall(document.read_text()) if "://" not in link]
+
+    assert links
+    for link in links:
+        assert (document.parent / link).exists(), link
+
+
+def test_the_main_readme_points_at_the_helper() -> None:
+    assert "(contrib/filen/README.md)" in (ROOT / "README.md").read_text()
+
+
+def test_meson_installs_nothing_from_contrib() -> None:
+    build_files = [ROOT / "meson.build"]
+    for folder in ("src", "data", "po"):
+        build_files += (ROOT / folder).rglob("meson.build")
+
+    assert len(build_files) > 3
+    for build_file in build_files:
+        assert "contrib" not in build_file.read_text(), build_file
