@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 VertOurs
 
 # The Android companion (docs/adr/0011-android-companion.md): its checks,
-# then a test APK. Nothing here publishes anything: the APK is an artifact
-# of the run, signed with the debug key.
+# a test APK, then a smoke test of that APK on an emulator. Nothing here
+# publishes anything: the APK is an artifact of the run, signed with the
+# debug key.
 
 name: Android
 
@@ -140,7 +141,8 @@ jobs:
         run: >
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
           --name rature-android-test-apk --dir "$RUNNER_TEMP/apk"
-      # Without KVM the emulator takes longer to boot than the job lasts.
+      # The emulator needs KVM, which the runner's user cannot open by
+      # default.
       - name: Let the runner use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
