@@ -132,6 +132,12 @@ def test_a_dump_that_fails_in_silence_does_not_show_the_previous_screen() -> Non
     assert [node.centre for node in screen.read()] == [(540, 270)]
 
 
+def test_the_button_waited_for_is_the_one_the_view_shows() -> None:
+    view = Path(smoke.__file__).parent / "src" / "rature_android" / "view.py"
+
+    assert f'_("{smoke.BUTTON}")' in view.read_text(encoding="utf-8")
+
+
 def test_waiting_reads_again_until_the_text_is_there() -> None:
     time = _Time()
     screen = _screen(_Emulator(None, FOLDER_SCREEN, DAY), time)
@@ -231,10 +237,15 @@ def test_a_run_that_shows_the_task_succeeds() -> None:
 def test_adb_gives_the_output_of_the_command(monkeypatch: pytest.MonkeyPatch) -> None:
     ran: list[list[str]] = []
 
-    def fake(
-        command: list[str], **_options: object
-    ) -> subprocess.CompletedProcess[str]:
+    def fake(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
         ran.append(command)
+        # A command that fails raises, and one that hangs does not last.
+        assert options == {
+            "check": True,
+            "capture_output": True,
+            "text": True,
+            "timeout": 120,
+        }
         return subprocess.CompletedProcess(command, 0, stdout="device\n")
 
     monkeypatch.setattr(subprocess, "run", fake)

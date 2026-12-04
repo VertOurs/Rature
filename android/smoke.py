@@ -30,6 +30,8 @@ PACKAGE = "io.github.vertours.rature"
 # would keep up to date on a phone.
 FOLDER = "/storage/emulated/0/Rature"
 TASK = "call the plumber"
+# The button of the folder screen, as the view names it.
+BUTTON = "Use This Folder"
 
 _DUMP = "/data/local/tmp/rature-smoke.xml"
 _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
@@ -156,9 +158,7 @@ def run(
         "shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1"
     )
     report("started; waiting for the folder screen")
-    screen.wait_for(
-        says("Use This Folder"), what="folder screen", seconds=_START_SECONDS
-    )
+    screen.wait_for(says(BUTTON), what="folder screen", seconds=_START_SECONDS)
     field = screen.wait_for(
         lambda node: node.kind == _TEXT_FIELD,
         what="field for the path",
@@ -168,7 +168,7 @@ def run(
     screen.type(FOLDER)
     # Read again: the keyboard moved the button.
     button = screen.wait_for(
-        says("Use This Folder"), what="button of the folder", seconds=_ANSWER_SECONDS
+        says(BUTTON), what="button of the folder", seconds=_ANSWER_SECONDS
     )
     screen.tap(button)
     report("folder chosen; waiting for the task of the example")
