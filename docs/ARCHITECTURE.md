@@ -348,8 +348,8 @@ same rules and the same merge. It follows the split of `core/` and `ui/`:
   draws the state again when something changed; it decides nothing. A
   navigation bar leads to the Day and to the Reserve. The views keep
   their controls from one redraw to the next, each with its own entry, so
-  a change that arrives while typing leaves the entry alone. Its tests build each
-  state without a screen; how it looks is checked on a phone.
+  a change that arrives while typing leaves the entry alone. Its tests
+  build each state without a screen; how it looks is checked on a phone.
 
 `core` has one home, `src/rature/core`. `flet build` packages the folder
 `android/src` and nothing else, so `stage.py` copies `core` and
