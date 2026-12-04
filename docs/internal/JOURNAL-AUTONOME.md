@@ -9,7 +9,7 @@ le fichier est retiré.
 ## 1. Reprise
 
 - Étape en cours : A3 (squelette `android/`, première tranche Jour),
-  écrite, relecture et CI à passer. A1 et A2 sont FAITES
+  relecture traitée, CI à lire. A1 et A2 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -263,10 +263,10 @@ trois règles) :
   ne sont pas retouchées à la main, le prochain
   `meson compile -C build rature-update-po` les ajoutera
 - **Contrôles du compagnon** (Python 3.13, Flet 1.1.4 installé hors du
-  dépôt) : `mypy` strict vert sur les six modules ; `pytest --cov` : 60
+  dépôt) : `mypy` strict vert sur les six modules ; `pytest --cov` : 67
   tests, 100 % des branches hors `view.py`. La vue a ses tests aussi
-  (chaque état se construit, avec les bons textes), sans compter dans la
-  couverture
+  (chaque état se construit avec les bons textes, l'ajout, le démarrage),
+  sans compter dans la couverture
 - **Essai réel de la vue, en local** : lancée dans un navigateur (Flet
   en mode web, Chromium piloté par Playwright), elle affiche la date, la
   liste vide, ajoute deux tâches, en raye une ; `data.json` et la copie
@@ -277,6 +277,38 @@ trois règles) :
   Android, comme la fiche le prévoit), ce sera la CI de A4
 - **Test existant modifié, et pourquoi** : `tests/test_versions.py`
   compare une source de plus, `android/pyproject.toml`. Rien de retiré
+- Commits : `805a8c0` (projet et `stage.py`), `2af6a4f` (`companion`),
+  `fc90da8` (`day`), `96d9984` (`language`), `98202d2` (vue), `378e0da`
+  (documents), `6a7aa2a` (journal), puis les corrections de la relecture
+- **Relecture indépendante** : aucun bloquant, quatre « à corriger » et
+  neuf détails. Vingt-huit mutations essayées par le relecteur, vingt-cinq
+  tuées ; les trois survivantes étaient dans la vue (point 2).
+  1. Après un ajout qui tombe sur une lecture en échec, la vue demandait
+     le focus à une zone de saisie que le message bloquant venait de
+     remplacer : erreur ou attente sans fin côté Flet. Corrigé, avec son
+     test
+  2. Le geste « ajouter » de la vue et son démarrage n'avaient aucun
+     test. Ajoutés : ajout, texte vide, lecture en échec, démarrage en
+     français et sans langue
+  3. Le stockage privé de la tranche n'était pas marqué comme provisoire.
+     Il l'est maintenant dans le code (`companion.py`, `view.py`), dans
+     `docs/ARCHITECTURE.md` et en décision 21
+  4. Liste figée : la saisie devient insensible mais garde le texte
+     `Add a task…`, là où §3.18 veut `The list is frozen.`. Reporté en
+     A6, avec les autres chaînes nouvelles et leurs traductions. En A3
+     une liste figée ne peut pas arriver (données privées, pas de verrou)
+- Détails traités : `stage.py` refuse de copier vers `src/`, qu'il
+  effacerait ; `mypy` lit le `core` depuis `src/` comme `pytest` ;
+  `rature/i18n.py`, copié avec le `core`, est tenu à la bibliothèque
+  standard par un test ; `android` ajouté aux portées de commit de
+  `CONTRIBUTING.md`
+- Détails laissés, avec leur étape : rien n'oblige à lancer `stage.py`
+  avant `flet build` (A4 : le workflow le lance) ; la disposition `data/`
+  et `state/` est écrite dans la vue (A5 : elle passe dans la
+  présentation avec le choix du dossier) ; si l'appareil ne répond pas à
+  `get_device_info()`, le démarrage attend (à voir sur le téléphone,
+  checklist) ; tant que l'application reste ouverte, le jour ne passe
+  pas à 04:00 (A5, relecture et passage du jour)
 
 **DÉCISIONS À VALIDER**
 
@@ -300,6 +332,14 @@ trois règles) :
 20. **`dependabot.yml` ne suit pas `android/pyproject.toml`**, et une
     session autonome ne peut pas le modifier. À ajouter par VertOurs s'il
     veut les montées de version de Flet en PR
+21. **État provisoire de A3, contraire à §2.10 jusqu'à A5** : la tranche
+    ouvre un dossier du stockage privé comme un premier lancement du
+    bureau (dossier créé, journée vide née sur le téléphone). La file de
+    la fiche met le choix du dossier et la permission en A5, et sans
+    permission le stockage privé est le seul endroit inscriptible. Option
+    écartée : avancer en A3 l'écran du dossier de A5, donc deux étapes en
+    une. Sans danger pour la suite : une copie privée liée à ce dossier
+    est ignorée dès qu'un autre dossier est ouvert
 
 ### Checklist du test manuel (à compléter d'étape en étape)
 
