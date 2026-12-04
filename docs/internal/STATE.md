@@ -24,8 +24,11 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Device's Data » revus (A7, catalogue français à relire par VertOurs).
   Relecture automatique toutes les 5 secondes, fenêtre ouverte, avec 30
   secondes de patience pour un fichier en cours de livraison (étape E6).
-  Avancement détaillé et décisions à valider dans
-  `docs/internal/JOURNAL-AUTONOME.md`, sur la branche.
+  Seconde relecture complète le 4 décembre 2026 (journal, « Revue
+  Fable ») : aucun bloquant, corrections faites, il reste les décisions à
+  valider et le test sur deux PC avec Filen. Avancement détaillé et
+  décisions à valider dans `docs/internal/JOURNAL-AUTONOME.md`, sur la
+  branche.
 - **Chantier en cours** : 10, synchronisation entre appareils, ouvert
   le 31 octobre 2026. Cadrage tenu avec VertOurs le même jour, consigné
   dans `ROADMAP.md` (« Cadrage du 31 octobre 2026 »). Validation
