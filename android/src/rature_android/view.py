@@ -23,6 +23,7 @@ from flet_permission_handler import Permission, PermissionHandler, PermissionSta
 from rature_android.companion import Blocked, Companion, Screen
 from rature_android.day import DayPresenter, Row
 from rature_android.language import device_language, use_language
+from rature_android.reserve import ReservePresenter, ReserveRow
 
 _logger = logging.getLogger(__name__)
 
@@ -33,6 +34,9 @@ _MARGIN = 16
 
 # SPECIFICATION.md §2.10: the data is read again every 5 seconds.
 _POLL_SECONDS = 5
+
+# The place of the Day view in the navigation bar; the Reserve follows.
+_DAY = 0
 
 
 class CompanionView:
@@ -49,30 +53,46 @@ class CompanionView:
         self._page = page
         self._companion = companion
         self._day = DayPresenter(companion)
+        self._reserve = ReservePresenter(companion)
         self._picker = picker
         # None where "All files access" does not exist: anywhere but Android.
         self._permission = permission
         self._shown: Screen | None = None
-        # The Day view keeps its controls from one redraw to the next, and
-        # only what they hold changes: the entry keeps its text, its focus
-        # and the keyboard.
-        self._entry = ft.TextField(
+        # The views keep their controls from one redraw to the next, and
+        # only what they hold changes: an entry keeps its text, its focus
+        # and the keyboard. Each view has its own entry.
+        self._day_entry = ft.TextField(
             text_input_action=ft.TextInputAction.DONE,
             on_submit=self._on_add,
         )
+        self._reserve_entry = ft.TextField(
+            hint_text=_("Add to the reserve…"),
+            text_input_action=ft.TextInputAction.DONE,
+            on_submit=self._on_add_to_reserve,
+        )
         self._banner = self._write_failure_banner()
-        self._tasks = ft.Container(expand=True)
-        self._day_view = ft.Column(
+        self._list = ft.Container(expand=True)
+        self._views = ft.Column(
             expand=True,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            controls=[self._banner, self._tasks, self._entry],
+            controls=[self._banner, self._list, self._day_entry],
         )
         self._undo = ft.IconButton(
             icon=ft.Icons.RESTORE_FROM_TRASH,
             tooltip=_("Undo delete"),
             on_click=self._do(self._day.undo_delete),
         )
-        self._day_bar = ft.AppBar(actions=[self._undo, self._main_menu()])
+        self._bar = ft.AppBar(actions=[self._undo, self._main_menu()])
+        self._navigation = ft.NavigationBar(
+            selected_index=_DAY,
+            destinations=[
+                ft.NavigationBarDestination(icon=ft.Icons.TODAY, label=_("Day")),
+                ft.NavigationBarDestination(
+                    icon=ft.Icons.INVENTORY_2_OUTLINED, label=_("Reserve")
+                ),
+            ],
+            on_change=self.show,
+        )
         self._path = ft.TextField(label=_("Folder path"))
 
     async def start(self) -> None:
@@ -110,11 +130,13 @@ class CompanionView:
         """Redraw the screen the companion is on (§3.18)."""
         screen = self._companion.screen
         if screen is Screen.VIEWS:
-            self._fill_day()
-            self._page.appbar = self._day_bar
-            content: ft.Control = self._day_view
+            self._fill_views()
+            self._page.appbar = self._bar
+            self._page.navigation_bar = self._navigation
+            content: ft.Control = self._views
         else:
             self._page.appbar = ft.AppBar(title=_("Rature"))
+            self._page.navigation_bar = None
             blocked = self._companion.blocked
             if screen is Screen.PERMISSION:
                 content = self._permission_screen()
@@ -227,21 +249,43 @@ class CompanionView:
             ),
         )
 
-    def _fill_day(self) -> None:
-        rows = self._day.rows
-        if rows:
-            self._tasks.alignment = None
-            self._tasks.content = ft.ListView(
-                controls=[self._task_row(row) for row in rows]
-            )
-        else:
-            self._tasks.alignment = ft.Alignment.CENTER
-            self._tasks.content = ft.Text(_("The list is empty."))
+    def _fill_views(self) -> None:
+        """Put in the kept controls what the chosen view shows now."""
+        on_day = self._navigation.selected_index == _DAY
         self._banner.visible = self._companion.write_failed
-        self._entry.disabled = not self._day.can_add
-        self._entry.hint_text = self._day.entry_hint
+        self._undo.visible = on_day
+        entry = self._day_entry if on_day else self._reserve_entry
+        if self._views.controls[-1] is not entry:
+            self._views.controls[-1] = entry
+        if on_day:
+            self._fill_day()
+        else:
+            self._fill_reserve()
+
+    def _fill_day(self) -> None:
+        self._fill_list(
+            [self._task_row(row) for row in self._day.rows],
+            empty=_("The list is empty."),
+        )
+        self._day_entry.disabled = not self._day.can_add
+        self._day_entry.hint_text = self._day.entry_hint
         self._undo.disabled = not self._day.can_undo
-        self._day_bar.title = self._day.title
+        self._bar.title = self._day.title
+
+    def _fill_reserve(self) -> None:
+        self._fill_list(
+            [self._reserve_row(row) for row in self._reserve.rows],
+            empty=_("The reserve is empty."),
+        )
+        self._bar.title = _("Reserve")
+
+    def _fill_list(self, rows: list[ft.Control], *, empty: str) -> None:
+        if rows:
+            self._list.alignment = None
+            self._list.content = ft.ListView(controls=rows)
+        else:
+            self._list.alignment = ft.Alignment.CENTER
+            self._list.content = ft.Text(empty)
 
     def _write_failure_banner(self) -> ft.Container:
         return ft.Container(
@@ -270,7 +314,12 @@ class CompanionView:
             )
         # Deleting is never a button of the line (§2.2): the last entry of
         # its menu.
-        menu = [self._priority_entry(row)]
+        menu = [
+            self._priority_entry(
+                lambda: self._day.set_priority(task_id, priority=not row.priority),
+                marked=row.priority,
+            )
+        ]
         if row.can_go_back:
             menu.append(
                 ft.PopupMenuItem(
@@ -290,19 +339,31 @@ class CompanionView:
             trailing=self._end_of_row(strike, menu, priority=row.priority),
         )
 
-    def _priority_entry(self, row: Row) -> ft.PopupMenuItem:
-        task_id = row.task_id
-        if row.priority:
-            return ft.PopupMenuItem(
-                content=_("Remove priority"),
-                on_click=self._do(
-                    lambda: self._day.set_priority(task_id, priority=False)
-                ),
-            )
-        return ft.PopupMenuItem(
-            content=_("Mark as priority"),
-            on_click=self._do(lambda: self._day.set_priority(task_id, priority=True)),
+    def _reserve_row(self, row: ReserveRow) -> ft.Control:
+        item_id = row.item_id
+        send = ft.IconButton(
+            icon=ft.Icons.ARROW_UPWARD,
+            tooltip=_("Send to the day"),
+            # Nothing enters a frozen list (§2.1).
+            disabled=not self._reserve.can_send,
+            on_click=self._do(lambda: self._reserve.send_to_day(item_id)),
         )
+        menu = [
+            self._priority_entry(
+                lambda: self._reserve.set_priority(item_id, priority=not row.priority),
+                marked=row.priority,
+            )
+        ]
+        return ft.ListTile(
+            title=ft.Text(row.text),
+            trailing=self._end_of_row(send, menu, priority=row.priority),
+        )
+
+    def _priority_entry(
+        self, toggle: Callable[[], object], *, marked: bool
+    ) -> ft.PopupMenuItem:
+        label = _("Remove priority") if marked else _("Mark as priority")
+        return ft.PopupMenuItem(content=label, on_click=self._do(toggle))
 
     def _end_of_row(
         self, button: ft.IconButton, menu: list[ft.PopupMenuItem], *, priority: bool
@@ -328,13 +389,20 @@ class CompanionView:
 
         return handler
 
-    async def _on_add(self, event: ft.Event[ft.TextField]) -> None:
-        if self._day.add(event.control.value):
-            self._entry.value = ""
+    async def _on_add(self) -> None:
+        await self._add(self._day_entry, self._day.add)
+
+    async def _on_add_to_reserve(self) -> None:
+        await self._add(self._reserve_entry, self._reserve.add)
+
+    async def _add(self, entry: ft.TextField, add: Callable[[str], bool]) -> None:
+        """Add what the entry holds; it empties and keeps the focus (§3.2)."""
+        if add(entry.value or ""):
+            entry.value = ""
         self.show()
         # A read that failed replaced the entry by the blocking message.
         if self._companion.screen is Screen.VIEWS:
-            await self._entry.focus()
+            await entry.focus()
 
     def _on_try_again(self) -> None:
         self._companion.load()

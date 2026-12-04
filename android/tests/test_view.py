@@ -40,7 +40,15 @@ FOLDER_SCREEN = [
 ]
 MENU = ["Main menu", "Data Folder…"]
 DAY_HEADER = ["Monday 24 August", "Undo delete", *MENU]
-EMPTY_DAY = [*DAY_HEADER, "The list is empty.", "Add a task…"]
+TABS = ["Day", "Reserve"]
+EMPTY_DAY = [*DAY_HEADER, "The list is empty.", "Add a task…", *TABS]
+EMPTY_RESERVE = [
+    "Reserve",
+    *MENU,
+    "The reserve is empty.",
+    "Add to the reserve…",
+    *TABS,
+]
 # What ends a line of the day: its one button, then its menu.
 ACTIVE = [
     "Strike through",
@@ -59,6 +67,7 @@ class _Page:
         self.platform = ft.PagePlatform.LINUX
         self.on_app_lifecycle_state_change: object = None
         self.appbar: ft.AppBar | None = None
+        self.navigation_bar: ft.NavigationBar | None = None
         self.controls: list[ft.Control] = []
         self.dialogs: list[ft.Control] = []
         self.updates = 0
@@ -127,9 +136,12 @@ def _texts(control: object) -> list[str]:
         return [str(control.value)]
     if isinstance(control, ft.TextField):
         return [str(control.label or control.hint_text)]
+    if isinstance(control, ft.NavigationBarDestination):
+        return [str(control.label)]
     if isinstance(control, ft.PopupMenuButton | ft.IconButton | ft.Icon):
         found.append(str(control.tooltip))
-    for name in ("leading", "title", "actions", "items", "content", "controls"):
+    names = ("leading", "title", "actions", "items", "content", "controls")
+    for name in (*names, "destinations"):
         child = getattr(control, name, None)
         for item in child if isinstance(child, list) else [child]:
             if item is not None:
@@ -141,7 +153,8 @@ def _texts(control: object) -> list[str]:
 def _shown(page: _Page) -> list[str]:
     assert page.appbar is not None
     (body,) = page.controls
-    return _texts(page.appbar) + _texts(body)
+    bar = page.navigation_bar
+    return _texts(page.appbar) + _texts(body) + ([] if bar is None else _texts(bar))
 
 
 def _click(control: object) -> None:
@@ -182,7 +195,14 @@ def _in_row(row: ft.Control, label: str) -> ft.Control:
 
 
 def _rows(view: CompanionView) -> list[ft.ListTile]:
-    return view._tasks.content.controls  # type: ignore[union-attr, return-value]
+    return view._list.content.controls  # type: ignore[union-attr, return-value]
+
+
+def _go_to(view: CompanionView, tab: str) -> None:
+    """Touch a destination of the navigation bar."""
+    bar = view._navigation
+    bar.selected_index = TABS.index(tab)
+    bar.on_change()  # type: ignore[misc, call-arg]
 
 
 @pytest.fixture
@@ -414,6 +434,7 @@ def test_a_redraw_of_the_day_keeps_its_controls(
         "call the plumber",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
 
 
@@ -435,6 +456,7 @@ def test_the_rows_show_the_number_and_the_text_struck_ones_crossed_out(
         "buy bread",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
     struck, active = _rows(view)
     assert struck.title.style.decoration == ft.TextDecoration.LINE_THROUGH  # type: ignore[union-attr]
@@ -457,6 +479,7 @@ def test_a_struck_row_offers_to_undo_the_strike(
         "call the plumber",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
     assert not companion.app.session.view()[0].done
 
@@ -480,6 +503,7 @@ def test_the_row_menu_marks_as_priority_then_offers_to_remove_it(
         "Send back to the reserve",
         "Delete",
         "Add a task…",
+        *TABS,
     ]
 
     _click(_in_row(_rows(view)[0], "Remove priority"))
@@ -490,6 +514,7 @@ def test_the_row_menu_marks_as_priority_then_offers_to_remove_it(
         "call the plumber",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
 
 
@@ -538,12 +563,15 @@ def test_undo_delete_is_disabled_until_a_deletion_then_brings_the_task_back(
         "call the plumber",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
     assert undo.disabled
 
 
 def _submit(view: CompanionView, text: str) -> None:
-    asyncio.run(view._on_add(SimpleNamespace(control=SimpleNamespace(value=text))))  # type: ignore[arg-type]
+    """Type a text in the entry of the day, then press the keyboard's key."""
+    view._day_entry.value = text
+    asyncio.run(view._on_add())
 
 
 @pytest.fixture
@@ -561,7 +589,7 @@ def focused(monkeypatch: pytest.MonkeyPatch) -> list[ft.TextField]:
 def test_adding_shows_the_task_and_empties_the_entry_which_keeps_the_focus(
     view: CompanionView, page: _Page, focused: list[ft.TextField]
 ) -> None:
-    view._entry.value = "call the plumber"
+    view._day_entry.value = "call the plumber"
 
     _submit(view, "call the plumber")
 
@@ -571,21 +599,22 @@ def test_adding_shows_the_task_and_empties_the_entry_which_keeps_the_focus(
         "call the plumber",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
-    assert view._entry.value == ""
-    assert focused == [view._entry]
+    assert view._day_entry.value == ""
+    assert focused == [view._day_entry]
 
 
 def test_a_text_of_spaces_stays_in_the_entry(
     view: CompanionView, page: _Page, focused: list[ft.TextField]
 ) -> None:
-    view._entry.value = "   "
+    view._day_entry.value = "   "
 
     _submit(view, "   ")
 
-    assert view._entry.value == "   "
+    assert view._day_entry.value == "   "
     assert _shown(page) == EMPTY_DAY
-    assert focused == [view._entry]
+    assert focused == [view._day_entry]
 
 
 def test_an_add_that_meets_a_read_failure_asks_no_focus_of_the_removed_entry(
@@ -597,12 +626,12 @@ def test_an_add_that_meets_a_read_failure_asks_no_focus_of_the_removed_entry(
 ) -> None:
     companion.perform(lambda app: app.add("call the plumber"))
     (folder / "data.json").write_text("{ half written")
-    view._entry.value = "buy bread"
+    view._day_entry.value = "buy bread"
 
     _submit(view, "buy bread")
 
     assert _shown(page)[1] == "The data file cannot be read."
-    assert view._entry.value == "buy bread"
+    assert view._day_entry.value == "buy bread"
     assert focused == []
 
 
@@ -613,17 +642,18 @@ def test_a_frozen_list_disables_the_entry_and_says_so(
 
     view.show()
 
-    assert view._entry.disabled
+    assert view._day_entry.disabled
     assert _shown(page) == [
         *DAY_HEADER,
         "The list is empty.",
         "The list is frozen.",
+        *TABS,
     ]
 
     companion.app.unlock()
     view.show()
 
-    assert not view._entry.disabled
+    assert not view._day_entry.disabled
     assert _shown(page) == EMPTY_DAY
 
 
@@ -667,6 +697,220 @@ def test_a_brief_message_is_shown_once(
 
     (snack_bar,) = page.dialogs
     assert _texts(snack_bar) == ["This task changed on another device."]
+
+
+# The Reserve view, behind the navigation bar.
+
+RESERVE_ROW = ["Send to the day", "More options", "Mark as priority"]
+
+
+def test_the_navigation_bar_leads_to_the_reserve_and_back(
+    view: CompanionView, page: _Page
+) -> None:
+    view.show()
+    (body,) = page.controls
+
+    _go_to(view, "Reserve")
+
+    assert _shown(page) == EMPTY_RESERVE, "no Undo delete: nothing is deleted here"
+    assert page.controls == [body]
+
+    _go_to(view, "Day")
+
+    assert _shown(page) == EMPTY_DAY
+
+
+def test_each_view_keeps_what_is_typed_in_its_own_entry(
+    view: CompanionView, page: _Page
+) -> None:
+    view.show()
+    view._day_entry.value = "half a senten"
+
+    _go_to(view, "Reserve")
+
+    assert view._reserve_entry.value == ""
+
+    view._reserve_entry.value = "for later"
+    _go_to(view, "Day")
+
+    assert view._day_entry.value == "half a senten"
+    assert view._reserve_entry.value == "for later"
+
+
+def _submit_to_reserve(view: CompanionView, text: str) -> None:
+    """Type a text in the entry of the reserve, then press the keyboard's key."""
+    view._reserve_entry.value = text
+    asyncio.run(view._on_add_to_reserve())
+
+
+def test_adding_to_the_reserve_shows_the_item_and_empties_the_entry(
+    view: CompanionView, page: _Page, focused: list[ft.TextField]
+) -> None:
+    view.show()
+    _go_to(view, "Reserve")
+
+    _submit_to_reserve(view, "sort the photos")
+
+    assert _shown(page) == [
+        "Reserve",
+        *MENU,
+        "sort the photos",
+        *RESERVE_ROW,
+        "Add to the reserve…",
+        *TABS,
+    ]
+    assert view._reserve_entry.value == ""
+    assert focused == [view._reserve_entry]
+
+
+def test_a_text_of_spaces_stays_in_the_entry_of_the_reserve(
+    view: CompanionView, page: _Page, focused: list[ft.TextField]
+) -> None:
+    view.show()
+    _go_to(view, "Reserve")
+
+    _submit_to_reserve(view, "   ")
+
+    assert view._reserve_entry.value == "   "
+    assert _shown(page) == EMPTY_RESERVE
+
+
+def test_send_to_the_day_moves_the_item_to_the_end_of_the_day(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    companion.perform(lambda app: app.add_to_reserve("sort the photos"))
+    view.show()
+    _go_to(view, "Reserve")
+
+    _click(_in_row(_rows(view)[0], "Send to the day"))
+
+    assert _shown(page) == EMPTY_RESERVE
+
+    _go_to(view, "Day")
+
+    assert _shown(page) == [
+        *DAY_HEADER,
+        "1",
+        "call the plumber",
+        *ACTIVE,
+        "2",
+        "sort the photos",
+        *ACTIVE,
+        "Add a task…",
+        *TABS,
+    ]
+
+
+def test_a_frozen_list_disables_send_to_the_day_and_not_the_entry(
+    view: CompanionView, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add_to_reserve("sort the photos"))
+    companion.app.lock()
+    view.show()
+
+    _go_to(view, "Reserve")
+
+    assert _in_row(_rows(view)[0], "Send to the day").disabled
+    assert not view._reserve_entry.disabled
+
+    companion.app.unlock()
+    view.show()
+
+    assert not _in_row(_rows(view)[0], "Send to the day").disabled
+
+
+def test_the_row_menu_of_the_reserve_marks_as_priority_then_removes_it(
+    view: CompanionView, page: _Page, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add_to_reserve("sort the photos"))
+    view.show()
+    _go_to(view, "Reserve")
+
+    _click(_in_row(_rows(view)[0], "Mark as priority"))
+
+    assert _shown(page) == [
+        "Reserve",
+        *MENU,
+        "sort the photos",
+        "Priority",
+        "Send to the day",
+        "More options",
+        "Remove priority",
+        "Add to the reserve…",
+        *TABS,
+    ]
+
+    _click(_in_row(_rows(view)[0], "Remove priority"))
+
+    assert _texts(_rows(view)[0]) == ["sort the photos", *RESERVE_ROW]
+
+
+def test_the_reserve_offers_no_deletion(
+    view: CompanionView, companion: Companion
+) -> None:
+    companion.perform(lambda app: app.add_to_reserve("sort the photos"))
+    view.show()
+
+    _go_to(view, "Reserve")
+
+    assert "Delete" not in _texts(_rows(view)[0])
+    assert not view._undo.visible
+
+
+def test_a_change_made_elsewhere_shows_in_the_reserve_without_a_gesture(
+    view: CompanionView, page: _Page, folder: Path, tmp_path: Path
+) -> None:
+    asyncio.run(view.start())
+    _go_to(view, "Reserve")
+    view._reserve_entry.value = "half a senten"
+    other_device(folder, tmp_path).add_to_reserve("from the desktop")
+
+    view._tick()
+
+    assert _shown(page) == [
+        "Reserve",
+        *MENU,
+        "from the desktop",
+        *RESERVE_ROW,
+        "Add to the reserve…",
+        *TABS,
+    ]
+    assert view._reserve_entry.value == "half a senten"
+
+
+def test_a_failed_write_shows_the_banner_in_the_reserve_too(
+    view: CompanionView,
+    page: _Page,
+    focused: list[ft.TextField],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    view.show()
+    _go_to(view, "Reserve")
+    monkeypatch.setattr(storage, "save", refuse)
+
+    _submit_to_reserve(view, "sort the photos")
+
+    assert _shown(page)[3] == "Changes could not be saved to disk."
+    assert view._reserve_entry.value == "sort the photos", "kept: it was not written"
+
+
+def test_the_other_screens_have_no_navigation_bar(
+    view: CompanionView, page: _Page
+) -> None:
+    view.show()
+    assert page.navigation_bar is view._navigation
+
+    _click(_button(page, "Data Folder…"))
+
+    assert page.navigation_bar is None
+
+    _click(_button(page, "Use This Folder"))
+
+    assert page.navigation_bar is view._navigation
 
 
 # Reading again.
@@ -748,7 +992,7 @@ def test_a_change_made_elsewhere_shows_without_a_gesture_and_keeps_the_entry(
 ) -> None:
     asyncio.run(view.start())
     (body,) = page.controls
-    view._entry.value = "half a senten"
+    view._day_entry.value = "half a senten"
     other_device(folder, tmp_path).add("from the desktop")
 
     view._tick()
@@ -759,9 +1003,10 @@ def test_a_change_made_elsewhere_shows_without_a_gesture_and_keeps_the_entry(
         "from the desktop",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
     assert page.controls == [body]
-    assert view._entry.value == "half a senten"
+    assert view._day_entry.value == "half a senten"
 
 
 def test_nothing_is_read_while_the_application_is_behind_another(
@@ -851,6 +1096,7 @@ def test_a_blocking_message_takes_the_place_of_the_day(
         "from the desktop",
         *ACTIVE,
         "Add a task…",
+        *TABS,
     ]
 
 
@@ -912,11 +1158,14 @@ def test_the_start_opens_the_chosen_folder_in_the_language_of_the_phone(
         "Dossier de données…",
         "La liste est vide.",
         "Ajouter une tâche…",
+        "Jour",
+        "Réserve",
     ]
 
     (body,) = device.controls
     entry = body.content.controls[-1]  # type: ignore[attr-defined]
-    asyncio.run(entry.on_submit(SimpleNamespace(control=SimpleNamespace(value="x"))))
+    entry.value = "x"
+    asyncio.run(entry.on_submit())
 
     assert focused == [entry]
     assert [task.text for task in storage.load(data_dir=folder).day.tasks] == ["x"]
