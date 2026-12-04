@@ -166,12 +166,18 @@ class Companion:
             return False
         folder = Path(path)
         self._choosing = False
-        if folder == self._folder and self._app is not None and self.blocked is None:
-            return True  # the folder already open: nothing to start again
+        if folder == self._folder and self._app is not None:
+            # The folder already open: nothing starts again, and what a
+            # failed write left in memory stays there (§3.6). Behind a
+            # blocking message, the same folder is Try Again.
+            if self.blocked is not None:
+                self.load()
+            return True
         try:
             settings.write_folder(self._private, folder)
         except OSError:
-            # The folder is used all the same; the next launch asks again.
+            # The folder is used all the same. The next launch does not
+            # know of it: it opens the earlier choice, or asks again.
             _logger.warning("could not remember the data folder %s", folder)
         self._folder = folder
         self._app = None

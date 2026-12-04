@@ -301,6 +301,61 @@ def test_the_same_folder_is_opened_again_after_a_blocking_message(
     assert _texts(companion) == ["from the desktop"]
 
 
+def test_the_same_folder_behind_a_blocking_message_keeps_an_unwritten_change(
+    companion: Companion, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written = (folder / "data.json").read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", _refuse)
+        companion.perform(lambda app: app.add("call the plumber"))
+    (folder / "data.json").write_text("{ half written")
+    companion.resume()
+    assert companion.screen is Screen.BLOCKED
+    (folder / "data.json").write_bytes(written)
+    companion.choose_folder()
+
+    companion.use_folder(str(folder))
+
+    assert companion.screen is Screen.VIEWS
+    assert _texts(companion) == ["call the plumber"]
+
+
+def test_the_same_folder_still_unreadable_blocks_again(
+    companion: Companion, folder: Path
+) -> None:
+    (folder / "data.json").write_text("{ half written")
+    companion.resume()
+    companion.choose_folder()
+
+    companion.use_folder(str(folder))
+
+    assert companion.screen is Screen.BLOCKED
+    assert companion.blocked is not None
+    assert companion.blocked.title == "The data file cannot be read."
+
+
+def test_another_folder_leaves_behind_what_the_first_one_could_not_write(
+    companion: Companion,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The banner was on screen: leaving the folder is the user's gesture."""
+    elsewhere = tmp_path / "Elsewhere"
+    other_device(elsewhere, tmp_path).add("in the second folder")
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", _refuse)
+        companion.perform(lambda app: app.add("never written"))
+    assert companion.write_failed
+    companion.choose_folder()
+
+    companion.use_folder(str(elsewhere))
+
+    assert not companion.write_failed
+    assert _texts(companion) == ["in the second folder"]
+    assert storage.load(data_dir=folder).day.tasks == []
+
+
 # Opening the data.
 
 
