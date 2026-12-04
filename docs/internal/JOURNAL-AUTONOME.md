@@ -8,10 +8,13 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- Étape en cours : A3 (squelette `android/`, première tranche Jour). A1
-  et A2 sont FAITES
+- Étape en cours : A3 (squelette `android/`, première tranche Jour),
+  écrite, relecture et CI à passer. A1 et A2 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
-- Contrôles : voir « Référence » ci-dessous
+- Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
+  depuis `android/`, dans un environnement où Flet est installé
+  (`pip install --group android/pyproject.toml:build`) : `mypy`,
+  `pytest --cov`
 
 ## 2. Étapes
 
@@ -229,6 +232,75 @@ trois règles) :
     les six catalogues découle donc de la fiche et du critère de A2, pas
     d'un plantage constaté
 
+### A3. Squelette `android/` et première tranche Jour : en cours
+
+- `android/` : `pyproject.toml` (Flet 1.1.4, identifiant
+  `io.github.vertours.rature`), `stage.py`, `src/main.py`,
+  `src/rature_android/` (`companion.py`, `day.py`, `language.py`,
+  `view.py`), `tests/`
+- **Ce que fait la tranche** : ouvre les données, affiche la date longue
+  et la liste (rayées au-dessus), ajoute, raye. Un échec ne reste jamais
+  muet : bandeau d'échec d'écriture, message bref (geste refusé sur des
+  données changées ailleurs), ou message bloquant avec `Try Again`
+  (fichier illisible, disparu, version plus récente, dossier
+  inutilisable). Une liste figée sur le bureau rend la saisie insensible.
+  La langue est la première du téléphone, avec les catalogues du bureau
+- **Partage du `core` (D6, « au choix de l'étape A3, justifié »)** : copie
+  au moment de la construction, par `android/stage.py`. `flet build`
+  n'empaquette que `android/src` ; une dépendance locale demandait un
+  système de construction au `pyproject.toml` racine, qui n'en a pas
+  exprès et ne doit pas changer. Justifié dans l'ADR 0011. Le script
+  copie aussi `rature/i18n.py` (l'aide de locale du lanceur, sans `gi`),
+  réutilisée plutôt que réécrite, et compile les six catalogues
+- **Où vivent les données de la tranche** : dans le stockage privé de
+  l'application (`FLET_APP_STORAGE_DATA`), parce que la file met le choix
+  du dossier et la permission en A5. Ce n'est pas l'état final : la spec
+  (§2.10) dit « pas de dossier par défaut », A5 le remplace. La copie
+  privée va déjà dans le stockage privé (`state_dir`), testé
+- **Aucune chaîne nouvelle** : les dix-sept textes de la tranche existent
+  déjà dans les six catalogues. `po/POTFILES.in` liste les deux modules
+  du compagnon qui appellent `_()` ; les références `#:` des catalogues
+  ne sont pas retouchées à la main, le prochain
+  `meson compile -C build rature-update-po` les ajoutera
+- **Contrôles du compagnon** (Python 3.13, Flet 1.1.4 installé hors du
+  dépôt) : `mypy` strict vert sur les six modules ; `pytest --cov` : 60
+  tests, 100 % des branches hors `view.py`. La vue a ses tests aussi
+  (chaque état se construit, avec les bons textes), sans compter dans la
+  couverture
+- **Essai réel de la vue, en local** : lancée dans un navigateur (Flet
+  en mode web, Chromium piloté par Playwright), elle affiche la date, la
+  liste vide, ajoute deux tâches, en raye une ; `data.json` et la copie
+  privée sont écrits ; avec un navigateur en français, le message
+  bloquant d'un fichier illisible s'affiche en français. Ce n'est pas un
+  téléphone : le rendu sur Android reste à contrôler (checklist)
+- **Construction de l'APK** : pas dans cette session (ni Flutter ni SDK
+  Android, comme la fiche le prévoit), ce sera la CI de A4
+- **Test existant modifié, et pourquoi** : `tests/test_versions.py`
+  compare une source de plus, `android/pyproject.toml`. Rien de retiré
+
+**DÉCISIONS À VALIDER**
+
+16. **Le compagnon porte la version du bureau** (`2.3.0` aujourd'hui),
+    dans `android/pyproject.toml`, et `tests/test_versions.py` l'exige.
+    Une montée de version touche donc un fichier de plus. Option
+    écartée : une version propre au compagnon, à faire correspondre à la
+    main avec le format de données
+17. **Un ajout dont l'écriture échoue reste dans la zone de saisie**,
+    comme sur le bureau, alors que la tâche est déjà dans la liste à
+    l'écran (`App` n'annule pas un geste dont l'écriture échoue). Un
+    second appui sur Entrée l'ajouterait deux fois. Option écartée :
+    vider la saisie, qui s'écarterait du bureau
+18. **Une tâche rayée n'a pas de bouton** dans cette tranche : dérayer
+    arrive en A6
+19. **`flet[cli]`** (l'outil `flet build`) est déclaré dans un groupe
+    `build` de `android/pyproject.toml`, à la même version que `flet`.
+    La fiche (D7) nomme `flet` et `flet-permission-handler` ; l'outil de
+    construction fait partie du même projet et D1 le suppose. Il n'entre
+    pas dans l'APK
+20. **`dependabot.yml` ne suit pas `android/pyproject.toml`**, et une
+    session autonome ne peut pas le modifier. À ajouter par VertOurs s'il
+    veut les montées de version de Flet en PR
+
 ### Checklist du test manuel (à compléter d'étape en étape)
 
 Reprise de la fiche, plus ce que la relecture de A1 a relevé. Rien de tout
@@ -254,6 +326,9 @@ cela n'est vérifiable dans une session cloud.
       aucun fichier `.data.json.*.tmp` ne reste dans le dossier
       (`os.replace` et `fsync` du dossier)
 - [ ] La date de l'en-tête est celle du jour, dans quelle langue
+- [ ] L'interface est dans la langue du téléphone (français attendu)
+- [ ] La zone de saisie reste visible quand le clavier s'ouvre, et garde
+      le focus après un ajout
 - [ ] Noter la taille de l'APK et le délai de synchro observé
 - Non testable cette fois : `os.link` (sauvegarde avant migration), qui ne
   sert qu'au prochain changement de format. À essayer avant celui-ci
