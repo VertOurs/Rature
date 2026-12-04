@@ -90,6 +90,12 @@ mypy
 pytest --cov
 ```
 
+CI runs them in a workflow of its own, `android.yml`, which then builds a
+test APK and attaches it to the run. It starts only when a file it
+depends on changes: `android/`, what `android/stage.py` copies, `po/`,
+the root `pyproject.toml` or the workflow itself. It can also be started
+by hand.
+
 ## Code style
 
 - No comment that paraphrases the code. If a comment states what a line

@@ -345,6 +345,12 @@ stays in the view, that the companion imports nothing of the desktop
 beyond what `stage.py` copies, and that each of its visible texts is in
 every catalogue.
 
+`.github/workflows/android.yml` runs the companion's checks, then
+`stage.py` and `flet build apk`, and attaches the APK to the run as an
+artifact. It starts only when a file it depends on changes, or by hand; a
+test ties its list of paths to what `stage.py` copies. That APK is signed
+with the debug key: it is for testing on a phone, not for distribution.
+
 ---
 
 ## Data flow
