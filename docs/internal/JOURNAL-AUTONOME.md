@@ -9,8 +9,8 @@ le fichier est retiré.
 ## 1. Reprise
 
 - Étape en cours : A5 (dossier, permission, copie privée, relecture,
-  passage du jour) : code et documents faits, relecture et CI à lire.
-  A1 à A4 sont FAITES
+  passage du jour) : code et documents faits, relecture traitée, CI à
+  lire. A1 à A4 sont FAITES
 - Lire la fiche, puis la section « Étapes » ci-dessous
 - Contrôles : voir « Référence » ci-dessous, plus ceux du compagnon,
   depuis `android/`, dans un environnement où Flet est installé
@@ -526,8 +526,8 @@ trois règles) :
   du stockage privé comme un premier lancement (décision 21, état
   provisoire annoncé). La fiche le remplace en A5 par un dossier choisi :
   ces tests partent maintenant d'un dossier écrit par un autre appareil.
-  Aucun n'est affaibli ; la suite du compagnon passe de 68 à 133 tests,
-  toujours à 100 % des branches hors `view.py`
+  Aucun n'est affaibli ; la suite du compagnon passe de 68 à 140 tests
+  (133 avant la relecture), toujours à 100 % des branches hors `view.py`
 - Essai réel de la vue dans un navigateur (Chromium, 412 x 800, anglais et
   français) : écran du dossier, chemin saisi à la main, ouverture du
   jour, tâche écrite par un autre appareil arrivée en moins de
@@ -542,6 +542,50 @@ trois règles) :
 - Commits : `5d0eaf0` (réglage du dossier), `2bc9110` (dossier choisi),
   `82dd0ad` (permission), `9a7f9a1` (relecture), `1f19661` (nouveau
   jour), `54d63c1` (liste figée), puis les documents
+- **Relecture indépendante** (sous-agent neuf, `git diff 7440a96..HEAD`) :
+  aucun bloquant, quatre points à corriger, tous traités :
+  1. Perte silencieuse : rechoisir le même dossier derrière un message
+     bloquant relançait tout et abandonnait ce qu'une écriture ratée avait
+     laissé en mémoire. Le même dossier vaut maintenant `Try Again`
+     (`317e735`, test, §3.18)
+  2. Un chemin que le système refuse (caractère NUL) faisait lever
+     `ValueError` à chaque lancement, sans aucun écran, le choix étant
+     déjà retenu. Il vaut maintenant un dossier inaccessible (`f6ae27f`,
+     deux tests, §3.18)
+  3. `min_sdk_version = 30` n'était prouvé que dans le TOML. Le journal de
+     construction dit `minSdkVersion: 30` et `targetSdkVersion: 36`, et le
+     workflow lit maintenant dans l'APK lui-même, avec `aapt`,
+     l'identifiant, `sdkVersion:'30'` et la permission (`ci: check what
+     the test APK declares`)
+  4. `STATE.md` et `ROADMAP.md` : mis à jour avec la clôture de l'étape
+- Détails de la relecture, traités : un test fixe la décision 28 ; le
+  commentaire sur le choix qui ne peut pas être retenu est corrigé ; au
+  retour au premier plan, une permission illisible n'empêche plus la
+  relecture (`fix(android): read the data again when the access cannot
+  be read`) ; une erreur imprévue dans une relecture ne met plus fin à la
+  relecture des 5 secondes, elle est journalisée (`fix(android): keep the
+  re-read alive…`) ; français retouché (« tient à jour sur vos autres
+  appareils », « se trouvent dans ») et titre russe à l'infinitif
+- Détails de la relecture, laissés :
+  - `open_app_settings()` n'est pas appelé quand la permission est
+    refusée « définitivement ». Pour « Accès à tous les fichiers »,
+    `Allow Access` ouvre déjà l'écran des réglages d'Android ; à vérifier
+    sur le téléphone avant d'ajouter quoi que ce soit (checklist)
+  - Un service de permission qui ne répondrait jamais au lancement
+    laisserait l'écran vide. Aucun délai de garde n'est posé : rien ne
+    dit que cela arrive
+  - `settings.json` écrit `version: 1` sans que rien ne la lise encore :
+    elle servira au premier changement de format du fichier
+  - `use_folder` rend un booléen que seuls les tests lisent
+  - Le commit `2bc9110` porte deux intentions (le dossier choisi et le
+    menu). Déjà poussé : l'historique ne se réécrit pas. À la fusion en
+    squash, sans effet
+- CI sur `ae2ab19` (avant la relecture) : workflow « Android » vert
+  (exécution 47383527333, APK de 146 244 163 octets, artefact de 65 Mo).
+  Dans `ci.yml`, le job `ui` a échoué avant tout test sur une panne
+  d'infrastructure (`Can't load uri
+  https://dl.flathub.org/repo/flathub.flatpakrepo: Number of redirects hit
+  maximum amount`) ; le push des corrections l'a relancé
 
 **DÉCISIONS À VALIDER**
 
@@ -561,9 +605,10 @@ trois règles) :
     n'est pas une perte silencieuse. Option écartée : refuser de changer
     de dossier tant que le bandeau est là
 29. **Un chemin qui n'est pas absolu vaut un dossier inaccessible**, sans
-    toucher au disque. **`Use This Folder` sur le dossier déjà ouvert**
-    ramène aux vues sans rien relancer (la pile d'annulation reste). Écrit
-    dans §3.18
+    toucher au disque, comme un chemin que le système refuse.
+    **`Use This Folder` sur le dossier déjà ouvert** ramène aux vues sans
+    rien relancer (la pile d'annulation reste) ; derrière un message
+    bloquant, il vaut `Try Again` (relecture, point 1). Écrit dans §3.18
 30. **La permission n'est demandée que sur Android** (`page.platform`).
     Ailleurs, par exemple sous `flet run` sur un ordinateur pendant le
     développement, la vue considère l'accès acquis
@@ -582,6 +627,12 @@ trois règles) :
     Rature n'utilise aucun réseau, mais Flet peut en avoir besoin entre
     son moteur et Python ; la retirer ne se décide pas sans téléphone.
     Option écartée : la retirer à l'aveugle
+35. **L'écran du dossier ouvert par `Data Folder…` n'a pas de bouton de
+    retour** : §3.18 ne décrit que le champ, `Browse…` et
+    `Use This Folder`. On en sort en validant le champ, qui porte le
+    chemin courant : rien n'est relancé. Option écartée : un bouton
+    `Cancel`, que la spécification ne prévoit pas. À juger sur le
+    téléphone
 
 ### Checklist du test manuel (à compléter d'étape en étape)
 
@@ -627,6 +678,11 @@ cela n'est vérifiable dans une session cloud.
       chemin courant, `Use This Folder` ramène à la liste
 - [ ] Retirer la permission dans les réglages d'Android : l'écran de
       permission revient
+- [ ] Refuser l'accès sur l'écran d'Android, revenir, toucher de nouveau
+      `Allow Access` : l'écran d'Android s'ouvre encore (sinon, il faudra
+      `open_app_settings`, voir A5)
+- [ ] Menu `Data Folder…` puis `Use This Folder` sans rien changer :
+      retour à la liste. Dire si un bouton de retour manque (décision 35)
 - [ ] Rayer sur le téléphone : la tâche est rayée sur le bureau après la
       synchro, et l'inverse
 - [ ] L'écriture marche vraiment dans le dossier synchronisé : après un
