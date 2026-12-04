@@ -74,8 +74,9 @@ jobs:
       - run: pip install --group build
       # core and the catalogues, into the folder flet build packages.
       - run: python stage.py
-      # Installs the Flutter SDK, the JDK and the Android SDK it needs.
-      # Without a keystore, the release APK is signed with the debug key.
+      # Downloads what the runner lacks of the Flutter SDK, the JDK and the
+      # Android SDK. Without a keystore, the release APK is signed with the
+      # debug key.
       - run: flet build apk --yes --verbose
       # Git ignores what stage.py copies: check that the build took it.
       - name: The build packaged core and the catalogues
