@@ -62,6 +62,7 @@ rature/
 │   │       ├── reserve.py      The Reserve view without its widgets
 │   │       ├── settings.py     The chosen data folder, in the private storage
 │   │       ├── language.py     The phone's language, the desktop's catalogues
+│   │       ├── logging_setup.py  Stderr handler, for core's log too
 │   │       └── view.py         The Flet view, the only module importing Flet
 │   ├── stage.py                Copies core, compiles the catalogues, before a build
 │   ├── smoke.py                Smoke test of the APK on an emulator, through adb
@@ -325,8 +326,9 @@ The Android companion ([ADR 0011](adr/0011-android-companion.md)): the Day
 and Reserve views on a phone, on the same `core` as the desktop, hence the
 same rules and the same merge. It follows the split of `core/` and `ui/`:
 
-- `companion.py`, `day.py`, `reserve.py`, `settings.py` and `language.py`
-  are plain Python with no Flet import, tested at 100 % of their branches.
+- `companion.py`, `day.py`, `reserve.py`, `settings.py`, `language.py` and
+  `logging_setup.py` are plain Python with no Flet import, tested at 100 %
+  of their branches.
   `Companion` says which screen to show, one at a time: the permission,
   the folder, a blocking message, or the views. It opens the folder the
   user chose through `App.open(chosen=True)`, so it never creates that
@@ -343,6 +345,10 @@ same rules and the same merge. It follows the split of `core/` and `ui/`:
   synced folder: `settings.json`, the path of the chosen folder, and
   `state/`, the private copy of ADR 0010, passed to `App.open` as its
   state folder.
+- `logging_setup.py` attaches one stderr handler to the loggers of `core`
+  and of the companion, in the desktop's format: a merge leaves its line
+  on a phone too (ADR 0010). A built Flet application keeps stderr in a
+  `console.log` file of its cache folder.
 - `view.py` is the only module that imports Flet. It asks Android for
   "All files access" through `flet-permission-handler`, runs the timer of
   the re-read, follows the application in and out of the foreground, and

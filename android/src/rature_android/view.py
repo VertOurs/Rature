@@ -20,6 +20,7 @@ from pathlib import Path
 import flet as ft
 from flet_permission_handler import Permission, PermissionHandler, PermissionStatus
 
+from rature_android import logging_setup
 from rature_android.companion import Blocked, Companion, Screen
 from rature_android.day import DayPresenter, Row
 from rature_android.language import device_language, use_language
@@ -480,4 +481,5 @@ async def main(page: ft.Page) -> None:
 
 
 def run() -> None:
+    logging_setup.configure()
     ft.run(main)
