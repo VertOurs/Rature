@@ -1,6 +1,7 @@
 # Every data/ui/*.ui file, whether or not it carries translatable strings
 # yet, plus every src/rature Python module that calls _(). Both lists are
-# enforced by tests/test_ui_wiring.py.
+# enforced by tests/test_ui_wiring.py. Then the modules of the Android
+# companion that call _(), enforced by android/tests/test_layout.py.
 data/io.github.vertours.Rature.desktop.in
 data/io.github.vertours.Rature.metainfo.xml.in
 data/ui/window.ui
@@ -30,3 +31,6 @@ src/rature/ui/recurring_row.py
 src/rature/ui/reserve_row.py
 src/rature/ui/task_row.py
 src/rature/ui/window.py
+android/src/rature_android/companion.py
+android/src/rature_android/day.py
+android/src/rature_android/view.py

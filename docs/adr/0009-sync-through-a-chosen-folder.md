@@ -357,3 +357,12 @@ deterministic. See [ADR 0010](0010-merge-across-devices.md). The rest of
 this decision stands: the chosen folder, reading again before every write,
 the conflict banner, the blocking message, joining a folder, undo by
 identifier.
+
+## Addendum (2026-12-04): Android
+
+The open risk above is decided by
+[ADR 0011](0011-android-companion.md): the Android companion reaches the
+synchronised folder with "All files access", which gives a real path, and
+the Storage Access Framework is rejected. The validation this ADR asked
+for is still to come: the atomic replacement on a real phone, with the
+first build of the companion.

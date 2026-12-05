@@ -853,6 +853,106 @@ s'écrivent d'abord dans l'ancien dossier, puis suivent la règle des
 archives locales. Le dossier courant ne se rejoint pas : il est refusé,
 quel que soit le chemin qui y mène.
 
+### 2.10 Compagnon Android
+
+Ajoutée au chantier 11, décisions dans l'ADR 0011
+(`docs/adr/0011-android-companion.md`), cadrage dans
+`docs/internal/CADRAGE-ANDROID.md`.
+
+Le compagnon est une application Android limitée aux vues Jour et Réserve.
+Il n'a pas de logique à lui : il fait tourner le même `rature.core` que le
+bureau, donc les mêmes règles (§2.1 à §2.7), la même fusion et le même
+passage du jour (§2.5, §2.9). Pour les autres appareils, le téléphone est
+un appareil comme un autre. Tout ce que cette section ne dit pas se lit
+dans le reste de la spécification.
+
+Trois règles tranchent tout cas non prévu, dans cet ordre : le bureau ne
+change pas ; jamais de perte silencieuse ; le plus simple.
+
+**Périmètre.** Vues Jour et Réserve. Gestes (§2.9) : ajouter, rayer,
+dérayer, supprimer et annuler la suppression ; tirer de la réserve,
+renvoyer en réserve ; marquer ou retirer la priorité. Hors périmètre :
+Demain, l'édition des récurrentes, les archives, les statistiques, le
+glisser-déposer, renommer, figer, supprimer depuis la réserve (`core` n'en
+a pas l'annulation), et tout réglage autre que le dossier de données. Les
+tâches issues de Demain ou d'une récurrente s'affichent dans la journée
+comme les autres : seules leurs vues manquent.
+
+**Une liste figée** sur le bureau l'est aussi sur le téléphone, qui ne peut
+ni figer ni défiger : l'ajout et le tirage y sont refusés (§2.1 point 3),
+le reste demeure.
+
+**Le dossier.** Le compagnon lit et écrit `data.json` dans un vrai dossier
+local du téléphone, choisi par l'utilisateur, qu'un outil tiers garde
+synchronisé avec les autres appareils. Rature ne nomme aucun outil et ne
+parle à aucun : pas de réseau, pas de compte (§2.9). Le compagnon ne crée
+jamais ce dossier et ne change jamais ses droits ; comme le bureau, il y
+crée `archive/` au besoin. Il n'a pas de dossier par défaut : tant
+qu'aucun dossier n'est choisi, il n'affiche aucune donnée et n'écrit rien.
+Le choix du dossier reste dans le stockage privé de l'application, jamais
+dans le dossier synchronisé.
+
+**L'accès.** Android ne donne un vrai chemin vers un dossier écrit par une
+autre application qu'avec la permission « Accès à tous les fichiers »
+(`MANAGE_EXTERNAL_STORAGE`). Le compagnon la demande au premier lancement
+et ne fait rien sans elle. Elle n'existe que depuis Android 11 : c'est la
+version minimale du compagnon, qui ne s'installe pas sur une version plus
+ancienne. Avec un vrai chemin, l'écriture atomique (§2.9, ADR 0003) doit
+rester celle du bureau : à valider sur le téléphone, voir les limites
+ci-dessous. Conséquence acceptée : pas de Play Store, distribution par APK
+seulement.
+
+**La copie privée** (§2.9, ADR 0010) vit dans le stockage privé de
+l'application, jamais dans le dossier synchronisé.
+
+**Relecture.** Toutes les 5 secondes tant que l'application est au premier
+plan, et à chaque retour au premier plan. Rien en arrière-plan. Un fichier
+illisible ou disparu a les mêmes 30 secondes de patience que sur le bureau
+(§3.1) ; un geste et le retour au premier plan n'attendent pas.
+
+**Passage du jour.** Comme sur le bureau : en mémoire à 04:00 ou à la
+première relecture qui suit, écrit avec l'écriture suivante, le premier
+geste ou une fusion qui a quelque chose à écrire (§2.5, §2.9). Ce n'est
+pas une option : un appareil qui ne passerait pas le jour rendrait aux
+autres la liste de la veille.
+
+**Pas de journée vide depuis le téléphone.** Les sorties de §3.6
+(repartir d'une journée vide, mettre un fichier de côté, écrire les
+données de l'appareil) n'existent pas sur le compagnon : devant un fichier
+illisible, disparu, ou un dossier inaccessible, il n'écrit rien, le dit,
+et propose de réessayer ou de choisir un autre dossier. Les données
+naissent sur le bureau ; le téléphone attend qu'elles arrivent.
+
+**Version.** Un fichier écrit par une version plus récente n'est jamais
+ouvert ni écrit (§2.9) : le compagnon le dit et attend sa mise à jour. Le
+compagnon et le bureau se mettent à jour ensemble quand le format change.
+Le compagnon ne se ferme pas de lui-même comme le bureau en §3.6
+(situations 1 et 4) : il garde le message à l'écran, sans rien écrire.
+
+**Langue.** Comme le bureau : interface en anglais, toute chaîne visible
+par `_()`, même domaine gettext, mêmes catalogues. La langue suit celle du
+téléphone.
+
+**Limites connues.**
+
+- La date longue prend ses noms de jour et de mois dans la locale du
+  système (§3.8). Si Android ne fournit pas celle de la langue de
+  l'interface, ils restent en anglais et la date garde son motif source,
+  comme sur un bureau où cette locale n'est pas installée. À constater sur
+  le téléphone
+- Rien n'a été essayé sur Android quand cette section a été écrite
+  (ADR 0011). Dans le dossier synchronisé, `core` compte sur trois appels :
+  `os.replace` à chaque écriture, `fsync` du dossier ensuite, et `os.link`
+  pour la sauvegarde avant migration (§2.7.10), que le téléphone
+  rencontrera au prochain changement de format. Le stockage partagé
+  d'Android peut en refuser un, les liens physiques d'abord. Un refus se
+  verrait : bandeau d'échec d'écriture (§3.6 situation 3) ou message
+  bloquant (situation 4), jamais une perte silencieuse. À valider sur le
+  téléphone avant la semaine d'usage réel
+- Ce qu'une session ne peut pas vérifier : l'application sur un vrai
+  téléphone, la permission, l'outil de synchronisation. Contrôle humain,
+  comme le rendu (`CLAUDE.md` §6)
+
 ---
 
 ## 3. Spécification d'interface
@@ -1584,8 +1684,12 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Bouton de fermeture de bannière | `Dismiss` |
 | Alerte version future | `This file was saved by a newer version of Rature.`, `Opening it could overwrite data. Update Rature to open this file: %s`, `Quit` |
 | Alerte dossier de données inutilisable | `Rature could not use its data folder.`, `Check that this folder can be read and written, and that the disk is not full: %s`, `Quit` au démarrage, `Close` en cours d'exécution |
-| Format de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `%A %-d %B` |
-| Format de la date avec année (barre latérale de la fenêtre d'archives) | `%-d %B %Y` |
+| Motif de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `{weekday} {day} {month}` |
+| Motif de la date avec année (barre latérale de la fenêtre d'archives) | `{day} {month} {year}` |
+| Compagnon Android (§3.18), écran de permission | `Rature needs access to your files.`, `Its data lives in a folder that your sync tool keeps up to date. Allow "All files access" for Rature.`, `Allow Access` |
+| Compagnon Android (§3.18), écran du dossier | `Choose the data folder`, `The folder that your sync tool keeps in sync with your other devices.`, `Folder path`, `Browse…`, et `Use This Folder` du dialogue pour rejoindre |
+| Compagnon Android (§3.18), saisie du jour sur une liste figée | `The list is frozen.` |
+| Compagnon Android (§3.18), autre dossier refusé tant qu'un changement n'est pas écrit | `Rature stays on this folder until the changes are saved.` |
 
 Aucun de ces textes ne félicite, n'encourage, ne compte ni ne compare, §2.3.
 
@@ -1611,18 +1715,26 @@ bascules du formulaire, ne figurent pas dans cette liste : ils sont dérivés
 de la locale par `strftime` (§3.4), n'entrent jamais au catalogue et sont
 donc corrects dans toutes les langues sans traduction à écrire.
 
-**Date longue.** Son format `strftime` passe en revanche par le catalogue,
-avec un commentaire pour les traducteurs : `strftime` fournit les noms de
-jour et de mois, mais l'ordre et les mots de liaison varient d'une langue à
-l'autre (« jueves, 29 de octubre » en espagnol, `%A, %-d de %B`) ; le
-français utilise `%A %-d %B`, sans zéro initial (« jeudi 5 novembre »). Ajouté au
-chantier 8.4. Un seul format, partagé par toutes les dates longues ; la
+**Date longue.** Son motif passe en revanche par le catalogue, avec un
+commentaire pour les traducteurs : `strftime` fournit les noms de jour et
+de mois, mais l'ordre et les mots de liaison varient d'une langue à
+l'autre (« jueves, 29 de octubre » en espagnol,
+`{weekday}, {day} de {month}`) ; le français utilise
+`{weekday} {day} {month}`, sans zéro initial (« jeudi 5 novembre »). Ajouté
+au chantier 8.4. Un seul motif, partagé par toutes les dates longues ; la
 barre latérale des archives a le sien, avec l'année et sans le jour de la
 semaine (« 5 de octubre de 2026 »). Si la
-locale de la langue de l'interface n'est pas installée, le format du
+locale de la langue de l'interface n'est pas installée, le motif du
 catalogue n'est pas appliqué : les noms resteraient dans une autre langue
-(« Thursday, 29 de October »). La date garde alors le format source, sans
+(« Thursday, 29 de October »). La date garde alors le motif source, sans
 mots de liaison, dans une seule langue.
+
+Depuis le chantier 11 (ADR 0011), le motif nomme ses parties entre
+accolades (`{weekday}`, `{day}`, `{month}`, `{year}`) au lieu de porter des
+codes `strftime` : le code du jour sans zéro initial, `%-d`, est une
+extension hors des normes C et POSIX, que rien ne garantit ailleurs que
+sur le bureau. Le texte affiché sur le bureau est le même, dans les six
+langues ; des tests le comparent à l'ancien format, jour par jour.
 
 **Cohérence de langue.** Les noms de jours et les dates longues (titre de la
 vue Jour, de la fenêtre d'archives, colonne Day des Statistiques) suivent la
@@ -2117,3 +2229,114 @@ liste d'exclusions de pCloud, à régler sur chaque machine.
 indicateur d'appareil connecté, ni date de dernière synchronisation, ni
 résolution de conflit, ni trace de fusion, ni copie privée visible : Rature ne sait pas ce que fait l'outil de
 synchronisation et ne prétend pas le savoir.
+
+---
+
+### 3.18 Compagnon Android
+
+Ajoutée au chantier 11, règles produit en §2.10, décisions dans
+l'ADR 0011. L'interface est écrite avec Flet ; la logique de chaque écran
+vit dans un module de présentation sans import de Flet, testé comme
+`core`, et la vue reste mince (ADR 0002, ADR 0011). §2.3 s'applique en
+entier : ni compteur, ni félicitation, ni confirmation avant une
+suppression.
+
+**Un écran à la fois**, dans cet ordre de priorité :
+
+1. **Permission.** Sans « Accès à tous les fichiers » : un titre, une
+   phrase, un bouton `Allow Access` qui ouvre l'écran de la permission
+   d'Android. Au retour au premier plan, l'état est relu : accordée, le
+   compagnon passe à la suite sans autre geste
+2. **Dossier.** Sans dossier choisi, ou à la demande (`Data Folder…`,
+   ci-dessous) : un champ qui porte le chemin, `Browse…` qui ouvre le
+   sélecteur de dossier du système et remplit le champ, `Use This Folder`
+   qui ouvre ce dossier. Le champ se saisit aussi à la main : le sélecteur
+   ne rend pas toujours un vrai chemin. Choisir un dossier vaut un
+   démarrage sur ce dossier (§2.9) : rien n'y est écrit, sauf ce qu'un
+   démarrage écrit lui-même, la fusion de la copie privée si elle diffère
+   du fichier et la sauvegarde avant migration (§2.7.10). Le choix est
+   retenu même quand le dossier ne s'ouvre pas : le message bloquant
+   prend alors la suite, le temps que l'outil de synchronisation apporte
+   les données. Un champ vide ne choisit rien ; un chemin qui n'est pas
+   absolu, ou que le système refuse, vaut un dossier inaccessible.
+   `Use This Folder` sur le dossier déjà ouvert ramène aux vues sans rien
+   relancer ; derrière un message bloquant, il vaut `Try Again`. Le
+   dossier déjà ouvert se reconnaît par son identité, pas par le texte du
+   chemin : Android atteint le stockage partagé par plusieurs chemins.
+   Ce qu'une écriture ratée a laissé en mémoire n'est jamais abandonné :
+   tant que le bandeau d'échec d'écriture est affiché, un autre dossier,
+   ou un chemin mal saisi, est refusé, le compagnon revient aux vues du
+   dossier ouvert et le dit d'un message bref (ci-dessous). Fermer
+   l'application reste le seul moyen de renoncer à ce changement
+3. **Message bloquant.** Les situations 1, 2 et 4 de §3.6, avec leurs
+   titres et leurs détails, et deux boutons : `Try Again`, qui relit sans
+   rien écrire, et `Choose a Folder…`. Aucune sortie qui écrit, et pas de
+   fermeture de l'application (§2.10). Au retour au premier plan, le
+   compagnon réessaie de lui-même, comme `Try Again` ; la relecture des
+   5 secondes, elle, ne tourne pas derrière ce message
+4. **Les vues.** Une barre de navigation en bas, `Day` et `Reserve`
+
+**En-tête des vues.** Le titre, puis à droite un menu (`Main menu`) dont la
+seule entrée est `Data Folder…` : elle ramène à l'écran du dossier, qui
+porte le chemin courant. C'est le seul réglage du compagnon (§2.10).
+
+**Vue Jour.** En tête, la date longue de la journée (§3.8) et, avant le
+menu, le bouton `Undo delete`, insensible quand rien n'est annulable sur
+cet appareil (§3.2). Au centre, les deux blocs de §3.2 dans l'ordre de
+`Session.view()` : rayées au-dessus, en cours en dessous, un bloc vide
+n'est pas affiché. En pied, la zone de saisie `Add a task…`.
+
+Une ligne : le numéro (`task.num`, jamais recalculé), le texte, barré si
+la tâche est rayée, l'icône de priorité si elle est prioritaire, le bouton
+qui raye ou déraye, puis le menu de ligne, avec les textes du bureau
+(`Priority`, `Strike through`, `Undo the strike`, `More options`).
+Supprimer n'est jamais un bouton de ligne (§2.2, §3.2) : c'est la
+dernière entrée du menu, après `Mark as priority` ou `Remove priority` et
+`Send back to the reserve`.
+Cette dernière n'existe que là où §3.2 l'autorise : tâche en cours, non
+issue d'une récurrente. Sur le bureau c'est un bouton de ligne ; sur un
+écran de téléphone, la ligne ne garde qu'un bouton, celui qui raye.
+
+Ajouter : la touche d'envoi du clavier ajoute, la zone se vide et garde le
+focus (§3.2). Un texte vide n'ajoute rien. Un ajout dont l'écriture
+échoue est dans la liste, derrière le bandeau (§3.6 situation 3) : la
+zone se vide aussi, sinon un second appui l'ajouterait deux fois. La
+règle vaut pour la zone de la Réserve. Sur une liste figée, la zone
+est insensible et son texte d'invite devient `The list is frozen.` : le
+compagnon n'a pas de bouton de verrou pour le dire.
+
+**Vue Réserve.** En tête, le titre `Reserve` et le menu. La liste de la
+réserve dans son ordre, sans date (§3.3).
+Une ligne : le texte, l'icône de priorité, le bouton `Send to the day`,
+insensible quand la liste du jour est figée, puis le menu de ligne :
+`Mark as priority` ou `Remove priority`. En pied, la zone de saisie
+`Add to the reserve…`. Pas de suppression depuis la réserve (§2.10), donc
+pas de bouton `Undo delete` dans cette vue. Chaque vue a sa propre zone de
+saisie : ce qui est tapé dans l'une y reste pendant que l'autre est à
+l'écran.
+
+**Vues vides.** `The list is empty.` et `The reserve is empty.`, sans
+icône ; la zone de saisie reste utilisable.
+
+**Messages non bloquants.** Les textes de §3.8 :
+
+- échec d'écriture (§3.6 situation 3) : `Changes could not be saved to
+  disk.`, un bandeau affiché tant que la dernière écriture a échoué
+- geste refusé sur des données changées ailleurs (§2.9) : `This task
+  changed on another device.`, un message bref
+- nouveau jour passé pendant que l'application est ouverte : `A new day
+  has started.`, un message bref, là où le bureau a une bannière à fermer
+- autre dossier refusé tant qu'un changement n'est pas écrit (écran 2) :
+  `Rature stays on this folder until the changes are saved.`, un message
+  bref
+
+Un seul message bref à la fois : le plus récent remplace le précédent. Le
+bandeau d'échec d'écriture ne dépend pas d'eux.
+
+**Ce que le compagnon ne contient pas.** Ni état de synchronisation, ni
+date de dernière synchronisation (§3.17) ; ni bannière de copies de
+conflit, que le bureau montre ; ni Demain, ni récurrentes, ni archives, ni
+statistiques, ni réglage autre que le dossier (§2.10).
+
+**Textes.** Ceux de §3.8, qui liste aussi les chaînes propres au
+compagnon.

@@ -652,23 +652,25 @@ msgstr "Deshacer la última eliminación"
 msgid "Cancel an edit"
 msgstr "Cancelar una edición"
 
-#. Translators: a strftime format for a long date with its weekday,
-#. e.g. "Thursday 5 November". %A is the weekday, %-d the day of the
-#. month without a leading zero, %B the month; the names come out in
-#. your language. Reorder them and add words as your language needs.
-#. Do not translate the codes themselves.
-#: src/rature/core/dates.py:47
-msgid "%A %-d %B"
-msgstr "%A, %-d de %B"
+#. Translators: the pattern of a long date with its weekday, e.g.
+#. "Thursday 5 November". {weekday} is the name of the day, {day} the
+#. day of the month without a leading zero, {month} the name of the
+#. month; the names come out in your language. Reorder them and add
+#. words as your language needs. Do not translate the names in braces.
+#: src/rature/core/dates.py:64
+#, python-brace-format
+msgid "{weekday} {day} {month}"
+msgstr "{weekday}, {day} de {month}"
 
-#. Translators: a strftime format for a date with its year, e.g.
-#. "5 November 2026", in the Archives sidebar. %-d is the day of the
-#. month without a leading zero, %B the month, %Y the year. Reorder
-#. them and add words as your language needs. Do not translate the
-#. codes themselves.
-#: src/rature/core/dates.py:57
-msgid "%-d %B %Y"
-msgstr "%-d de %B de %Y"
+#. Translators: the pattern of a date with its year, e.g.
+#. "5 November 2026", in the Archives sidebar. {day} is the day of the
+#. month without a leading zero, {month} the name of the month, {year}
+#. the year. Reorder them and add words as your language needs. Do not
+#. translate the names in braces.
+#: src/rature/core/dates.py:76
+#, python-brace-format
+msgid "{day} {month} {year}"
+msgstr "{day} de {month} de {year}"
 
 #: src/rature/ui/application.py:135
 msgid "This file was saved by a newer version of Rature."
@@ -907,3 +909,45 @@ msgstr "Carpeta de datos"
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "Rature guarda sus datos en: %s"
+
+#: android/src/rature_android/view.py
+msgid "Folder path"
+msgstr "Ruta de la carpeta"
+
+#: android/src/rature_android/view.py
+msgid "Choose the data folder"
+msgstr "Elegir la carpeta de datos"
+
+#: android/src/rature_android/view.py
+msgid "The folder that your sync tool keeps in sync with your other devices."
+msgstr ""
+"La carpeta que su herramienta de sincronización mantiene sincronizada con "
+"sus otros dispositivos."
+
+#: android/src/rature_android/view.py
+msgid "Browse…"
+msgstr "Examinar…"
+
+#: android/src/rature_android/view.py
+msgid "Rature needs access to your files."
+msgstr "Rature necesita acceder a sus archivos."
+
+#: android/src/rature_android/view.py
+msgid ""
+"Its data lives in a folder that your sync tool keeps up to date. Allow \"All "
+"files access\" for Rature."
+msgstr ""
+"Sus datos están en una carpeta que su herramienta de sincronización mantiene "
+"al día. Permita el «Acceso a todos los archivos» para Rature."
+
+#: android/src/rature_android/view.py
+msgid "Allow Access"
+msgstr "Permitir el acceso"
+
+#: android/src/rature_android/day.py
+msgid "The list is frozen."
+msgstr "La lista está congelada."
+
+#: android/src/rature_android/companion.py
+msgid "Rature stays on this folder until the changes are saved."
+msgstr "Rature permanece en esta carpeta hasta que se guarden los cambios."
