@@ -8,9 +8,11 @@ le fichier est retiré.
 
 ## 1. Reprise
 
-- A1 à A7 sont FAITES : la file de la fiche est finie. Reste ce que
-  seul VertOurs peut faire : le test sur le téléphone et la validation
-  des décisions 1 à 44 (section 4, « Fin de session »)
+- A1 à A7 sont FAITES : la file de la fiche est finie. La branche
+  entière a été relue le 5 décembre 2026 et ses corrections sont faites
+  (section 2, « Relecture de la branche entière »). Reste ce que seul
+  VertOurs peut faire : le test sur le téléphone et la validation des
+  décisions 1 à 46 (section 4, « Fin de session »)
 - Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
   `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
   vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
@@ -334,7 +336,9 @@ trois règles) :
     comme sur le bureau, alors que la tâche est déjà dans la liste à
     l'écran (`App` n'annule pas un geste dont l'écriture échoue). Un
     second appui sur Entrée l'ajouterait deux fois. Option écartée :
-    vider la saisie, qui s'écarterait du bureau
+    vider la saisie, qui s'écarterait du bureau. **Renversée par
+    VertOurs le 5 décembre 2026** (relecture de la branche) : le
+    compagnon vide la saisie, le bureau est suivi dans l'issue #248
 18. **Une tâche rayée n'a pas de bouton** dans cette tranche : dérayer
     arrive en A6
 19. **`flet[cli]`** (l'outil `flet build`) est déclaré dans un groupe
@@ -625,7 +629,9 @@ trois règles) :
 28. **Changer de dossier pendant que le bandeau d'échec d'écriture est
     affiché abandonne ce qui n'était pas écrit.** Le bandeau l'a dit : ce
     n'est pas une perte silencieuse. Option écartée : refuser de changer
-    de dossier tant que le bandeau est là
+    de dossier tant que le bandeau est là. **Renversée par VertOurs le
+    5 décembre 2026** (relecture de la branche) : le changement est
+    refusé tant que le bandeau est là
 29. **Un chemin qui n'est pas absolu vaut un dossier inaccessible**, sans
     toucher au disque, comme un chemin que le système refuse.
     **`Use This Folder` sur le dossier déjà ouvert** ramène aux vues sans
@@ -923,6 +929,78 @@ trois règles) :
     Changer d'image tient en une ligne du workflow, si VertOurs préfère
     le minimum ou la cible
 
+### Relecture de la branche entière (5 décembre 2026)
+
+Demandée par VertOurs, présent. Trois relecteurs indépendants, en lecture
+seule : le bureau et les documents ; le code du compagnon ; la CI,
+l'historique et ce journal. Chaque remarque retenue a été revérifiée dans
+le code. Aucun bloquant. VertOurs a validé le même jour les trois
+recommandations et le plan de commits ci-dessous.
+
+- **Comportement du compagnon** :
+  - changer de dossier perdait sans rien dire un changement non écrit :
+    dossier comparé par le texte du chemin, données en mémoire jetées
+    avant l'ouverture du nouveau dossier. Le dossier ouvert se reconnaît
+    maintenant par son identité, comme sur le bureau, et un autre
+    dossier est refusé, avec un message bref, tant que le bandeau
+    d'échec d'écriture est là (`12ab1c6`, §3.18, une chaîne nouvelle
+    dans les six catalogues, à relire par VertOurs). Garder les données
+    de l'ancien dossier pendant l'ouverture du nouveau, troisième volet
+    de la recommandation, n'a plus d'objet : le refus couvre tous les cas
+    où quelque chose n'est pas écrit
+  - un passage en arrière-plan reçu pendant qu'Android répondait sur la
+    permission était effacé par le retour au premier plan : le dernier
+    état reçu fait foi (`323a904`)
+  - un ajout dont l'écriture échoue ne vidait pas la zone de saisie, d'où
+    un doublon au second appui : la zone se vide dès que la tâche est
+    dans la liste (`52f25eb`, §3.18 ; le bureau, inchangé, est suivi
+    dans l'issue #248)
+  - aucun journal technique n'était configuré : un gestionnaire sur
+    stderr, au format du bureau, pour `core` et le compagnon
+    (`df60ec0`, `rature_android/logging_setup.py`)
+- **Tests** : la reprise de la relecture au retour au premier plan est
+  prouvée (`9a437ad`) ; les contrôles gardés d'un affichage à l'autre
+  sont comparés par identité (`5d36e17`) ; seules les deux dépendances de
+  la fiche passent (`c937ff5`). Chaque test nouveau a été vu rouge
+  sur le défaut qu'il garde. Tests existants modifiés, parce que le
+  comportement change sur décision de VertOurs : ceux qui figeaient
+  l'abandon au changement de dossier et le texte gardé après un échec
+  d'écriture
+- **CI** : la liste exacte des permissions de l'APK est comparée
+  (`77f4d93`), et les catalogues sont cherchés dans l'APK lui-même, pas
+  dans le dossier où la construction le prépare (`aae79f2`)
+- **Documents** : `docs/ARCHITECTURE.md` ne dit plus « No mobile
+  client » (`e904685`) ; phrase française de l'écran du dossier
+  (`559bb9c`) ; trois inexactitudes de ce journal (`fae8606`)
+- **Historique**, non réécrit car déjà poussé : `631de64` laisse la
+  suite du compagnon rouge jusqu'à `81c4a34` ; `fc4253d` a tenu une
+  machine 40 minutes sur une attente sans limite ; trois sujets
+  contiennent « and » (`3bf361a`, `b4e9797`, `631de64`). Un squash à la
+  fusion l'efface, si son message est réécrit
+- **Non vérifié** : le nom de l'actif `app.zip` dans l'APK, pris dans le
+  code de flet-cli et essayé sur une archive factice ; la CI le dira
+
+**DÉCISIONS À VALIDER**
+
+45. **Après un refus de changer de dossier, le compagnon revient aux
+    vues du dossier ouvert**, bandeau et message bref à l'écran. Tant
+    que l'écriture échoue, fermer l'application est le seul moyen de
+    renoncer au changement et de choisir un autre dossier. Option
+    écartée : rester sur l'écran du dossier, d'où rien ne ramène aux
+    vues sans ressaisir l'ancien chemin (décision 35)
+46. **Le journal technique va sur stderr**, que Flet garde dans un
+    fichier `console.log` du cache de l'application : illisible sur un
+    téléphone sans `adb`. Option écartée : un fichier dans le dossier
+    synchronisé, où le compagnon n'écrit que `data.json`
+
+**À faire par VertOurs avant la fusion**
+
+- `CLAUDE.md`, que l'agent ne modifie pas : la ligne « Périmètre :
+  application de bureau, PC uniquement », la règle 6 sans `flet` ni
+  `flet-permission-handler`, la liste des ADR sans le 0011
+- Les trois renvois de `STATE.md` vers ce journal, à retirer avec lui,
+  et son entrée du chantier 11 à condenser
+
 ### Ce qui n'a pas pu être testé
 
 La checklist du test manuel, complétée d'étape en étape, est dans la
@@ -950,6 +1028,28 @@ Rien de codé (règle 9 de `CLAUDE.md`).
   (aucun job n'y pousse) ; à faire du même geste dans `ci.yml`, protégé
 - Faire attendre au test de fumée que le champ porte le chemin saisi,
   une fois vu ce que `uiautomator dump` montre d'un champ rempli
+- De la relecture du 5 décembre 2026, détails non traités :
+  - un gel reçu pendant la saisie laisse un texte ineffaçable dans la
+    zone, et rien ne dit alors que la liste est figée
+  - tout état autre que « resume » vaut arrière-plan (décision 31) : en
+    écran partagé, l'application visible ne relit plus
+  - une écriture de geste ratée n'est retentée que par le geste suivant,
+    sur le bureau aussi : à dire dans les limites de §2.10, ou à changer
+    dans `core`
+  - `view.py` est exclu de la couverture alors que ses tests le couvrent
+    à 99 % : lever l'exclusion
+  - mypy ne lit pas les tests du compagnon (8 erreurs)
+  - code sans usage : `VERSION` de `settings.py`, le retour de
+    `use_folder`
+  - `timeout-minutes` sur le job `companion` ; `actions/download-artifact`,
+    déjà épinglée dans `release.yml`, à la place de `gh run download`
+  - références de ligne des `.po` décalées d'une ligne pour `dates.py`,
+    absentes pour le compagnon : `rature-update-po` les remet d'aplomb
+  - `core/storage.py` dit que chaque fonction se replie sur le dossier
+    XDG : deux n'ont pas de repli
+  - un moyen de sortir `console.log` du téléphone (décision 46)
+  - cache de construction, et verrou des dépendances transitives de
+    Flet, avant un APK signé
 
 ## 4. Fin de session
 
@@ -966,7 +1066,8 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
    l'écriture dans le dossier synchronisé, l'outil de synchro. Le test
    de fumée prouve seulement que l'APK démarre sur un émulateur et lit
    un vrai `data.json`
-3. **À valider** : les décisions 1 à 44 de la section 2. Celles qui
+3. **À valider** : les décisions 1 à 46 de la section 2 (17 et 28
+   tranchées le 5 décembre 2026). Celles qui
    pèsent le plus : 1 (pas de journée vide depuis le téléphone), 2 (pas
    de suppression depuis la réserve), 6 (date en anglais si Android ne
    fournit pas la locale), 7 (Android 11 au minimum), 22 (un seul APK de
@@ -977,24 +1078,25 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
 4. **À relire** : les chaînes nouvelles du compagnon dans les six
    catalogues, le français d'abord (traductions à relire par VertOurs),
    et les textes ajoutés à `SPECIFICATION.md` §2.10 et §3.18
-5. **CI et version** : les deux workflows sont verts sur `f25211e`. Le
-   dernier commit qui touche au code est `8512c34`, juste avant ; les
-   commits suivants ne changent que des documents. Le job `ui` de `ci.yml` a échoué plusieurs fois
-   dans la journée sur `dl.flathub.org`, avant tout test : une relance
-   suffit en général (A5, A6). Version : la fin du chantier 11 donne
-   `3.0.0`, rien n'est publié avant. Avant la fusion, le contenu durable
-   de ce journal passe dans `STATE.md`, l'ADR 0011 ou la ROADMAP, et le
-   fichier est retiré
+5. **CI et version** : les deux workflows étaient verts sur `f25211e`,
+   à la fin de la session du 4 décembre (dernier commit de code :
+   `8512c34`). Les corrections de la relecture du 5 décembre viennent
+   après : lire la dernière exécution sur la PR. Le job `ui` de `ci.yml`
+   a échoué plusieurs fois le 4 décembre sur `dl.flathub.org`, avant
+   tout test : une relance suffit en général (A5, A6). Version : la fin
+   du chantier 11 donne `3.0.0`, rien n'est publié avant. Avant la
+   fusion, le contenu durable de ce journal passe dans `STATE.md`,
+   l'ADR 0011 ou la ROADMAP, et le fichier est retiré
 
 ### APK de test
 
-- Exécution verte du workflow « Android » sur `f25211e` :
-  <https://github.com/VertOurs/Rature/actions/runs/47408963423>, en bas
-  de page, artefact `rature-android-test-apk` (un zip de 65 Mo qui
-  contient `rature.apk` ; il faut être connecté à GitHub). Lien direct :
-  <https://github.com/VertOurs/Rature/actions/runs/47408963423/artifacts/15881143716>
-- Toutes les exécutions de la branche :
+- Prendre l'artefact `rature-android-test-apk` de la dernière exécution
+  verte du workflow « Android » sur la branche (un zip de 65 Mo qui
+  contient `rature.apk` ; il faut être connecté à GitHub) :
   <https://github.com/VertOurs/Rature/actions/workflows/android.yml?query=branch%3Afeat%2Fandroid-companion>.
+  La description de la PR donne le lien de la dernière exécution lue
+- L'exécution 47408963423, sur `f25211e`, date d'avant les corrections
+  de la relecture du 5 décembre 2026 : ne pas tester cet APK-là.
   Chaque exécution verte porte un APK équivalent, très probablement
   signé d'une autre clé de débogage (non vérifié, voir A4) : si Android
   refuse l'installation, désinstaller l'ancien d'abord
@@ -1051,6 +1153,9 @@ cela n'est vérifiable dans une session cloud.
       `open_app_settings`, voir A5)
 - [ ] Menu `Data Folder…` puis `Use This Folder` sans rien changer :
       retour à la liste. Dire si un bouton de retour manque (décision 35)
+- [ ] Menu `Data Folder…`, saisir le même dossier par un autre chemin
+      (`/sdcard/…` pour `/storage/emulated/0/…`), `Use This Folder` :
+      retour à la liste, rien n'est relancé
 - [ ] Rayer sur le téléphone : la tâche est rayée sur le bureau après la
       synchro, et l'inverse
 - [ ] Dérayer une tâche : elle redescend parmi les tâches en cours

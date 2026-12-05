@@ -38,7 +38,11 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   par `android/smoke.py`, qu'il démarre et affiche une tâche lue dans un
   vrai `data.json`. Reste le test sur le téléphone par VertOurs
   (checklist et lien vers l'APK dans le journal, « Fin de session »),
-  puis la validation des décisions du journal.
+  puis la validation des décisions du journal. La branche entière a
+  été relue le 5 décembre 2026, à la demande de VertOurs : aucun
+  bloquant, corrections faites (journal, « Relecture de la branche
+  entière »), dont un changement de dossier qui ne perd plus un
+  changement non écrit.
   Version : la fin du chantier donne `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
