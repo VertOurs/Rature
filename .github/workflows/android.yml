@@ -88,18 +88,26 @@ jobs:
             ls "build/python-app/locale/$lang/LC_MESSAGES/rature.mo"
           done
       # What the APK itself declares, not what pyproject.toml asked of the
-      # build: its identifier, Android 11 at least, "All files access".
+      # build: its identifier, Android 11 at least, and its permissions,
+      # all of them. "All files access" is the companion's; the two of the
+      # network and the receiver's come from Flet's template. A permission
+      # that a new version of Flet adds fails here, and is decided on.
       - name: The APK declares what the companion needs
         run: |
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
           "$aapt" dump badging build/apk/rature.apk > "$RUNNER_TEMP/badging.txt"
-          grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission)" \
-            "$RUNNER_TEMP/badging.txt"
+          grep -E "^(package|sdkVersion|targetSdkVersion)" "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='io.github.vertours.rature'" \
             "$RUNNER_TEMP/badging.txt"
           grep -E "^sdkVersion:'30'" "$RUNNER_TEMP/badging.txt"
-          grep -F "name='android.permission.MANAGE_EXTERNAL_STORAGE'" \
-            "$RUNNER_TEMP/badging.txt"
+          grep -E "^uses-permission" "$RUNNER_TEMP/badging.txt" | LC_ALL=C sort \
+            > "$RUNNER_TEMP/permissions.txt"
+          diff - "$RUNNER_TEMP/permissions.txt" <<'PERMISSIONS'
+          uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+          uses-permission: name='android.permission.INTERNET'
+          uses-permission: name='android.permission.MANAGE_EXTERNAL_STORAGE'
+          uses-permission: name='io.github.vertours.rature.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+          PERMISSIONS
       - name: Size of the APK
         run: ls -l build/apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
