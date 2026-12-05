@@ -106,9 +106,23 @@ def test_flet_is_pinned_to_one_exact_version() -> None:
         for requirement in requirements
         if requirement.startswith("flet") and "==" in requirement
     }
-    assert all(requirement.startswith("flet") for requirement in requirements)
     assert len(pins) == 1, requirements
     assert all("==" in requirement for requirement in requirements), requirements
+
+
+def test_the_companion_depends_on_flet_and_its_permission_handler_only() -> None:
+    # docs/adr/0011-android-companion.md: two dependencies, and no other
+    # without a decision. A name that merely starts with "flet" is another.
+    project = tomllib.loads((ANDROID / "pyproject.toml").read_text(encoding="utf-8"))
+    allowed = {"flet", "flet-permission-handler"}
+    for requirements in (
+        project["project"]["dependencies"],
+        project["dependency-groups"]["build"],
+    ):
+        names = {
+            requirement.split("==")[0].split("[")[0] for requirement in requirements
+        }
+        assert names == allowed, requirements
 
 
 def test_the_apk_asks_for_all_files_access_and_needs_android_11() -> None:
