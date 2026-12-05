@@ -492,7 +492,8 @@ def test_a_redraw_of_the_day_keeps_its_controls(
 
     view.show()
 
-    assert page.controls == [body], "the entry keeps its focus and the keyboard"
+    (kept,) = page.controls
+    assert kept is body, "the entry keeps its focus and the keyboard"
     assert page.appbar is bar
     assert _shown(page) == [
         *DAY_HEADER,
@@ -834,7 +835,8 @@ def test_the_navigation_bar_leads_to_the_reserve_and_back(
     _go_to(view, "Reserve")
 
     assert _shown(page) == EMPTY_RESERVE, "no Undo delete: nothing is deleted here"
-    assert page.controls == [body]
+    (kept,) = page.controls
+    assert kept is body, "the same control, not one built alike"
 
     _go_to(view, "Day")
 
@@ -1127,7 +1129,8 @@ def test_a_change_made_elsewhere_shows_without_a_gesture_and_keeps_the_entry(
         "Add a task…",
         *TABS,
     ]
-    assert page.controls == [body]
+    (kept,) = page.controls
+    assert kept is body, "the same control, not one built alike"
     assert view._day_entry.value == "half a senten"
 
 
