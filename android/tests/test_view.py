@@ -1149,6 +1149,11 @@ def test_nothing_is_read_while_the_application_is_behind_another(
 
     assert "from the desktop" in _shown(page)
 
+    other_device(folder, tmp_path).add("a second one")
+    view._tick()
+
+    assert "a second one" in _shown(page), "the re-read goes on after the return"
+
 
 def test_a_file_unreadable_for_too_long_shows_the_blocking_message_by_itself(
     page: _Page, picker: _Picker, private: Path, folder: Path

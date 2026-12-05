@@ -729,6 +729,18 @@ def test_nothing_is_read_behind_another_application(
     assert not companion.poll()
 
 
+def test_the_poll_reads_again_once_back_in_the_foreground(
+    companion: Companion, folder: Path, tmp_path: Path
+) -> None:
+    companion.pause()
+    companion.resume()
+    other_device(folder, tmp_path).add("from the desktop")
+
+    assert companion.poll(), "the re-read of every 5 seconds goes on"
+
+    assert _texts(companion) == ["from the desktop"]
+
+
 @pytest.mark.parametrize("screen", [Screen.PERMISSION, Screen.FOLDER, Screen.BLOCKED])
 def test_the_poll_reads_nothing_behind_another_screen(
     companion: Companion,
