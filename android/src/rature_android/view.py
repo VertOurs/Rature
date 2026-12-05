@@ -58,6 +58,8 @@ class CompanionView:
         # None where "All files access" does not exist: anywhere but Android.
         self._permission = permission
         self._shown: Screen | None = None
+        # The last state Android gave: on screen, or behind something.
+        self._in_front = True
         # The views keep their controls from one redraw to the next, and
         # only what they hold changes: an entry keeps its text, its focus
         # and the keyboard. Each view has its own entry.
@@ -420,17 +422,22 @@ class CompanionView:
         self.show()
 
     async def _on_lifecycle(self, event: ft.AppLifecycleStateChangeEvent) -> None:
-        if event.state is ft.AppLifecycleState.RESUME:
-            try:
-                await self._read_access()
-            finally:
-                # An access that cannot be read stands as it stood: the
-                # data is read again all the same (§2.10).
-                self._companion.resume()
-                self.show()
-        else:
+        self._in_front = event.state is ft.AppLifecycleState.RESUME
+        if not self._in_front:
             # On its way out or behind another application (§2.10).
             self._companion.pause()
+            return
+        try:
+            await self._read_access()
+        finally:
+            # An access that cannot be read stands as it stood: the data
+            # is read again all the same (§2.10). Unless the application
+            # left while Android answered: each change of state runs in
+            # its own task, and the last one to arrive is the one that
+            # stands.
+            if self._in_front:
+                self._companion.resume()
+                self.show()
 
     def _on_choose_folder(self) -> None:
         self._companion.choose_folder()

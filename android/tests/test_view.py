@@ -320,6 +320,45 @@ def test_an_access_that_cannot_be_read_does_not_keep_the_data_from_being_read(
     assert "from the desktop" in _shown(page)
 
 
+def test_an_application_that_leaves_while_android_answers_stays_paused(
+    page: _Page,
+    private: Path,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Flet runs each change of state in its own task: they can cross."""
+    settings.write_folder(private, folder)
+    permission = _Permission(PermissionStatus.GRANTED)
+    view = _on_android(page, private, permission)
+    handler = page.on_app_lifecycle_state_change
+
+    async def back_then_away() -> None:
+        answer = asyncio.Event()
+
+        async def slow(_permission: Permission) -> PermissionStatus | None:
+            await answer.wait()
+            return PermissionStatus.GRANTED
+
+        monkeypatch.setattr(permission, "get_status", slow)
+        back = SimpleNamespace(state=ft.AppLifecycleState.RESUME)
+        away = SimpleNamespace(state=ft.AppLifecycleState.PAUSE)
+        returning = asyncio.create_task(handler(back))  # type: ignore[operator]
+        await asyncio.sleep(0)
+        await handler(away)  # type: ignore[operator]
+        answer.set()
+        await returning
+
+    asyncio.run(back_then_away())
+    other_device(folder, tmp_path).add("from the desktop")
+    updates = page.updates
+
+    view._tick()
+
+    assert page.updates == updates, "nothing is read behind another application"
+    assert "from the desktop" not in _shown(page)
+
+
 def test_leaving_the_foreground_redraws_nothing(page: _Page, private: Path) -> None:
     _on_android(page, private, _Permission(PermissionStatus.GRANTED))
     updates = page.updates
