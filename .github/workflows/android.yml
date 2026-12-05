@@ -79,13 +79,20 @@ jobs:
       # Android SDK. Without a keystore, the release APK is signed with the
       # debug key.
       - run: flet build apk --yes --verbose
-      # Git ignores what stage.py copies: check that the build took it.
-      - name: The build packaged core and the catalogues
+      # Git ignores what stage.py copies: check that the build took it,
+      # in the APK itself, where the application is one zipped asset, and
+      # not in the folder where the build prepared it.
+      - name: The APK holds core and the catalogues
         run: |
-          find build/python-app -maxdepth 2 | sort
-          ls build/python-app/rature/core/app.py*
+          unzip -q build/apk/rature.apk -d "$RUNNER_TEMP/apk-content"
+          app=$(find "$RUNNER_TEMP/apk-content" -name app.zip | head -n 1)
+          test -n "$app"
+          unzip -l "$app" > "$RUNNER_TEMP/app-content.txt"
+          grep -E ' (rature|rature_android|locale)/' "$RUNNER_TEMP/app-content.txt"
+          grep -E ' rature/core/app\.pyc?$' "$RUNNER_TEMP/app-content.txt"
           for lang in $(cat ../po/LINGUAS); do
-            ls "build/python-app/locale/$lang/LC_MESSAGES/rature.mo"
+            grep -E " locale/$lang/LC_MESSAGES/rature\.mo$" \
+              "$RUNNER_TEMP/app-content.txt"
           done
       # What the APK itself declares, not what pyproject.toml asked of the
       # build: its identifier, Android 11 at least, and its permissions,
