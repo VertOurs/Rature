@@ -596,7 +596,10 @@ Simplicity decisions, not to be revisited without a strong reason.
 - No network sync of its own: a tool that copies whole files, such as
   Syncthing, shares the data folder, and Rature only reads before it
   writes. See [`docs/adr/0009-sync-through-a-chosen-folder.md`](adr/0009-sync-through-a-chosen-folder.md)
-- No mobile client or external capture file. See
-  `docs/internal/ROADMAP.md`, "Repoussé volontairement"
-- No runtime dependency beyond the GNOME runtime and the Python standard
-  library. See `CLAUDE.md` §4 rule 6
+- No full mobile application and no external capture file: the Android
+  companion ([ADR 0011](adr/0011-android-companion.md)) stops at the Day
+  and Reserve views. See `docs/internal/ROADMAP.md`, "Repoussé
+  volontairement"
+- No runtime dependency of the desktop beyond the GNOME runtime and the
+  Python standard library. See `CLAUDE.md` §4 rule 6. The companion alone
+  depends on Flet, see ADR 0011, "New dependencies"
