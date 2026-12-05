@@ -47,7 +47,8 @@ class ReservePresenter:
     def add(self, text: str) -> bool:
         """Add an item at the end; whether the entry empties.
 
-        A text of spaces only adds nothing, and the entry keeps it. The
+        A text of spaces only adds nothing, and the entry keeps it; an
+        item whose write failed is in the list, and the entry empties. The
         reserve is not the day: a frozen list does not stop it.
         """
         text = text.strip()

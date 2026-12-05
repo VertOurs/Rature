@@ -757,6 +757,27 @@ def test_a_frozen_list_leaves_every_other_gesture_of_the_day(
     assert _texts(_rows(view)[0])[:3] == ["1", "call the plumber", "Priority"]
 
 
+def test_an_add_that_could_not_be_written_is_not_added_twice_by_a_second_press(
+    view: CompanionView,
+    page: _Page,
+    focused: list[ft.TextField],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    view.show()
+    monkeypatch.setattr(storage, "save", refuse)
+
+    _submit(view, "call the plumber")
+
+    assert view._day_entry.value == "", "emptied: the task is in the list"
+
+    asyncio.run(view._on_add())
+
+    assert _shown(page).count("call the plumber") == 1
+
+
 def test_a_failed_write_shows_the_banner_above_the_list_until_a_write_succeeds(
     view: CompanionView,
     page: _Page,
@@ -995,7 +1016,8 @@ def test_a_failed_write_shows_the_banner_in_the_reserve_too(
     _submit_to_reserve(view, "sort the photos")
 
     assert _shown(page)[3] == "Changes could not be saved to disk."
-    assert view._reserve_entry.value == "sort the photos", "kept: it was not written"
+    assert "sort the photos" in _shown(page)
+    assert view._reserve_entry.value == "", "emptied: the item is in the list"
 
 
 def test_the_other_screens_have_no_navigation_bar(

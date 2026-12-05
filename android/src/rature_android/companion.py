@@ -305,18 +305,23 @@ class Companion:
         return app.take_reloaded() or moved_on
 
     def perform(self, gesture: Callable[[App], object]) -> bool:
-        """Run one gesture; whether it was applied and written (§3.6).
+        """Run one gesture; whether it was applied (§3.6).
 
-        A gesture that fails is never silent: the banner, a brief message
-        or the blocking message says what happened.
+        Applied is not written: a gesture whose write fails is on screen
+        all the same, behind the banner. A gesture that fails is never
+        silent: the banner, a brief message or the blocking message says
+        what happened.
         """
         done = False
         try:
             gesture(self.app)
         except OSError:
             # The change stays in memory, behind the banner: App does not
-            # roll it back, and writes it again with the next gesture.
+            # roll it back, and writes it again with the next gesture. A
+            # read that fails never comes here: App raises it as a folder
+            # out of reach.
             _logger.warning("could not write to the data folder %s", self._data_dir)
+            done = True
         except _READ_FAILURES as error:
             self.blocked = self._read_failure(error)
         except GestureRefusedError:

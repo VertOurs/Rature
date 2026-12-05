@@ -294,7 +294,7 @@ def test_a_list_frozen_on_the_desktop_cannot_be_added_to(
     assert day.entry_hint == "The list is frozen."
 
 
-def test_an_add_that_could_not_be_written_stays_in_the_entry(
+def test_an_add_that_could_not_be_written_is_in_the_list_and_empties_the_entry(
     day: DayPresenter, companion: Companion, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(*_args: object, **_kwargs: object) -> str:
@@ -302,6 +302,7 @@ def test_an_add_that_could_not_be_written_stays_in_the_entry(
 
     monkeypatch.setattr(storage, "save", refuse)
 
-    assert not day.add("call the plumber")
+    assert day.add("call the plumber")
 
     assert companion.write_failed
+    assert [row.text for row in day.rows] == ["call the plumber"]

@@ -583,8 +583,9 @@ def test_a_write_that_fails_shows_the_banner_until_one_succeeds(
 ) -> None:
     with monkeypatch.context() as patch:
         patch.setattr(storage, "save", _refuse)
-        assert not companion.perform(lambda app: app.add("call the plumber"))
+        applied = companion.perform(lambda app: app.add("call the plumber"))
 
+    assert applied, "in the list, behind the banner"
     assert companion.write_failed
     assert _texts(companion) == ["call the plumber"]
 

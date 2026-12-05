@@ -56,7 +56,7 @@ def test_an_empty_text_adds_nothing_and_stays_in_the_entry(
     assert (folder / "data.json").read_bytes() == before, "nothing was written"
 
 
-def test_an_add_that_could_not_be_written_stays_in_the_entry(
+def test_an_add_that_could_not_be_written_is_in_the_list_and_empties_the_entry(
     reserve: ReservePresenter, companion: Companion, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(*_args: object, **_kwargs: object) -> str:
@@ -64,9 +64,10 @@ def test_an_add_that_could_not_be_written_stays_in_the_entry(
 
     monkeypatch.setattr(storage, "save", refuse)
 
-    assert not reserve.add("sort the photos")
+    assert reserve.add("sort the photos")
 
     assert companion.write_failed
+    assert [row.text for row in reserve.rows] == ["sort the photos"]
 
 
 def test_sending_to_the_day_writes_it_and_moves_the_item_with_its_priority(

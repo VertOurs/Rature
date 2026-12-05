@@ -81,7 +81,9 @@ class DayPresenter:
     def add(self, text: str) -> bool:
         """Add a task; whether the entry empties (§3.2).
 
-        A text of spaces only adds nothing, and the entry keeps it.
+        A text of spaces only adds nothing, and the entry keeps it. A task
+        whose write failed is in the list: the entry empties, or the next
+        press of the key would add it twice.
         """
         text = text.strip()
         if not text:

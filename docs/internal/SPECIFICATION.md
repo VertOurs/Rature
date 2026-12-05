@@ -2298,7 +2298,10 @@ issue d'une récurrente. Sur le bureau c'est un bouton de ligne ; sur un
 écran de téléphone, la ligne ne garde qu'un bouton, celui qui raye.
 
 Ajouter : la touche d'envoi du clavier ajoute, la zone se vide et garde le
-focus (§3.2). Un texte vide n'ajoute rien. Sur une liste figée, la zone
+focus (§3.2). Un texte vide n'ajoute rien. Un ajout dont l'écriture
+échoue est dans la liste, derrière le bandeau (§3.6 situation 3) : la
+zone se vide aussi, sinon un second appui l'ajouterait deux fois. La
+règle vaut pour la zone de la Réserve. Sur une liste figée, la zone
 est insensible et son texte d'invite devient `The list is frozen.` : le
 compagnon n'a pas de bouton de verrou pour le dire.
 
