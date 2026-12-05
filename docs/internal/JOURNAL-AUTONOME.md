@@ -844,9 +844,9 @@ trois règles) :
     premier coup (47408963407)
 - Documents : `docs/ARCHITECTURE.md`, `CONTRIBUTING.md`
 - Commits : `71209bd` (script et tests), `fc4253d` (job), `e0d6de2`,
-  `bc592ff`, `29116a7` (documents). `e0d6de2` et `bc592ff` portent
-  chacun un petit ajout hors de leur sujet (`-accel-check`,
-  `-list-avds`) : déjà poussés, ils restent tels quels
+  `bc592ff`, `29116a7` (documents). `bc592ff` porte un petit ajout hors
+  de son sujet (`-accel-check`, `-list-avds`) : déjà poussé, il reste
+  tel quel
 - **Relecture indépendante** (sous-agent, diff `36674d4..29116a7`) :
   aucun bloquant ; le test prouve ce que la fiche demande et ne peut pas
   passer à tort. Quatre points à corriger, tous traités :
@@ -977,9 +977,9 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
 4. **À relire** : les chaînes nouvelles du compagnon dans les six
    catalogues, le français d'abord (traductions à relire par VertOurs),
    et les textes ajoutés à `SPECIFICATION.md` §2.10 et §3.18
-5. **CI et version** : les deux workflows sont verts sur `f25211e`, le
-   dernier commit qui touche au code ; les commits suivants ne changent
-   que des documents. Le job `ui` de `ci.yml` a échoué plusieurs fois
+5. **CI et version** : les deux workflows sont verts sur `f25211e`. Le
+   dernier commit qui touche au code est `8512c34`, juste avant ; les
+   commits suivants ne changent que des documents. Le job `ui` de `ci.yml` a échoué plusieurs fois
    dans la journée sur `dl.flathub.org`, avant tout test : une relance
    suffit en général (A5, A6). Version : la fin du chantier 11 donne
    `3.0.0`, rien n'est publié avant. Avant la fusion, le contenu durable
@@ -995,9 +995,9 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
   <https://github.com/VertOurs/Rature/actions/runs/47408963423/artifacts/15881143716>
 - Toutes les exécutions de la branche :
   <https://github.com/VertOurs/Rature/actions/workflows/android.yml?query=branch%3Afeat%2Fandroid-companion>.
-  Chaque exécution verte porte un APK équivalent, mais signé d'une autre
-  clé de débogage : désinstaller l'ancien avant d'installer le nouveau
-  (A4)
+  Chaque exécution verte porte un APK équivalent, très probablement
+  signé d'une autre clé de débogage (non vérifié, voir A4) : si Android
+  refuse l'installation, désinstaller l'ancien d'abord
 - Il contient tout le périmètre du chantier : permission, choix du
   dossier, Jour et Réserve
 
@@ -1016,7 +1016,8 @@ cela n'est vérifiable dans une session cloud.
       zip de 65 Mo), en extraire `rature.apk`, l'installer (source
       inconnue autorisée), accorder « Accès à tous les fichiers ». Si un
       APK de test d'une exécution précédente est déjà installé, le
-      désinstaller d'abord (signature différente, voir A4)
+      désinstaller d'abord (signature très probablement différente, non
+      vérifié, voir A4)
 - [ ] Installer et régler l'outil de synchro (D2) : un dossier du
       téléphone en deux sens avec le dossier Filen de Rature, conflit
       réglé sur « le plus récent », exclusion de `.*.tmp`, exemption
