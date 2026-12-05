@@ -403,6 +403,33 @@ def test_the_menu_leads_to_the_folder_screen_which_carries_the_current_path(
     assert _shown(page) == EMPTY_DAY
 
 
+def test_another_folder_is_refused_with_a_message_while_a_change_is_not_written(
+    view: CompanionView,
+    page: _Page,
+    companion: Companion,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    asyncio.run(view.start())
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", refuse)
+        companion.perform(lambda app: app.add("call the plumber"))
+    _click(_button(page, "Data Folder…"))
+
+    view._path.value = str(tmp_path / "Elsewhere")
+    _click(_button(page, "Use This Folder"))
+
+    assert "Changes could not be saved to disk." in _shown(page)
+    assert "call the plumber" in _shown(page)
+    (snack_bar,) = page.dialogs
+    assert _texts(snack_bar) == [
+        "Rature stays on this folder until the changes are saved."
+    ]
+
+
 # The Day view.
 
 

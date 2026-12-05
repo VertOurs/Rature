@@ -1689,6 +1689,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Compagnon Android (§3.18), écran de permission | `Rature needs access to your files.`, `Its data lives in a folder that your sync tool keeps up to date. Allow "All files access" for Rature.`, `Allow Access` |
 | Compagnon Android (§3.18), écran du dossier | `Choose the data folder`, `The folder that your sync tool keeps in sync with your other devices.`, `Folder path`, `Browse…`, et `Use This Folder` du dialogue pour rejoindre |
 | Compagnon Android (§3.18), saisie du jour sur une liste figée | `The list is frozen.` |
+| Compagnon Android (§3.18), autre dossier refusé tant qu'un changement n'est pas écrit | `Rature stays on this folder until the changes are saved.` |
 
 Aucun de ces textes ne félicite, n'encourage, ne compte ni ne compare, §2.3.
 
@@ -2259,9 +2260,14 @@ suppression.
    les données. Un champ vide ne choisit rien ; un chemin qui n'est pas
    absolu, ou que le système refuse, vaut un dossier inaccessible.
    `Use This Folder` sur le dossier déjà ouvert ramène aux vues sans rien
-   relancer ; derrière un message bloquant, il vaut `Try Again` : ce
-   qu'une écriture ratée a laissé en mémoire n'est jamais abandonné pour
-   avoir rechoisi le même dossier
+   relancer ; derrière un message bloquant, il vaut `Try Again`. Le
+   dossier déjà ouvert se reconnaît par son identité, pas par le texte du
+   chemin : Android atteint le stockage partagé par plusieurs chemins.
+   Ce qu'une écriture ratée a laissé en mémoire n'est jamais abandonné :
+   tant que le bandeau d'échec d'écriture est affiché, un autre dossier,
+   ou un chemin mal saisi, est refusé, le compagnon revient aux vues du
+   dossier ouvert et le dit d'un message bref (ci-dessous). Fermer
+   l'application reste le seul moyen de renoncer à ce changement
 3. **Message bloquant.** Les situations 1, 2 et 4 de §3.6, avec leurs
    titres et leurs détails, et deux boutons : `Try Again`, qui relit sans
    rien écrire, et `Choose a Folder…`. Aucune sortie qui écrit, et pas de
@@ -2317,6 +2323,9 @@ icône ; la zone de saisie reste utilisable.
   changed on another device.`, un message bref
 - nouveau jour passé pendant que l'application est ouverte : `A new day
   has started.`, un message bref, là où le bureau a une bannière à fermer
+- autre dossier refusé tant qu'un changement n'est pas écrit (écran 2) :
+  `Rature stays on this folder until the changes are saved.`, un message
+  bref
 
 Un seul message bref à la fois : le plus récent remplace le précédent. Le
 bandeau d'échec d'écriture ne dépend pas d'eux.

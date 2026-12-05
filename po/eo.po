@@ -930,3 +930,7 @@ msgstr "Permesi aliron"
 #: android/src/rature_android/day.py
 msgid "The list is frozen."
 msgstr "La listo estas frostigita."
+
+#: android/src/rature_android/companion.py
+msgid "Rature stays on this folder until the changes are saved."
+msgstr "Rature restas en ĉi tiu dosierujo, ĝis la ŝanĝoj estos konservitaj."

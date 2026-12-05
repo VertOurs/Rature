@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import enum
 import logging
+import os
 from dataclasses import dataclass
 from datetime import date, datetime
 from gettext import gettext as _
@@ -46,6 +47,18 @@ _READ_FAILURES = (
     DataFolderUnreachableError,
     FutureVersionError,
 )
+
+
+def _same_folder(folder: Path, current: Path) -> bool:
+    # By identity, not by text, as on the desktop: Android reaches the
+    # shared storage by more than one path (/sdcard, /storage/emulated/0).
+    # A path the system cannot look up is not the folder that is open.
+    if folder == current:
+        return True
+    try:
+        return os.path.samefile(folder, current)
+    except (OSError, ValueError):
+        return False
 
 
 def device_clock() -> datetime:
@@ -160,18 +173,26 @@ class Companion:
         written there but what a start writes itself. The choice is kept
         even when the folder does not open: the blocking message offers to
         try again, once the sync tool has brought the data.
+
+        What a failed write left in memory is never abandoned (§3.18): the
+        open folder stays, whatever the path says, until it is written.
         """
         path = text.strip()
         if not path:
             return False
         folder = Path(path)
         self._choosing = False
-        if folder == self._folder and self._app is not None:
-            # The folder already open: nothing starts again, and what a
-            # failed write left in memory stays there (§3.6). Behind a
+        if self._app is not None and _same_folder(folder, self._data_dir):
+            # The folder already open: nothing starts again. Behind a
             # blocking message, the same folder is Try Again.
             if self.blocked is not None:
                 self.load()
+            return True
+        if self.write_failed:
+            # Another folder, or a path typed wrong: leaving would lose the
+            # change, without a word.
+            _logger.warning("kept the data folder: a change is not written yet")
+            self._notice = _("Rature stays on this folder until the changes are saved.")
             return True
         try:
             settings.write_folder(self._private, folder)

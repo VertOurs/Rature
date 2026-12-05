@@ -334,26 +334,108 @@ def test_the_same_folder_still_unreadable_blocks_again(
     assert companion.blocked.title == "The data file cannot be read."
 
 
-def test_another_folder_leaves_behind_what_the_first_one_could_not_write(
+def test_the_same_folder_by_another_path_keeps_an_unwritten_change(
     companion: Companion,
     folder: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The banner was on screen: leaving the folder is the user's gesture."""
-    elsewhere = tmp_path / "Elsewhere"
-    other_device(elsewhere, tmp_path).add("in the second folder")
+    """Android reaches the shared storage by more than one path."""
+    other_path = tmp_path / "sdcard"
+    other_path.symlink_to(folder, target_is_directory=True)
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", _refuse)
+        companion.perform(lambda app: app.add("call the plumber"))
+    companion.choose_folder()
+
+    companion.use_folder(str(other_path))
+
+    assert companion.screen is Screen.VIEWS
+    assert _texts(companion) == ["call the plumber"]
+    assert companion.take_notice() is None, "nothing was refused"
+    assert companion.folder == folder
+
+
+def _with_an_unwritten_change(
+    companion: Companion, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with monkeypatch.context() as patch:
         patch.setattr(storage, "save", _refuse)
         companion.perform(lambda app: app.add("never written"))
     assert companion.write_failed
     companion.choose_folder()
 
+
+def test_another_folder_is_refused_while_a_change_is_not_written(
+    companion: Companion,
+    private: Path,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    elsewhere = tmp_path / "Elsewhere"
+    other_device(elsewhere, tmp_path).add("in the second folder")
+    _with_an_unwritten_change(companion, monkeypatch)
+
+    assert companion.use_folder(str(elsewhere))
+
+    assert companion.screen is Screen.VIEWS
+    assert _texts(companion) == ["never written"]
+    assert companion.write_failed, "the banner still says so"
+    assert companion.take_notice() == (
+        "Rature stays on this folder until the changes are saved."
+    )
+    assert companion.folder == folder
+    assert settings.read_folder(private) == folder
+    assert "a change is not written yet" in caplog.text
+
+
+def test_a_path_typed_wrong_does_not_lose_an_unwritten_change(
+    companion: Companion, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _with_an_unwritten_change(companion, monkeypatch)
+
+    companion.use_folder(str(folder) + "x")
+
+    assert companion.screen is Screen.VIEWS, "no blocking message on a typo"
+    assert _texts(companion) == ["never written"]
+    assert companion.folder == folder
+
+
+def test_another_folder_opens_once_the_change_is_written(
+    companion: Companion,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    elsewhere = tmp_path / "Elsewhere"
+    other_device(elsewhere, tmp_path).add("in the second folder")
+    _with_an_unwritten_change(companion, monkeypatch)
+    companion.use_folder(str(elsewhere))
+    companion.take_notice()
+    companion.perform(lambda app: app.add("written with the first"))
+    assert not companion.write_failed
+    companion.choose_folder()
+
     companion.use_folder(str(elsewhere))
 
-    assert not companion.write_failed
     assert _texts(companion) == ["in the second folder"]
-    assert storage.load(data_dir=folder).day.tasks == []
+    assert companion.take_notice() is None
+    tasks = storage.load(data_dir=folder).day.tasks
+    assert [task.text for task in tasks] == ["never written", "written with the first"]
+
+
+def test_a_path_no_file_system_can_hold_is_not_the_open_folder(
+    companion: Companion,
+) -> None:
+    companion.choose_folder()
+
+    companion.use_folder("/storage/emulated/0/Rature\0")
+
+    assert companion.screen is Screen.BLOCKED
+    assert companion.blocked is not None
+    assert companion.blocked.title == "Rature cannot reach its data folder."
 
 
 def test_a_path_no_file_system_can_hold_is_out_of_reach(private: Path) -> None:

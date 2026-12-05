@@ -951,3 +951,7 @@ msgstr "Zugriff erlauben"
 #: android/src/rature_android/day.py
 msgid "The list is frozen."
 msgstr "Die Liste ist eingefroren."
+
+#: android/src/rature_android/companion.py
+msgid "Rature stays on this folder until the changes are saved."
+msgstr "Rature bleibt in diesem Ordner, bis die Änderungen gespeichert sind."
