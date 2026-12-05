@@ -924,8 +924,8 @@ msgstr "Choisir le dossier de données"
 #: android/src/rature_android/view.py
 msgid "The folder that your sync tool keeps in sync with your other devices."
 msgstr ""
-"Le dossier que votre outil de synchronisation tient à jour sur vos autres "
-"appareils."
+"Le dossier que votre outil de synchronisation garde synchronisé avec vos "
+"autres appareils."
 
 #: android/src/rature_android/view.py
 msgid "Browse…"
