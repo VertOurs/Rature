@@ -73,6 +73,16 @@
   </screenshots>
 
   <releases>
+    <release version="2.4.1" date="2026-12-06">
+      <description>
+        <p>
+          Rature 2.4.1. In some synced folders, Rature 2.4.0 could not keep
+          the copy of the data file it makes before a data format update,
+          and stopped at an error message. It now opens there. No change to
+          the data format.
+        </p>
+      </description>
+    </release>
     <release version="2.4.0" date="2026-12-06">
       <description>
         <p>

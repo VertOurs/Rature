@@ -3,7 +3,7 @@
 
 project(
   'rature',
-  version: '2.4.0',
+  version: '2.4.1',
   license: 'GPL-3.0-or-later',
   meson_version: '>= 1.9',
 )

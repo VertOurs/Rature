@@ -13,11 +13,12 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   `EPERM`, à travers le portail) et Rature s'arrête sur « Rature could
   not use its data folder. ». Aucune donnée touchée. Contournement :
   copier soi-même `data.json` en `data.json.v4.bak`, l'application saute
-  alors cette étape. Correctif sur la branche
-  `fix/backup-without-hard-link` : là où le lien est refusé, la copie est
-  créée par création exclusive (ADR 0009, addendum du 6 décembre 2026).
-  L'essai du 1er novembre 2026 avait porté sur un dossier jetable, pas
-  sur un dossier synchronisé. Version : correctif, `2.4.1`.
+  alors cette étape. Correctif fusionné le même jour (PR #251, squash
+  `cfb9cfb`) : là où le lien est refusé, la copie est créée par création
+  exclusive (ADR 0009, addendum du 6 décembre 2026). L'essai du
+  1er novembre 2026 avait porté sur un dossier jetable, pas sur un
+  dossier synchronisé. Version : correctif, `2.4.1`, préparée le même
+  jour.
   **Reste à la charge de VertOurs** : essai du correctif sur le dossier
   synchronisé réel, sans le contournement. Le repli est prouvé par des
   tests et sur le stockage partagé d'un émulateur Android, pas encore sur
@@ -214,7 +215,7 @@ environ un an, jusqu'à la sortie de la stable suivante.
 |---|---|---|
 | Runtime | `org.gnome.Platform//51` | Stable courante. SDK 51 : Python 3.14.7, Meson 1.12.0, GTK 4.24.0, libadwaita 1.10.0, PyGObject 3.58.0. Image CI `gnome-51` épinglée par digest |
 | Python cible | 3.13 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 est en 3.13.15 (Fedora 44 et Arch en 3.14). `requires-python` et ruff `py313`. Le job `test` de la CI tourne en matrice sur 3.13 (plancher) et 3.14 (runtime) : ruff `py313` bloque la syntaxe 3.14, pas une API de la bibliothèque standard apparue en 3.14. Le check exigé par le ruleset reste `test`, un job de synthèse qui ne passe que si les deux versions passent ; lint et meson restent en 3.14. Une cible `py314` ferait réécrire à `ruff format` des `except (A, B):` en syntaxe 3.14 seule (PEP 758) |
-| Version du projet | `2.4.0` | Mineure : fusion entre appareils (#240), relecture toutes les 5 secondes, script d'appoint pour Filen (#244). Format de données version 5, qu'une `2.3.0` refuse d'écrire : tous les appareils se mettent à jour le même jour. Préparée le 6 décembre 2026 |
+| Version du projet | `2.4.1` | Correctif de la `2.4.0` : sauvegarde avant migration sans lien physique (#251). Format de données version 5, inchangé. Préparée le 6 décembre 2026 |
 | Meson minimal | 1.9 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 en 1.10.1, Fedora 44 (et la machine) en 1.11.2, Arch en 1.12.1, SDK 51 en 1.12.0. Aucune fonction postérieure à 1.9 utilisée |
 
 `0.10.0` (3 septembre 2026) publie les sept fonctionnalités du chantier 4
@@ -295,6 +296,13 @@ pCloud. Mineure : un `feat` depuis `2.2.0`, aucun changement de format.
 Note de version traduite par machine dans les six catalogues. Release PR
 #234 (squash `9c1c407`), tag `v2.3.0` annoté et signé, `release.yml` vert
 (run `44129043814`).
+
+`2.4.1` (6 décembre 2026) corrige la `2.4.0`, qui ne s'ouvrait pas sur
+un dossier synchronisé refusant les liens physiques (PR #251). Correctif
+seul : incrément de patch, aucun changement de format. Note de version
+traduite par machine dans les six catalogues, à la main. Préparée en
+session cloud à la demande de VertOurs, ligne de version de
+`pyproject.toml` comprise ; la fusion et le tag sont de sa main.
 
 `2.4.0` (6 décembre 2026) publie la fusion entre appareils façon KeePass
 (PR #240, ADR 0010), la relecture automatique toutes les 5 secondes, le

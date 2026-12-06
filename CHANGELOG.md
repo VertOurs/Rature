@@ -11,6 +11,11 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-06
+
+Rature 2.4.0 could not start in a synced folder that refuses hard links.
+No change to the data format.
+
 ### Fixed
 
 - Rature 2.4.0 could not open a version 4 data file in a synced folder
@@ -708,7 +713,8 @@ closes version 1 (ROADMAP.md).
   supply the reference date or timestamp explicitly. `core/` never reads
   the system clock.
 
-[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.1...HEAD
+[2.4.1]: https://github.com/VertOurs/Rature/releases/tag/v2.4.1
 [2.4.0]: https://github.com/VertOurs/Rature/releases/tag/v2.4.0
 [2.3.0]: https://github.com/VertOurs/Rature/releases/tag/v2.3.0
 [2.2.0]: https://github.com/VertOurs/Rature/releases/tag/v2.2.0
