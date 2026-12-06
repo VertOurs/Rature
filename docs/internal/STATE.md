@@ -36,8 +36,17 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   une barre de navigation, chaque geste étant un appel au `core` du
   bureau. A7 faite : la CI installe l'APK sur un émulateur et vérifie,
   par `android/smoke.py`, qu'il démarre et affiche une tâche lue dans un
-  vrai `data.json`. Reste le test sur le téléphone par VertOurs
-  (checklist et lien vers l'APK dans le journal, « Fin de session »).
+  vrai `data.json`. Premier test sur le téléphone le 6 décembre 2026 :
+  quatre points, traités le même jour (journal, « Retour du test sur
+  téléphone »). Le stockage partagé d'Android refuse les liens
+  physiques : la sauvegarde avant migration s'en passe là où ils sont
+  refusés (ADR 0011, addendum ; `SPECIFICATION.md` §2.7.10), prouvé sur
+  l'émulateur de la CI avec un fichier au format 4. L'écran du dossier
+  refuse un chemin sans dossier, et l'APK porte l'icône de Rature.
+  Reste à reprendre le test sur le téléphone avec le nouvel APK
+  (checklist et lien dans le journal, « Fin de session »), les PC mis à
+  jour au format 5 d'abord. Les décisions 47 à 54 du journal attendent
+  la validation de VertOurs.
   Les décisions du journal sont validées par VertOurs depuis le
   6 décembre 2026. La branche entière a
   été relue le 5 décembre 2026, à la demande de VertOurs : aucun

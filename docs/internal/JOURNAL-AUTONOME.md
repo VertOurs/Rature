@@ -11,8 +11,12 @@ le fichier est retiré.
 - A1 à A7 sont FAITES : la file de la fiche est finie. La branche
   entière a été relue le 5 décembre 2026 et ses corrections sont faites
   (section 2, « Relecture de la branche entière »). VertOurs a validé
-  les décisions 1 à 46 le 6 décembre 2026. Reste ce que lui seul peut
-  faire : le test sur le téléphone (section 4, « Fin de session »)
+  les décisions 1 à 46 le 6 décembre 2026
+- Le premier test sur le téléphone a eu lieu le 6 décembre 2026 et a
+  rendu quatre points, B1 à B4, tous FAITS le même jour (section 2,
+  « Retour du test sur téléphone »). Les décisions 47 à 54 attendent sa
+  validation. Reste ce que lui seul peut faire : reprendre le test avec
+  le nouvel APK (section 4, « Fin de session »)
 - Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
   `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
   vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
@@ -1012,6 +1016,180 @@ quels, comme trace ; plus aucune n'attend.
 - Les trois renvois de `STATE.md` vers ce journal, à retirer avec lui,
   et son entrée du chantier 11 à condenser
 
+### Retour du test sur téléphone (6 décembre 2026)
+
+Demandé par VertOurs, sous `MODE-AUTONOME.md`, sans question. Le premier
+essai sur un vrai téléphone (stockage partagé `/storage/emulated/0`,
+dossier synchronisé par FolderSync) a donné quatre points, B1 à B4.
+
+**B1. Sauvegarde avant migration sans lien physique : FAITE**
+
+- Constat : un `data.json` au format 4 donnait « Rature could not use its
+  data folder. ». Cause confirmée de deux façons. Dans le code d'Android
+  (MediaProvider, `jni/FuseDaemon.cpp`, branche `master` du miroir AOSP,
+  lu le 6 décembre) : l'opération `link` est en commentaire, `rename`,
+  `fsync`, `fsyncdir` et `create` sont là. Sur l'émulateur du test de
+  fumée (Android 14) : `ln` dans le stockage partagé répond « Permission
+  denied », et le journal de l'application dit « no hard link in
+  /storage/emulated/0/Rature »
+- Fait, dans l'ordre que l'ADR 0011 imposait : l'ADR amendé d'abord
+  (`94d4aa4`, addendum), puis le repli dans `storage._write_new`
+  (`17072b4`, corrigé par `8eccd03`) : là où `os.link` est refusé, le
+  fichier est créé par création exclusive (`open(path, "xb")`) et écrit
+  par ce même descripteur. Rien n'est jamais remplacé. `copy_aside` et
+  `copy_archives`, qui passent par la même fonction, gagnent le même
+  repli (vérifié, tests à l'appui) ; seul le bureau les appelle. La
+  sauvegarde d'une archive d'un format plus ancien, avant sa fusion,
+  aussi
+- Le bureau ne change pas là où `os.link` marche : le repli n'est pas
+  appelé, un test le garde. Tests : `tests/test_core_no_hard_link.py`,
+  17 tests (quatre codes d'erreur de refus, sauvegarde existante gardée,
+  course avec un fichier livré entre-temps, écriture qui échoue à
+  mi-chemin, création impossible, ouverture complète d'un dossier au
+  format 4 de la version 2.1.1, les deux copies de « rejoindre un
+  dossier »)
+- **Prouvé sur le stockage partagé d'un émulateur**, pas seulement par
+  des doubles : le test de fumée pousse maintenant un fichier au
+  format 4, vérifie que `data.json.v4.bak` est la copie exacte, ajoute
+  une tâche et relit `data.json` au format 5 (`c15269b`). Exécution
+  47656739033, verte : les trois appels que l'ADR nommait (le lien ou son
+  repli, `os.replace`, `fsync` du dossier) passent sur le système de
+  fichiers d'Android. Reste le vrai téléphone, à côté de l'outil de
+  synchro
+- Écart à la barrière, dit ici : la première version a été poussée avant
+  sa relecture, pour avoir la preuve de l'émulateur au plus tôt (12
+  minutes par exécution). La relecture indépendante est venue ensuite,
+  sans bloquant, six « à corriger », tous traités :
+  - la première version du repli prenait le nom par un fichier vide puis
+    renommait le temporaire par-dessus. Entre les deux appels, un fichier
+    livré sous ce nom par l'outil de synchro était écrasé : exactement ce
+    que cette copie ne doit jamais faire. Corrigé (`8eccd03`) : écriture
+    par le descripteur de la création exclusive, comme VertOurs l'avait
+    demandé à la lettre
+  - les documents affirmaient plus que le code (« seul écart », « jamais
+    d'écrasement » sans réserve) : ADR, spécification, architecture et
+    changelog reformulés
+  - la raison que donne le système en refusant le lien n'était journalisée
+    nulle part : elle l'est (`no hard link in <dossier>: <raison>`)
+  - `docs/ARCHITECTURE.md` disait encore que les archives ne reçoivent
+    pas de sauvegarde, faux depuis la fusion : corrigé
+  - le changelog présentait la clé FAT comme un fait observé : dit
+    maintenant comme une supposition, non essayée
+  - deux tests manquants ajoutés (création exclusive refusée pour une
+    vraie raison ; sauvegarde tronquée par un arrêt brutal, gardée)
+- Détails de la relecture, notés sans suite : le test de fumée ne peut
+  pas être rejoué sur le même émulateur (la sauvegarde du premier passage
+  est gardée, par construction) ; il n'affirme pas lui-même que le repli
+  a tourné, seule l'étape de diagnostic le montre ; le sujet de `9e425b6`
+  contient « and », déjà poussé, donc laissé ;
+  `test_an_existing_backup_is_kept` passe aussi sans le correctif (la
+  sauvegarde existante est vue avant la copie), le test suivant est celui
+  qui prouve la propriété
+- Trouvé par la relecture, hors de ces commits : `copy_aside` boucle sans
+  fin sur un lien symbolique mort au nom de la copie (bureau, même code
+  sur `main`). Vérifié, et suivi dans l'issue #249
+- CI sur `9e425b6` : le job `ui` de `ci.yml` a échoué à l'installation du
+  SDK GNOME, avant tout test ; relancé une fois, vert
+
+**B3. Refus d'un dossier qui n'existe pas : FAITE** (`baa4ca8`)
+
+- Constat : le sélecteur du système a rendu
+  `/storage/emulated/0/d27819108288`, un identifiant, et `Use This
+  Folder` l'a pris sans rien dire
+- Fait : `Use This Folder` refuse un chemin derrière lequel il n'y a pas
+  de dossier (inexistant, pas absolu, un fichier, ou que le système
+  refuse). L'écran reste, le champ dit « There is no folder at this
+  path. », rien n'est retenu, le dossier ouvert le reste. `Browse…`
+  signale aussitôt, sous le champ, ce que le sélecteur rend quand ce
+  n'est pas un dossier (« The system did not give the path of the
+  folder. Type it by hand. »). §3.18 et §3.8 à jour ; deux chaînes
+  nouvelles dans les six catalogues, **à relire par VertOurs**
+- Tests existants modifiés, parce que le comportement change exprès :
+  - `test_a_folder_that_does_not_exist_is_never_created`,
+    `test_a_path_that_starts_nowhere_is_out_of_reach` et les deux tests
+    d'un chemin qu'aucun système de fichiers ne peut porter attendaient
+    le message bloquant ; ils attendent le refus sur l'écran du dossier
+  - `test_a_path_typed_wrong_does_not_lose_an_unwritten_change` : le
+    chemin mal saisi est refusé sur l'écran du dossier au lieu de ramener
+    aux vues ; le changement non écrit est toujours gardé
+  - `test_a_folder_that_cannot_be_used_blocks` : un fichier à la place du
+    dossier est maintenant refusé à la validation ; le test passe par un
+    choix retenu à un lancement précédent, où le message bloquant reste
+  - deux tests de la vue créent maintenant le dossier qu'ils choisissent
+    (`Elsewhere`, `empty`), puisqu'un chemin sans dossier ne passe plus
+
+**B2. Icône de Rature dans l'APK : FAITE** (`8487f87`, `a0e3aae`)
+
+- Vérifié d'abord dans la documentation officielle de Flet 1.1.4
+  (`website/docs/publish/index.md` et `android.md`, lus au tag `v1.1.4`
+  du dépôt `flet-dev/flet` : `flet.dev` est refusé par le réseau de la
+  session), puis dans le code installé (`flet_cli`,
+  `flet_platform_assets`) : l'icône se pose dans `assets/` du dossier de
+  l'application, sous le nom `icon.svg` ou `icon.png` (`icon_android.*`
+  pour une icône propre à Android) ; le SVG est accepté ; un format
+  matriciel présent l'emporte sur le SVG ; une icône générique est
+  recadrée d'elle-même dans la zone qu'Android garantit visible ; la
+  couleur de fond de l'icône adaptative se règle par
+  `[tool.flet.android].adaptive_icon_background`, blanche par défaut.
+  Aucune clé pour une marge ou un premier plan séparé n'a été trouvée
+- Fait : `stage.py` copie l'icône du bureau, source unique, en
+  `android/src/assets/icon.svg`, ignorée par Git comme le reste ; le
+  filtre `paths` du workflow la suit, le test qui lie les deux aussi.
+  Fond réglé sur `#deddda`
+- Rendu vérifié ici avec le générateur de Flet lui-même, avant la CI :
+  la page tient en entier sous un masque rond comme sous un masque carré
+  arrondi
+
+**B4. Checklist, journal, PR : FAITE**
+
+- Checklist du test manuel complétée (section 4) : PC à mettre à jour au
+  format 5 avant le premier geste sur le téléphone, icône, sélecteur qui
+  ne rend pas un chemin, dossier inexistant, fichier au format 4
+
+**DÉCISIONS À VALIDER** (suite de la numérotation)
+
+47. **Le repli vaut pour tout refus du lien, sur tout appareil**, pas
+    pour un code d'erreur ni pour Android seul : le code dépend du noyau
+    et du système de fichiers (l'émulateur dit « Permission denied »,
+    celui du téléphone n'est pas connu). Option écartée : un interrupteur
+    réservé au compagnon, passé par `App.open`, plus de plomberie pour
+    laisser un bureau sur clé FAT bloqué
+48. **Coût accepté du repli** : un arrêt brutal pendant l'écriture laisse
+    une sauvegarde tronquée, que le lancement suivant prend pour
+    l'originale ; `data.json` est alors encore intact. Option écartée,
+    après l'avoir écrite : nom pris par un fichier vide puis renommage du
+    temporaire par-dessus, qui pouvait écraser un fichier livré entre les
+    deux appels
+49. **Un chemin sans dossier est refusé sur l'écran du dossier**, et rien
+    n'en est retenu. Cela restreint la décision 26 (« dossier retenu même
+    s'il ne s'ouvre pas ») aux dossiers qui existent. Option écartée :
+    garder le message bloquant, qui cachait la faute de saisie derrière
+    « Try Again »
+50. **Ce refus passe avant celui d'un changement non écrit** : un chemin
+    mal saisi pendant que le bandeau d'échec est affiché laisse sur
+    l'écran du dossier, avec son message, au lieu de ramener aux vues.
+    Option écartée : l'ordre inverse, dont le message (« Rature stays on
+    this folder… ») ne dit rien de la faute
+51. **Ce que le sélecteur rend va quand même dans le champ**, avec le
+    signalement dessous, pour que l'utilisateur voie ce qui a été rendu
+    et le corrige. Option écartée : laisser le champ vide
+52. **Fond de l'icône : gris clair `#deddda`** (« Light 3 » de la palette
+    GNOME, proche du bord de la page). Options écartées : le blanc par
+    défaut, sur lequel la page blanche ne se voit pas ; un bleu ou un
+    fond sombre, qui changeraient l'identité de l'icône. À juger sur le
+    téléphone
+53. **L'icône du lanceur vient de `icon.svg`, l'icône générique**, que
+    Flet recadre lui-même. Conséquence non demandée : l'écran de
+    démarrage, qui reprend l'icône quand aucune image `splash` n'est
+    fournie, montre maintenant la page de Rature au lieu du logo de
+    Flet. Option écartée : une icône `icon_android.svg` composée à la
+    main, seconde source à tenir
+54. **Contrôle de l'icône dans l'APK** : le fond est lu par la CI dans
+    les ressources de l'APK, et l'image du premier plan est imprimée en
+    base64 dans le journal de l'exécution, regardée ici. Option écartée :
+    comparer les pixels dans la CI, qui ferait dépendre le job d'une
+    bibliothèque d'images que le dépôt ne déclare pas
+
 ### Ce qui n'a pas pu être testé
 
 La checklist du test manuel, complétée d'étape en étape, est dans la
@@ -1132,6 +1310,17 @@ cela n'est vérifiable dans une session cloud.
       APK de test d'une exécution précédente est déjà installé, le
       désinstaller d'abord (signature très probablement différente, non
       vérifié, voir A4)
+- [ ] **Avant le premier geste sur le téléphone, mettre tous les PC à
+      jour** sur une version qui écrit le format 5 (la branche `main` ou
+      celle-ci ; la `2.3.0` publiée est au format 4). Le premier geste du
+      téléphone réécrit `data.json` au format 5 : un PC resté en `2.3.0`
+      refuse alors d'écrire ce fichier (« This file was saved by a newer
+      version of Rature. »). Ouvrir et lire sans geste ne réécrit rien
+      (ajouté le 6 décembre 2026)
+- [ ] L'icône de Rature (la page rayée de rouge) est celle du lanceur :
+      entière, sur un fond gris clair, ni rognée ni sur fond noir. Dire
+      si le gris convient (décision 51), et ce que montre l'écran de
+      démarrage (ajouté le 6 décembre 2026)
 - [ ] Installer et régler l'outil de synchro (D2) : un dossier du
       téléphone en deux sens avec le dossier Filen de Rature, conflit
       réglé sur « le plus récent », exclusion de `.*.tmp`, exemption
@@ -1139,13 +1328,24 @@ cela n'est vérifiable dans une session cloud.
 - [ ] Au premier lancement, l'écran de permission s'affiche ;
       `Allow Access` ouvre l'écran « Accès à tous les fichiers » d'Android
       pour Rature ; au retour, l'écran du dossier arrive sans autre geste
-- [ ] `Browse…` ouvre le sélecteur du système et remplit le champ d'un
-      vrai chemin (du genre `/storage/emulated/0/...`) ; sinon le saisir
-      à la main
+- [ ] `Browse…` ouvre le sélecteur du système et remplit le champ. Le
+      6 décembre 2026, il a rendu un identifiant
+      (`/storage/emulated/0/d27819108288`) au lieu du chemin : le champ
+      doit maintenant le dire aussitôt, en dessous (« The system did not
+      give the path of the folder. Type it by hand. »). Saisir alors le
+      chemin à la main
+- [ ] `Use This Folder` sur un chemin qui n'existe pas : l'écran reste,
+      et le champ dit « There is no folder at this path. » (ajouté le
+      6 décembre 2026)
 - [ ] `Use This Folder` sur le dossier synchronisé : les tâches du bureau
       s'affichent. Sur un dossier encore vide : « The data file is
       missing. », puis, la synchro faite, la journée arrive au retour
       dans l'application
+- [ ] Avec un `data.json` encore au format 4 (cas du 6 décembre 2026,
+      qui donnait « Rature could not use its data folder. ») : les tâches
+      s'affichent, et `data.json.v4.bak` apparaît dans le dossier, copie
+      exacte du fichier d'avant. Rien d'autre n'est écrit avant le
+      premier geste
 - [ ] Fermer et relancer : le dossier est retenu, pas de nouvel écran
 - [ ] Une tâche ajoutée sur le bureau apparaît sans geste, application
       ouverte (délai de la synchro plus 5 secondes), sans fermer le
@@ -1200,5 +1400,8 @@ cela n'est vérifiable dans une session cloud.
 - [ ] La zone de saisie reste visible quand le clavier s'ouvre, et garde
       le focus après un ajout
 - [ ] Noter la taille de l'APK et le délai de synchro observé
-- Non testable cette fois : `os.link` (sauvegarde avant migration), qui ne
+- Plus d'objet depuis le 6 décembre 2026 (le stockage partagé refuse
+  `os.link`, la sauvegarde s'en passe, voir la ligne du format 4
+  ci-dessus). Ancienne note : non testable cette fois, `os.link`
+  (sauvegarde avant migration), qui ne
   sert qu'au prochain changement de format. À essayer avant celui-ci

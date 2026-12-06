@@ -844,7 +844,10 @@ cadrage, sans rapport avec les étapes de même nom du chantier 10.
 - [x] A7. Facultative : test de fumée sur émulateur Android en CI
 - [ ] Test sur le téléphone par VertOurs : APK installé, permission,
       outil de synchronisation réglé, geste dans les deux sens (checklist
-      dans la PR)
+      dans la PR). Premier essai le 6 décembre 2026 : sauvegarde avant
+      migration refusée par le stockage partagé (ADR 0011, addendum),
+      icône, dossier inexistant accepté ; corrigé le même jour, à
+      reprendre avec le nouvel APK
 - [ ] APK signé joint aux releases, avec une clé créée par VertOurs
 
 Périmètre : vues Jour et Réserve. Hors périmètre : Demain, édition des
