@@ -26,7 +26,7 @@ The rule and its rationale: `docs/adr/0002-core-ui-separation.md`.
 The venv is only for ruff, pytest and meson; running the app is handled by
 `-Dpython` below, not by the venv seeing system packages.
 
-```
+```sh
 python3 -m venv .venv
 . .venv/bin/activate
 pip install --group dev
@@ -38,7 +38,7 @@ meson test -C build
 The installed launcher runs under the interpreter Meson picks at setup time.
 On a host where that interpreter has no PyGObject, point it at one that does:
 
-```
+```sh
 meson setup build -Dpython=/usr/bin/python3
 ```
 
@@ -48,7 +48,7 @@ meson setup build -Dpython=/usr/bin/python3
 iterate on the interface, build into a prefix under the source tree instead,
 so every `ninja install` is a normal user operation:
 
-```
+```sh
 meson setup build --prefix="$PWD/build/install" -Dpython=/usr/bin/python3
 meson compile -C build
 meson install -C build
@@ -62,13 +62,13 @@ Once the window reads `Gio.Settings` (milestone 3), the schema must resolve
 through `XDG_DATA_DIRS`, or the process dies on launch with no catchable
 exception and no useful message:
 
-```
+```sh
 XDG_DATA_DIRS="$PWD/build/install/share:$XDG_DATA_DIRS" ./build/install/bin/rature
 ```
 
 ## Checks before a pull request
 
-```
+```sh
 ruff check .
 ruff format --check .
 mypy
@@ -96,7 +96,7 @@ CI runs these plus a metadata-validation job and a Flatpak build.
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
 
-```
+```text
 <type>(<optional scope>): <imperative description>
 
 <optional body: the why, not the what>
@@ -126,7 +126,7 @@ CI runs these plus a metadata-validation job and a Flatpak build.
 - Scopes follow the tree: `core`, `ui`, `storage`, `i18n`, `flatpak`,
   `meson`.
 
-```
+```text
 feat(core): add reserve list with day promotion
 
 fix(ui): keep task numbering stable after deletion
@@ -187,7 +187,7 @@ frequent action has a shortcut.
 gettext, catalogues in `po/`, French first. Regenerate the template, merge
 new strings, and check completeness with:
 
-```
+```sh
 meson compile -C build rature-pot
 meson compile -C build rature-update-po
 msgfmt --statistics po/fr.po -o /dev/null
@@ -197,7 +197,7 @@ msgfmt --statistics po/fr.po -o /dev/null
 
 Beyond the setup and pre-PR checks above:
 
-```bash
+```sh
 # Coverage gate: 100% with branch coverage on every module that imports no
 # gi (core/ plus the gi-free helpers), listed in pyproject.toml's
 # [tool.coverage.run]. Enforced in CI.

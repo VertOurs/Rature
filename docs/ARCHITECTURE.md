@@ -18,7 +18,7 @@ belong in `core/`. The reasoning and its consequences are in
 
 ## Layout
 
-```
+```text
 rature/
 ├── src/meson.build             Fills config.py, installs the package
 │                               under datadir (ADR 0006), the launcher
@@ -323,7 +323,7 @@ looking at the running app for everything visual (`CLAUDE.md` §6).
 
 ## Data flow
 
-```
+```text
 user -> ui -> app (core) -> session and storage (core) -> disk
                  |
                  v
