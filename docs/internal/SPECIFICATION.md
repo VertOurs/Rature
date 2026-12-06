@@ -594,6 +594,18 @@ est faite avant toute écriture du fichier principal.
   doublé : la sauvegarde la plus ancienne est la vraie copie d'origine.
 - **Jamais supprimée** par l'application. Elle reste à la charge de
   l'utilisateur, comme les fichiers mis de côté (§3.6).
+- **Stockage sans lien physique** (ajouté le 6 décembre 2026, ADR 0009,
+  addendum du même jour) : la copie prend son nom par un lien physique, qui
+  ne remplace jamais un fichier. Là où le stockage le refuse, comme l'a
+  fait un dossier synchronisé atteint par le portail au premier lancement
+  de la `2.4.0`, le fichier est créé par une création exclusive, qui ne
+  remplace jamais un fichier non plus, et son contenu est écrit par ce
+  même descripteur. Un fichier existant n'est donc jamais écrasé, et la
+  copie reste octet pour octet. Ce qui est perdu sur un tel stockage : le
+  contenu n'apparaît plus d'un seul coup. Un arrêt brutal avant la fin de
+  l'écriture laisse une sauvegarde tronquée, que le lancement suivant
+  prend pour l'originale et ne remplace pas ; `data.json` est alors encore
+  l'original intact
 - **Échec de la copie** : aucune donnée migrée n'est écrite sans
   sauvegarde. L'échec remonte de `App.open` comme une `OSError` au
   démarrage et suit le traitement de §3.6.
