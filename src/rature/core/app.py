@@ -282,8 +282,13 @@ class App:
         clock: Callable[[], datetime],
         startup: StartupOutcome,
         chosen: bool = False,
+        state_dir: Path | None = None,
     ) -> None:
         self.data_dir = data_dir
+        # Where the private copy lives (docs/adr/0010): None is the XDG state
+        # folder, the desktop's. A device without one passes its own
+        # (docs/adr/0011-android-companion.md).
+        self._state_dir = state_dir
         # A folder the user chose (§2.9): never created, its rights untouched.
         self._chosen = chosen
         self.session = session
@@ -324,6 +329,7 @@ class App:
         data_dir: Path | None = None,
         *,
         chosen: bool = False,
+        state_dir: Path | None = None,
         clock: Callable[[], datetime] = _default_clock,
     ) -> App:
         """Load the data file, then catch up on any due rollover.
@@ -341,6 +347,9 @@ class App:
         chosen is for a folder the user chose (§2.9, §3.17): absent or
         refusing access, it raises DataFolderUnreachableError, never a first
         launch, and its rights are never changed.
+
+        state_dir is where this device keeps its private copy: by default
+        the XDG state folder.
         """
         resolved_dir = data_dir if data_dir is not None else storage.xdg_data_dir()
         _logger.info("starting, data directory: %s", resolved_dir)
@@ -348,9 +357,14 @@ class App:
             _check_reachable(resolved_dir)
         storage.remove_stale_temp_files(data_dir=resolved_dir)
         if storage.data_dir_exists(data_dir=resolved_dir):
-            app = cls._load(resolved_dir, clock, chosen=chosen)
+            app = cls._load(resolved_dir, clock, chosen=chosen, state_dir=state_dir)
         else:
-            app = cls._empty(resolved_dir, clock, StartupOutcome.FIRST_LAUNCH)
+            app = cls._empty(
+                resolved_dir,
+                clock,
+                StartupOutcome.FIRST_LAUNCH,
+                state_dir=state_dir,
+            )
         app.ensure_day()
         return app
 
@@ -360,6 +374,7 @@ class App:
         data_dir: Path,
         *,
         chosen: bool = False,
+        state_dir: Path | None = None,
         clock: Callable[[], datetime] = _default_clock,
     ) -> App:
         """The user's confirmed way out of a missing or unreadable file (§3.6).
@@ -372,13 +387,19 @@ class App:
         situation 4.
         """
         try:
-            return cls.open(data_dir, chosen=chosen, clock=clock)
+            return cls.open(data_dir, chosen=chosen, state_dir=state_dir, clock=clock)
         except DataFileMissingError:
             pass
         except DataFileUnreadableError:
             aside = storage.set_aside(clock(), data_dir=data_dir)
             _logger.warning("set an unreadable data file aside: %s", aside)
-        app = cls._empty(data_dir, clock, StartupOutcome.STARTED_EMPTY, chosen=chosen)
+        app = cls._empty(
+            data_dir,
+            clock,
+            StartupOutcome.STARTED_EMPTY,
+            chosen=chosen,
+            state_dir=state_dir,
+        )
         app._save_confirmed()
         return app
 
@@ -415,7 +436,12 @@ class App:
 
     @classmethod
     def _load(
-        cls, data_dir: Path, clock: Callable[[], datetime], *, chosen: bool
+        cls,
+        data_dir: Path,
+        clock: Callable[[], datetime],
+        *,
+        chosen: bool,
+        state_dir: Path | None,
     ) -> App:
         path = storage.main_file_path(data_dir=data_dir)
         try:
@@ -441,6 +467,7 @@ class App:
             clock=clock,
             startup=StartupOutcome.LOADED,
             chosen=chosen,
+            state_dir=state_dir,
         )
         app._fingerprint = storage.fingerprint(content)
         app._take_private_copy(store)
@@ -452,11 +479,11 @@ class App:
         # startup. Only a copy of this folder, recent enough that the
         # file still holds the traces of what was removed since.
         try:
-            copy = storage.read_private_copy()
+            copy = storage.read_private_copy(state_dir=self._state_dir)
         except FileNotFoundError:
             return
         except (OSError, ValueError, KeyError, TypeError, FutureVersionError):
-            path = storage.private_copy_path()
+            path = storage.private_copy_path(state_dir=self._state_dir)
             _logger.warning("ignored a private copy that does not load: %s", path)
             return
         if not _same_folder(copy.data_dir, self.data_dir):
@@ -475,6 +502,7 @@ class App:
         startup: StartupOutcome,
         *,
         chosen: bool = False,
+        state_dir: Path | None = None,
     ) -> App:
         return cls(
             data_dir=data_dir,
@@ -482,6 +510,7 @@ class App:
             clock=clock,
             startup=startup,
             chosen=chosen,
+            state_dir=state_dir,
         )
 
     def ensure_day(self) -> Day | None:
@@ -628,10 +657,13 @@ class App:
         # startup's safety net, never the gesture.
         try:
             storage.keep_private_copy(
-                store, data_dir=self.data_dir, written_at=self.clock()
+                store,
+                data_dir=self.data_dir,
+                written_at=self.clock(),
+                state_dir=self._state_dir,
             )
         except OSError:
-            path = storage.private_copy_path()
+            path = storage.private_copy_path(state_dir=self._state_dir)
             _logger.warning("could not keep the private copy: %s", path)
 
     def _look_for_conflict_copies(self) -> None:
@@ -854,9 +886,9 @@ class App:
 
     def _forget_private_copy(self) -> None:
         try:
-            storage.forget_private_copy()
+            storage.forget_private_copy(state_dir=self._state_dir)
         except OSError:
-            path = storage.private_copy_path()
+            path = storage.private_copy_path(state_dir=self._state_dir)
             _logger.warning("could not remove the private copy: %s", path)
 
     def _write_pending_archives(self) -> None:

@@ -6,6 +6,54 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **4 décembre 2026 : compagnon Android, chantier 11 ouvert.** Cadrage
+  validé par VertOurs le même jour (`docs/internal/CADRAGE-ANDROID.md`),
+  travail en session autonome selon `docs/internal/MODE-AUTONOME.md`, sur
+  la branche `feat/android-companion`, étapes A1 à A7 du chantier 11 dans
+  `ROADMAP.md`.
+  L'avancement étape par étape, les décisions à valider et la checklist
+  du test sur le téléphone sont dans
+  `docs/internal/JOURNAL-AUTONOME.md`, sur cette branche. A1 faite :
+  ADR 0011 (`docs/adr/0011-android-companion.md`), `SPECIFICATION.md`
+  §2.10 et §3.18, roadmap redécoupée. A2 faite : `core` portable, sans
+  changement visible sur le bureau (motifs de date à parties nommées au
+  lieu de `%-d`, dossier d'état en paramètre de `App.open`,
+  `tests/test_core_is_portable.py`). A3 faite : dossier `android/`,
+  première tranche de la vue Jour avec Flet (lire, ajouter, rayer), sur
+  le `core` du bureau que `android/stage.py` copie au moment de la
+  construction ; ses contrôles se lancent depuis `android/`
+  (`CONTRIBUTING.md`). A4 faite :
+  `.github/workflows/android.yml` lance ces contrôles puis construit un
+  APK de test, signé avec la clé de débogage, joint à l'exécution comme
+  artefact (taille et exécutions dans le journal). A5 faite : le
+  compagnon demande « Accès à tous les fichiers », fait choisir le
+  dossier synchronisé (retenu dans son stockage privé, avec la copie
+  privée), l'ouvre par `App.open(chosen=True)` sans jamais rien y créer,
+  relit toutes les 5 secondes au premier plan et au retour dans
+  l'application, et passe le jour comme le bureau. A6 faite : le Jour
+  complet (dérayer, priorité, renvoi en réserve, suppression avec
+  annulation) et la Réserve (ajout, envoi au jour, priorité) derrière
+  une barre de navigation, chaque geste étant un appel au `core` du
+  bureau. A7 faite : la CI installe l'APK sur un émulateur et vérifie,
+  par `android/smoke.py`, qu'il démarre et affiche une tâche lue dans un
+  vrai `data.json`. Premier test sur le téléphone le 6 décembre 2026 :
+  quatre points, traités le même jour (journal, « Retour du test sur
+  téléphone »). Le stockage partagé d'Android refuse les liens
+  physiques : la sauvegarde avant migration s'en passe là où ils sont
+  refusés (ADR 0011, addendum ; `SPECIFICATION.md` §2.7.10), prouvé sur
+  l'émulateur de la CI avec un fichier au format 4. L'écran du dossier
+  refuse un chemin sans dossier, et l'APK porte l'icône de Rature.
+  Reste à reprendre le test sur le téléphone avec le nouvel APK
+  (checklist et lien dans le journal, « Fin de session »), les PC mis à
+  jour au format 5 d'abord. Les décisions 47 à 54 du journal attendent
+  la validation de VertOurs.
+  Les décisions du journal sont validées par VertOurs depuis le
+  6 décembre 2026. La branche entière a
+  été relue le 5 décembre 2026, à la demande de VertOurs : aucun
+  bloquant, corrections faites (journal, « Relecture de la branche
+  entière »), dont un changement de dossier qui ne perd plus un
+  changement non écrit.
+  Version : la fin du chantier donne `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
   Filen ne crée aucune copie de conflit, la synchro de l'ADR 0009 y perd
@@ -86,7 +134,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   La semaine d'usage réel, remplacée le 17 novembre 2026 par une séance
   ciblée entre les deux PC, est abandonnée le 1er décembre 2026 au profit
   de la fusion ; issue #235 ouverte en préparant la séance. Le
-  chantier 11 supposait Syncthing sur Android : à revoir dans l'ADR 0011.
+  chantier 11 supposait Syncthing sur Android : revu dans l'ADR 0011 (un
+  outil tiers et un vrai dossier local).
   **Reste à la charge de VertOurs** : essai dans le Flatpak du chemin du
   portail (`/run/user/…/doc/…`) face à `samefile` (choisir le dossier
   courant doit être refusé), l'outil de synchro (Filen depuis le
@@ -108,8 +157,9 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   **Reste à la charge de VertOurs** : rien.
 - **Pour toute nouvelle langue** : l'ajouter à `po/LINGUAS`, créer le
   `.po` (`msginit`) avant `meson setup --reconfigure build`, Meson ne
-  suivant pas ce fichier. Traduire les deux formats de date
-  (`core/dates.py`) et le contexte `statistics column`. Le runtime
+  suivant pas ce fichier. Traduire les deux motifs de date
+  (`core/dates.py`, parties nommées entre accolades depuis le chantier 11)
+  et le contexte `statistics column`. Le runtime
   Flatpak n'embarque que les locales du système : contrôle visuel sur une
   build hôte.
 - **`2.0.0` est publiée** (29 octobre 2026, sur `//51`) : cinq langues en

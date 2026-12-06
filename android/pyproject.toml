@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VertOurs
+
+# The Android companion (docs/adr/0011-android-companion.md), built by
+# `flet build apk`. Its dependencies live here and nowhere else: the
+# desktop gains none, and the root pyproject.toml stays as it is.
+
+[project]
+name = "rature"
+# The same version as the desktop: tests/test_versions.py compares them.
+version = "2.3.0"
+description = "Your day, one line at a time"
+requires-python = ">=3.13"
+license = "GPL-3.0-or-later"
+authors = [{ name = "VertOurs" }]
+# Exact versions (docs/adr/0011-android-companion.md, "New dependencies").
+# `flet build` takes the dependencies of the APK from this list.
+dependencies = ["flet==1.1.4", "flet-permission-handler==1.1.4"]
+
+# PEP 735, as in the root file. What building the APK and running the
+# tests need: Flet's command-line tool, at the version of Flet itself, and
+# the dependencies above, which a group does not bring by itself.
+# From the root: `pip install --group android/pyproject.toml:build`.
+[dependency-groups]
+build = ["flet[cli]==1.1.4", "flet-permission-handler==1.1.4"]
+
+[tool.flet]
+# With the project name, the Android identifier: io.github.vertours.rature.
+org = "io.github.vertours"
+product = "Rature"
+
+# "All files access" exists since Android 11 (API 30), and the companion
+# does nothing without it (SPECIFICATION.md §2.10): it gives the real path
+# of a folder another application writes. The Play Store restricts it,
+# hence an APK and nothing else (docs/adr/0011-android-companion.md).
+[tool.flet.android]
+min_sdk_version = 30
+# The icon is the desktop's (stage.py): a white page, with nothing behind
+# it. Android cuts its icons to a shape of its own and fills what is left
+# with this colour, white by default, on which the page would not show.
+# A light grey of the GNOME palette ("Light 3"), one shade lighter than
+# the edge of the page.
+adaptive_icon_background = "#deddda"
+
+# Without a picture of its own, the launch screen shows the icon, on
+# white by default in the light theme: the same grey, for the same reason.
+# The dark theme keeps Flet's default, on which the page shows.
+[tool.flet.splash]
+color = "#deddda"
+
+[tool.flet.android.permission]
+"android.permission.MANAGE_EXTERNAL_STORAGE" = true
+
+[tool.flet.app]
+# Everything in this folder is packaged, the copy of core that stage.py
+# brings there included.
+path = "src"
+
+[tool.ruff]
+extend = "../pyproject.toml"
+src = ["src", "../src", ".", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# As in the root file: pytest asserts by design, and the tests run msgfmt
+# with fixed arguments.
+"tests/*" = ["S101", "S603", "S607"]
+# stage.py runs msgfmt, found on the PATH, on the repository's own files.
+"stage.py" = ["S603", "S607"]
+# smoke.py runs adb, found on the PATH, with fixed arguments, and parses
+# what its own emulator answers.
+"smoke.py" = ["S314", "S603", "S607"]
+
+# The presentation modules are plain Python, checked as strictly as core.
+# The view goes through Flet's own types.
+[tool.mypy]
+files = ["src/rature_android", "stage.py", "smoke.py"]
+# As for pytest below: core is read from its one home.
+mypy_path = ["../src", "src"]
+python_version = "3.13"
+strict = true
+
+# Some of Flet's own methods carry no annotation (TextField.focus).
+[[tool.mypy.overrides]]
+module = "rature_android.view"
+disallow_untyped_calls = false
+
+# The permission handler ships without type information.
+[[tool.mypy.overrides]]
+module = "flet_permission_handler.*"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+# The repository's src first: the tests run core from its one home, never
+# from the copy stage.py may have left in android/src.
+pythonpath = ["../src", "src", "."]
+addopts = "-ra"
+
+# Every module but the view, which needs a screen
+# (docs/adr/0011-android-companion.md): 100 % of the branches.
+[tool.coverage.run]
+source = ["rature_android", "stage", "smoke"]
+omit = ["src/rature_android/view.py"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+# The line that runs stage.py as a script: calling it from a test would
+# write into android/src.
+exclude_also = ['if __name__ == "__main__":']
+show_missing = true
+skip_covered = true

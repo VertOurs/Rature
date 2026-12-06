@@ -31,6 +31,14 @@ moves to version 5: update every device on the same day.
   every 5 seconds: a change made on another computer shows within seconds
   of its arrival. A data file the sync tool is still writing gets 30
   seconds before the error message.
+- An Android companion, in `android/` (ADR 0011): the Day and Reserve
+  views on a phone, on the same code as the desktop. It asks for "All
+  files access", opens the folder you choose, the one your sync tool
+  keeps up to date, and reads it again every 5 seconds while it is on
+  screen. In the day: add, strike and undo the strike, mark as priority,
+  send back to the reserve, delete and undo the deletion. In the reserve:
+  add, send to the day, mark as priority. It never starts an empty day by
+  itself: the data is born on the desktop. Not distributed yet.
 - An optional helper for folders synced with Filen, outside the
   application (`contrib/filen/`): `setup-filen.sh` installs the Filen
   desktop client if it is missing, checked against the sha512 of its
@@ -55,6 +63,12 @@ moves to version 5: update every device on the same day.
   change to a recurring task that another device's rollover drew again is
   now applied, instead of being refused with "This task changed on another
   device."
+- The date patterns of the translation catalogues name their parts in
+  braces (`{weekday} {day} {month}`) instead of carrying `strftime` codes:
+  the code for a day without its leading zero is an extension outside
+  the C and POSIX standards. The dates on screen are the same in every
+  language. This prepares the Android companion, which runs the same code
+  (ADR 0011).
 
 ### Fixed
 
@@ -64,6 +78,11 @@ moves to version 5: update every device on the same day.
   renames the previous folder's `data.json`: Rature now keeps a dated copy
   beside it. The rename reached every other device syncing that folder,
   which then lost its data file (#235).
+- The backup before migration no longer needs a hard link, which some
+  storages do not make: Android's shared storage, where a data file of
+  an older format gave "Rature could not use its data folder.", and
+  presumably a FAT key on the desktop (not tried). An existing backup is
+  still never replaced.
 
 ## [2.3.0] - 2026-11-17
 

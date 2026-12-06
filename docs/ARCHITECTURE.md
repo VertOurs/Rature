@@ -23,7 +23,7 @@ rature/
 │   │   ├── session.py          Rules: add, strike, day rollover
 │   │   ├── merge.py            Merge two versions of the data, item by item
 │   │   ├── recurrence.py       Which recurring templates apply on a date
-│   │   ├── storage.py          XDG paths, atomic JSON writes, archiving
+│   │   ├── storage.py          Data paths, atomic JSON writes, archiving
 │   │   ├── migrations.py       Version-to-version migration base
 │   │   ├── app.py              Coordination: App, one Session, one clock
 │   │   ├── export.py           Render a day as plain text (§3.12)
@@ -53,6 +53,21 @@ rature/
 │   ├── i18n.py                 Launcher locale helpers (no gi)
 │   ├── logging_setup.py        Stderr handler, RATURE_LOG_LEVEL (no gi)
 │   └── main.py                 Process entry point
+├── android/                    The Android companion (ADR 0011), built by Flet
+│   ├── src/
+│   │   ├── main.py             Entry point `flet build` looks for
+│   │   └── rature_android/
+│   │       ├── companion.py    The screen to show, the open data, the re-read
+│   │       ├── day.py          The Day view without its widgets
+│   │       ├── reserve.py      The Reserve view without its widgets
+│   │       ├── settings.py     The chosen data folder, in the private storage
+│   │       ├── language.py     The phone's language, the desktop's catalogues
+│   │       ├── logging_setup.py  Stderr handler, for core's log too
+│   │       └── view.py         The Flet view, the only module importing Flet
+│   ├── stage.py                Copies core and the icon, compiles the catalogues, before a build
+│   ├── smoke.py                Smoke test of the APK on an emulator, through adb
+│   ├── tests/                  pytest, run from android/
+│   └── pyproject.toml          Flet settings, dependencies, tool configuration
 ├── data/
 │   ├── ui/                     One .ui per @Gtk.Template module, same name
 │   ├── icons/
@@ -124,7 +139,7 @@ and `latest_time` gives the latest time a version holds, to note a device
 clock set in the future.
 
 ### `core/storage.py`
-XDG paths, reading, atomic writing, archiving. The atomic-write procedure,
+Data paths, reading, atomic writing, archiving. The atomic-write procedure,
 directory `fsync` included, is in
 [`docs/adr/0003-single-json-file.md`](adr/0003-single-json-file.md).
 
@@ -142,13 +157,25 @@ private copy (ADR 0010): `private-copy.json` in `xdg_state_dir()`, holding the
 data folder's path, the time of the write and the data, written atomically
 with mode `0o600`, its data migrated on reading like the main file's.
 
+Every function of the module takes its folder as a parameter: `data_dir`, and
+`state_dir` for the private copy. The XDG folders are only the defaults, the
+desktop's. A device without them, the Android companion (ADR 0011), passes
+its own, and `App.open` hands `state_dir` down. `tests/test_core_is_portable.py`
+keeps `core` free of anything else that would tie it to the desktop: an
+import outside a short list of portable standard modules, or a `strftime`
+code with a flag, an extension outside the C and POSIX standards.
+
 When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
 The copy goes through a temporary file and `os.link`, which never
 overwrites: an existing backup is kept, and an interrupted copy leaves no
-truncated one. A failed copy raises `OSError`, so no migrated data is
-written without a backup. Archives are migrated in memory only and never
-rewritten, so they need none.
+truncated one. On a storage that refuses hard links, Android's shared
+storage first (ADR 0011, addendum), the copy is created exclusively and
+written through that handle: an existing backup is still never replaced,
+but a process killed during the write can leave a copy cut short. A
+failed copy raises `OSError`, so no migrated data is written without a
+backup. An archive of an older format gets the same backup before the
+merge rewrites it (`archived_day`, above).
 
 ### `core/migrations.py`
 One function per version jump, each with its own test over a sample of the
@@ -297,6 +324,76 @@ unit tested directly. The rest of `ui/` is covered structurally
 (`tests/test_ui_wiring.py`), by tests on real widgets under
 `gtk4-broadwayd` (`tests/ui/`, run in the GNOME SDK), and by a human
 looking at the running app for everything visual (`CLAUDE.md` §6).
+
+### `android/`
+The Android companion ([ADR 0011](adr/0011-android-companion.md)): the Day
+and Reserve views on a phone, on the same `core` as the desktop, hence the
+same rules and the same merge. It follows the split of `core/` and `ui/`:
+
+- `companion.py`, `day.py`, `reserve.py`, `settings.py`, `language.py` and
+  `logging_setup.py` are plain Python with no Flet import, tested at 100 %
+  of their branches.
+  `Companion` says which screen to show, one at a time: the permission,
+  the folder, a blocking message, or the views. It opens the folder the
+  user chose through `App.open(chosen=True)`, so it never creates that
+  folder and never starts an empty day in it, runs every gesture, and
+  keeps what the view must show afterwards: the write-failure banner, a
+  brief message, or the message that takes the place of the views when a
+  read fails. It also carries the re-read: `App.poll` every 5 seconds in
+  the foreground, `App.catch_up` on the way back, nothing behind another
+  application, and with them the day rollover. `DayPresenter` and
+  `ReservePresenter` give each view its rows, what each row offers, and
+  its gestures, every one of them a call to `App` through
+  `Companion.perform`.
+- The application's private storage holds what must never reach the
+  synced folder: `settings.json`, the path of the chosen folder, and
+  `state/`, the private copy of ADR 0010, passed to `App.open` as its
+  state folder.
+- `logging_setup.py` attaches one stderr handler to the loggers of `core`
+  and of the companion, in the desktop's format: a merge leaves its line
+  on a phone too (ADR 0010). A built Flet application keeps stderr in a
+  `console.log` file of its cache folder.
+- `view.py` is the only module that imports Flet. It asks Android for
+  "All files access" through `flet-permission-handler`, runs the timer of
+  the re-read, follows the application in and out of the foreground, and
+  draws the state again when something changed; it decides nothing. A
+  navigation bar leads to the Day and to the Reserve. The views keep
+  their controls from one redraw to the next, each with its own entry, so
+  a change that arrives while typing leaves the entry alone. Its tests
+  build each state without a screen; how it looks is checked on a phone.
+
+`core` has one home, `src/rature/core`. `flet build` packages the folder
+`android/src` and nothing else, so `stage.py` copies `core` and
+`rature/i18n.py` there before a build, and compiles the catalogues of
+`po/` next to them: the companion shows the desktop's translations, in
+the first language of the phone. It also copies the desktop's icon, as
+`assets/icon.svg`, from which `flet build` draws every Android icon and
+the launch screen; the colour behind them is set in
+`android/pyproject.toml`. Git ignores those
+copies, and the tests run `core` from `src/`.
+`android/tests/test_layout.py` checks that Flet stays in the view, that
+the companion imports nothing of the desktop beyond what `stage.py`
+copies, and that each of its visible texts is in every catalogue.
+
+`.github/workflows/android.yml` runs the companion's checks, then
+`stage.py` and `flet build apk`, and attaches the APK to the run as an
+artifact. It starts only when a file it depends on changes, or by hand; a
+test ties its list of paths to what `stage.py` copies. That APK is signed
+with the debug key: it is for testing on a phone, not for distribution.
+
+A last job installs that APK on an emulator and runs `smoke.py`: a black
+box, through `adb`, with no root and no test code in the APK (a last
+step of the job, apart from the script, uses root to print the log of the
+application). The script
+writes a data file with `core` as the desktop does, in the format before
+the current one, pushes it to the shared storage, grants "All files
+access", starts the application, types the folder as a user would, and
+waits for the task on screen, which it reads with `uiautomator`. It then
+checks the backup before migration, adds a task, and reads the data file
+back. It proves what no test on a computer can: that the packaged Python
+starts on Android, and that `core` reads, backs up and writes a real file
+on the shared storage, which makes no hard link (ADR 0011, addendum). How
+the application looks is still checked on a phone.
 
 ---
 
@@ -511,7 +608,10 @@ Simplicity decisions, not to be revisited without a strong reason.
 - No network sync of its own: a tool that copies whole files, such as
   Syncthing, shares the data folder, and Rature only reads before it
   writes. See [`docs/adr/0009-sync-through-a-chosen-folder.md`](adr/0009-sync-through-a-chosen-folder.md)
-- No mobile client or external capture file. See
-  `docs/internal/ROADMAP.md`, "Repoussé volontairement"
-- No runtime dependency beyond the GNOME runtime and the Python standard
-  library. See `CLAUDE.md` §4 rule 6
+- No full mobile application and no external capture file: the Android
+  companion ([ADR 0011](adr/0011-android-companion.md)) stops at the Day
+  and Reserve views. See `docs/internal/ROADMAP.md`, "Repoussé
+  volontairement"
+- No runtime dependency of the desktop beyond the GNOME runtime and the
+  Python standard library. See `CLAUDE.md` §4 rule 6. The companion alone
+  depends on Flet, see ADR 0011, "New dependencies"
