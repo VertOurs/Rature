@@ -7,7 +7,7 @@ fusionnée. Chaque PR des étapes R1 à R5 y renvoie.
 
 ## Reprise
 
-- Étape en cours : R2 (`docs/adr-index`). R1 FAITE.
+- Étape en cours : R3 (`docs/public-wording`). R1 et R2 FAITES.
 - Référence de départ : `origin/main` en `917bd34`.
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE ci-dessous.
 
@@ -110,7 +110,58 @@ Non vérifiable ici, checklist dans la PR : rendu du README sur GitHub
 
 ### R2. `docs/adr-index`
 
-État : à faire.
+État : FAITE le 6 décembre 2026 à 19 h 20 (heure de Paris). PR
+brouillon [#255](https://github.com/VertOurs/Rature/pull/255), CI verte
+sur `4e01489` (run `47683939278`, tentative 2). Tentative 1 : job `ui` en
+échec sur « Invalid cross-device link » pendant la mise à jour de
+`org.gnome.Sdk` (panne du runner déjà vue, sans lien avec le diff, qui ne
+touche que `docs/adr/`), les six autres jobs verts ; relancé une fois,
+vert.
+
+Commits (depuis `917bd34`) :
+
+- `04439e6` docs(adr): replace internal names of work with plain terms
+- `8b2c37b` docs(adr): write every status in the same form
+- `036d83c` docs(adr): note in ADR 0003 how synchronisation kept the JSON file
+- `03ff9ba` docs(adr): date the state of the Filen test in ADR 0010
+- `4e01489` docs(adr): add an index of the decisions
+
+Contenu : index `docs/adr/README.md` (10 ADR, numéro, titre, statut,
+date, résumé) ; statuts de 0009 et 0010 mis à la forme des autres
+(« accepted, … », liens dans les deux sens), 0007 inchangé car déjà à
+cette forme ; addendum daté de l'ADR 0003 vers 0009 et 0010 ; ligne
+datée sur Filen dans l'ADR 0010 ; « chantier » (0009, 0010), « Repoussé
+volontairement » (0007, 0008), « Cadrage du 31 octobre 2026 » (0009) et
+« Session B » (0006) remplacés. Seul `docs/adr/` change.
+
+Contrôles : ruff, format, mypy verts ; `pytest --cov --ignore=tests/ui`
+1309 réussis, 8 ignorés, couverture 100 % ; aucun lien mort ni ancre
+morte dans `docs/adr/`. Aucun test touché.
+
+Relecture du sous-agent :
+
+- Bloquant, traité : la phrase d'ouverture de l'index décrivait une
+  convention (« une décision qui change reçoit un nouvel ADR ») que les
+  ADR ne suivent pas (addenda de 0008 et 0009 qui changent la décision,
+  retrait de 0007 dans l'ADR même). Remplacée par une description exacte.
+- Détails traités : « rejected in the roadmap, an internal document in
+  French » (0007), « in milestone 11 » (0009), deux messages de commit
+  rendus exacts (réécrits avant tout push).
+- Détails non traités, au journal : voir Idées (ADR 0009 sur pCloud,
+  références internes hors de RV5).
+
+**DÉCISION À VALIDER** :
+
+- La ligne datée de l'ADR 0010 ne nomme pas `docs/SYNCING.md`, qui
+  n'existe pas sur `main` tant que R1 n'est pas fusionnée (règle 11 de
+  `CLAUDE.md`) : elle dit « the syncing guide ». Elle dit aussi que la
+  section Filen quitte le README, ce qui n'est vrai qu'avec R1 : fusionner
+  R2 après R1, ou avec elle. Option écartée : nommer le fichier, ce qui
+  lierait R2 à R1. Après les deux fusions, un lien vers `../SYNCING.md`
+  peut être ajouté.
+- L'addendum de l'ADR 0003 conclut « This decision stands » : c'est le
+  statut « accepted » redit, rien de nouveau, mais c'est une phrase de
+  décision écrite par l'agent.
 
 ### R3. `docs/public-wording`
 
@@ -133,6 +184,20 @@ Non vérifiable ici, checklist dans la PR : rendu du README sur GitHub
   hors de la lettre de RV4 : à trancher par VertOurs (texte en première
   personne).
 - Un test qui vérifie que le README renvoie à `docs/SYNCING.md`.
+- ADR 0009, addendum pCloud : « Rature is therefore tested and documented
+  with both » (Syncthing et pCloud), de même nature que la phrase retirée
+  du README par RV3. RV3 ne vise que le README et l'ADR 0010 : à trancher
+  par VertOurs (une ligne datée comme pour l'ADR 0010 ?).
+- ADR 0009 et 0010 : « tested and documented with Syncthing only »
+  (0009, décision du 31 octobre) et « after a test on two real
+  computers » (0010) décrivent un plan qui n'a pas été suivi ; à dater
+  éventuellement, sans changer la décision.
+- Références internes hors de la lettre de RV5, déjà là avant la revue :
+  section française « Refus métier » de la spec (0009), numéros « 7.1 »,
+  « 7.2 », « 7.3 » de la roadmap (0007, 0008), « step E4/E5/E6 » avant
+  leur explication (0010), « To be validated by VertOurs (step E4) »
+  périmé dans 0010 (validé le 4 décembre, section « Decisions validated
+  after the second review »).
 
 ## Fin de session
 
