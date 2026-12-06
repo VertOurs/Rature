@@ -7,7 +7,7 @@ fusionnée. Chaque PR des étapes R1 à R5 y renvoie.
 
 ## Reprise
 
-- Étape en cours : R3 (`docs/public-wording`). R1 et R2 FAITES.
+- Étape en cours : R4 (`test/split-by-purpose`). R1 à R3 FAITES.
 - Référence de départ : `origin/main` en `917bd34`.
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE ci-dessous.
 
@@ -165,7 +165,73 @@ Relecture du sous-agent :
 
 ### R3. `docs/public-wording`
 
-État : à faire.
+État : FAITE le 6 décembre 2026 à 19 h 34 (heure de Paris). PR
+brouillon [#256](https://github.com/VertOurs/Rature/pull/256), CI verte
+sur `636ca39` (run `47685693865`, sept jobs).
+
+Commits (depuis `917bd34`) :
+
+- `a6ac378` docs: say milestone instead of chantier in the CHANGELOG
+- `a2e717f` docs: replace the em dash in the CHANGELOG
+- `7d17090` docs: show every source file in the architecture tree
+- `6280700` docs: describe po/ and pyproject.toml as they are now
+- `7838e80` docs: say which documents the architecture cites are internal
+- `74b400b` docs: label the code blocks of CONTRIBUTING and ARCHITECTURE
+- `cd5bcf6` docs: list every CI job in CONTRIBUTING
+- `5875fdc` docs: say meson install where CONTRIBUTING said ninja install
+- `1875bf8` docs: list the commit scopes in use
+- `aef2007` docs: say who signs the commits that land on main
+- `34e86bf` docs: say that CLAUDE.md is written for the agent
+- `636ca39` docs(roadmap): rename the showcase section to repository presentation
+
+Faits revérifiés avant correction : jobs de `ci.yml` (`lint`,
+`test-python` en matrice 3.13 et 3.14, `test` qui les résume, `meson`,
+`flatpak`, `ui`) ; checks exigés par le ruleset (`STATE.md`, « Dépôt ») ;
+scopes de l'historique de `main` (clone approfondi pour les compter) ;
+signature du commit `917bd34` de `main` : committer GitHub, clé de
+GitHub, vérifiée.
+
+Contrôles : ruff, format, mypy verts ; `pytest --cov --ignore=tests/ui`
+1309 réussis, 8 ignorés, couverture 100 %. Script d'arbre : chaque
+fichier de `git ls-files src` hors `__init__.py` est dans l'arbre, et
+rien d'autre. Aucun lien mort, aucun tiret cadratin, aucun bloc de code
+sans langage dans les fichiers touchés. Plus aucun « chantier » dans
+CHANGELOG, CONTRIBUTING, ARCHITECTURE (le README est traité par R1, sans
+occurrence). Aucun test touché.
+
+Choix notés :
+
+- L'arbre garde sa forme (`src/rature/` en une ligne) et gagne
+  `src/meson.build` et `src/rature.in` au même niveau : redessiner `src/`
+  aurait décalé tout l'alignement et touché la ligne `tests/`, que R4
+  modifie.
+- Les trois `__init__.py` ne sont pas dans l'arbre (marqueurs de paquet).
+- Hors de la liste R3, par application de RV5 : l'ARCHITECTURE renvoyait
+  à la section française « Repoussé volontairement » de la roadmap,
+  comme les ADR ; le renvoi passe par le fichier.
+- La ligne `tests/` de l'arbre et le chemin `tests/test_ui_wiring.py`
+  restent à R4.
+
+Relecture du sous-agent : aucun bloquant.
+
+- À corriger, traité : `pytest --cov` tourne dans `test-python`, que
+  `test` résume, et les jobs tournent en parallèle, pas après ; la liste
+  des scopes omettait `roadmap` (utilisé par cette même branche), `readme`
+  et `lint`.
+- Détails traités : place de « in French » dans la ligne sur `CLAUDE.md` ;
+  le lanceur va sous `bindir`, pas `datadir` ; `pyproject.toml` porte le
+  groupe de dépendances, pas des réglages pour chaque outil ; « capture
+  from a synced folder » repris dans l'entrée `1.2.0`, comme dans `1.3.0` ;
+  deux messages de commit rendus exacts. Correctifs intégrés aux commits
+  concernés, réécrits avant tout push.
+- Détails non traités : voir Idées (`CONTRIBUTING.md`, « milestone 3 »
+  périmé ; « chantier » dans du code et des tests) ; conflit d'une ligne
+  attendu avec R4 dans l'arbre (ligne `po/` voisine de la ligne
+  `tests/`), signalé dans la PR.
+
+Traduction : « capture depuis une boîte de dépôt » (entrée `1.2.0`)
+devient « capture from a synced folder », terme déjà employé deux fois
+dans le CHANGELOG pour la même fonction.
 
 ### R4. `test/split-by-purpose`
 
@@ -192,6 +258,17 @@ Relecture du sous-agent :
   (0009, décision du 31 octobre) et « after a test on two real
   computers » (0010) décrivent un plan qui n'a pas été suivi ; à dater
   éventuellement, sans changer la décision.
+- `CONTRIBUTING.md`, « Running from a local install » : « Once the
+  window reads `Gio.Settings` (milestone 3) » est périmé (la fenêtre lit
+  ses réglages depuis longtemps) et « milestone 3 » n'y est pas expliqué.
+- « chantier » reste dans du code et des tests (`src/rature/i18n.py:43`,
+  `src/rature/ui/reserve_row.py:104`, `tests/test_logging_setup.py:3`,
+  `tests/test_translations.py:50`, `tests/test_ui_wiring.py:406`) : hors
+  documents, donc hors RV5.
+- `docs/ARCHITECTURE.md`, « Deliberately absent » : « Rature only reads
+  before it writes » date d'avant la fusion (ADR 0010) ; le diagramme
+  d'états écrit `archive/AAAA-MM-JJ.json` (format français) au lieu de
+  `YYYY-MM-DD`.
 - Références internes hors de la lettre de RV5, déjà là avant la revue :
   section française « Refus métier » de la spec (0009), numéros « 7.1 »,
   « 7.2 », « 7.3 » de la roadmap (0007, 0008), « step E4/E5/E6 » avant
