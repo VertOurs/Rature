@@ -2,11 +2,23 @@
 
 Rature syncs nothing itself: no account, no server, no network. It keeps
 its data in one folder, and a tool that copies whole files between
-computers can share that folder. Rature is tested with
-[Syncthing](https://syncthing.net/) and with [pCloud](https://www.pcloud.com/)
-through its **Sync** feature, which keeps a real local folder. Do not use the
-virtual drive `~/pCloudDrive`. Any tool that copies whole files should work,
-but only the conflict copies of these two are recognized.
+computers can share that folder. This page explains how to set it up and
+what Rature does with what the sync tool brings.
+
+## Sync tools
+
+Any tool that copies whole files should work, but Rature recognizes the
+conflict copies of two of them only:
+
+- [Syncthing](https://syncthing.net/).
+- [pCloud](https://www.pcloud.com/), through its **Sync** feature, which
+  keeps a real local folder. Do not use the virtual drive
+  `~/pCloudDrive`.
+
+The merge described below is covered by tests in which two devices share
+one folder, the folder standing in for the sync tool.
+
+[Filen](#filen) creates no conflict copy, and has a section of its own.
 
 ## Setting it up
 
@@ -62,8 +74,11 @@ with the data ([ADR 0009](adr/0009-sync-through-a-chosen-folder.md)).
 ## Filen
 
 [Filen](https://filen.io/) keeps a real local folder too, and creates no
-conflict copy: the merge above is what keeps both computers' changes. Its
-desktop client does not start by itself on Linux, and a sync tool that is
-not running syncs nothing. [`contrib/filen/`](../contrib/filen/README.md)
+conflict copy: the merge above is what keeps both computers' changes.
+Rature has not yet been tried with Filen on two real computers; the tests
+cover the merge, not Filen.
+
+Its desktop client does not start by itself on Linux, and a sync tool that
+is not running syncs nothing. [`contrib/filen/`](../contrib/filen/README.md)
 holds an optional script that installs Filen if it is missing and starts
 it hidden at login, and a NixOS module that does the same.
