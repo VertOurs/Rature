@@ -7,7 +7,7 @@ fusionnée. Chaque PR des étapes R1 à R5 y renvoie.
 
 ## Reprise
 
-- Étape en cours : R4 (`test/split-by-purpose`). R1 à R3 FAITES.
+- Étape en cours : R5 (`build/bump-version`). R1 à R4 FAITES.
 - Référence de départ : `origin/main` en `917bd34`.
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE ci-dessous.
 
@@ -235,7 +235,96 @@ dans le CHANGELOG pour la même fonction.
 
 ### R4. `test/split-by-purpose`
 
-État : à faire.
+État : FAITE le 6 décembre 2026 à 19 h 53 (heure de Paris). PR brouillon
+[#257](https://github.com/VertOurs/Rature/pull/257), CI verte sur `d4d0c3b`
+(run `47687759322`, sept jobs, premier essai).
+
+Commits (depuis `917bd34`) :
+
+- `ddc5583` test: group the tests by what they check
+- `3ff6f28` build: run only the product's tests in meson test
+- `8bd3432` docs: show the folders of tests/ in the architecture
+- `5a3891c` test: add a sample of the files written by v2.4.0
+- `d4d0c3b` docs: say in CONTRIBUTING where each kind of test goes
+
+Rangement (RV7) : 29 fichiers `test_core_*` dans `tests/core/` ;
+`focus_kept_on_add`, `i18n`, `logging_setup`, `place_kept_on_rebuild`,
+`translations`, `ui_reorder`, `ui_weekdays`, `ui_wiring` dans
+`tests/static/` ; `aur_checksum`, `autonomous_guard`, `contrib_filen`,
+`packaging`, `repo_lint`, `versions` dans `tests/repo/`. Tout en
+`git mv`, chemins passés à `parents[1]` ou `parents[2]`. Suivent le
+déplacement : `contrib/filen/README.md:122`, `po/POTFILES.in:3`, la
+docstring de `rature.core`, `ROADMAP.md:393`.
+
+Contrôles :
+
+- Après le déplacement : 1317 tests collectés hors `tests/ui`, comme sur
+  `main`, et le même nombre fichier par fichier (comptes comparés avant
+  et après). Noms de fichiers uniques dans `tests/` (`conftest.py` deux
+  fois, comme sur `main`).
+- `meson test` (build de travail, `meson setup` depuis le venv) :
+  `pytest -q tests/core tests/static`, 1159 réussis, 8 ignorés ; aucun
+  test de `tests/repo` (150) dans le journal de Meson.
+- Final : ruff, format, mypy verts ; `pytest --cov --ignore=tests/ui`
+  1312 réussis, 8 ignorés, couverture 100 % ; 1320 collectés.
+- Aucun lien mort ni tiret cadratin ajouté ; `git diff --check` propre.
+
+Écart au critère « même nombre de tests » : tenu par le commit de
+déplacement (1317). L'échantillon `v2.4.0`, demandé par la même ligne de
+la fiche, ajoute trois cas paramétrés (chargement du fichier principal,
+des archives, ouverture du dossier) : 1320 en fin de branche.
+
+Tests existants modifiés, justification : dans
+`tests/core/test_core_validation.py`, `test_every_file_format_is_represented`
+attend `{1, 2, 3, 4, 5}` et `test_the_generated_files_are_not_edited_by_hand`
+gagne `"v2.4.0": 5`. Ils listent les formats représentés ; l'échantillon
+demandé par la fiche en ajoute un. Les deux deviennent plus stricts.
+
+Échantillon `v2.4.0` : aucun tag local dans le clone, et le garde-fou
+refuse d'en créer (refus noté, non retenté). Le tag a été résolu par
+l'API (`v2.4.0` vers `93744a1`), l'arbre extrait par
+`git archive 93744a1 src/rature/core`, puis le scénario de `generate.py`
+lancé seul (`--scenario`). Les six anciens échantillons ne sont pas
+régénérés : seuls leurs identifiants aléatoires changeraient. `v2.4.0`
+est la première version qui écrit le format 5 (`v2.3.0` écrit encore le
+4). `v2.4.1` existe aussi ; la fiche nomme `v2.4.0`, qui suffit à
+représenter le format 5.
+
+Relecture du sous-agent :
+
+- Bloquant, traité : depuis `v2.4.0`, le cœur garde une copie privée
+  sous `XDG_STATE_HOME`, et `generate.py` ne l'isolait pas. Lancer le
+  script remplaçait la copie privée du développeur
+  (`~/.local/state/rature/private-copy.json`). Le mode `--scenario` tourne
+  maintenant avec un dossier d'état jetable ; vérifié avec un `HOME`
+  vierge (rien écrit, alors que la même commande sans le correctif y
+  écrit). Dans le conteneur de session, ma génération puis celle du
+  sous-agent ont créé ce fichier sous `/root/.local/state/` : machine
+  jetable, aucune donnée réelle, laissé tel quel.
+- À corriger, hors de portée (fichiers protégés) : chemins d'avant R4
+  dans `.github/workflows/ci.yml:47` et `docs/internal/MODE-AUTONOME.md:47`
+  (`tests/test_translations.py`, consignes en vigueur, donc renvois morts
+  au sens de la règle 11), `docs/internal/CADRAGE-FILEN.md:30`
+  (`tests/test_repo_lint.py`), `docs/internal/STATE.md:58`, `:419`, `:422`.
+  Listés dans la PR.
+- Suggestions traitées : deux formulations du message du commit Meson
+  (le lint visé est celui du dépôt Flatpak ; l'AUR a `check()`, pas
+  `%check`) ; la docstring de `generate.py` donne la marche à suivre pour
+  ajouter un seul tag. Intégrées aux commits, réécrits avant tout push.
+- Suggestions non traitées : voir Idées.
+
+Fusion : conflit d'une ligne attendu avec R3 dans l'arbre de
+`docs/ARCHITECTURE.md` (ligne `po/` de R3 juste au-dessus du bloc
+`tests/`) : garder les deux. Aucun conflit avec R1 ni R2 (simulation de
+fusion par `merge-tree`).
+
+Non vérifiable en session cloud : le `check()` ou `%check` d'un vrai
+paquet AUR, COPR ou Mageia après ce changement (case dans la PR).
+
+Refus du garde-fou : une commande qui écrivait ce journal a été refusée
+parce que son texte citait la commande de création de tag. Rien n'avait
+été écrit ; la phrase a été reformulée sans la citer. Aucun tag n'était
+en jeu.
 
 ### R5. `build/bump-version`
 
@@ -263,8 +352,8 @@ dans le CHANGELOG pour la même fonction.
   ses réglages depuis longtemps) et « milestone 3 » n'y est pas expliqué.
 - « chantier » reste dans du code et des tests (`src/rature/i18n.py:43`,
   `src/rature/ui/reserve_row.py:104`, `tests/test_logging_setup.py:3`,
-  `tests/test_translations.py:50`, `tests/test_ui_wiring.py:406`) : hors
-  documents, donc hors RV5.
+  `tests/test_translations.py:50`, `tests/test_ui_wiring.py:406`, chemins
+  d'avant R4, sous `tests/static/` après) : hors documents, donc hors RV5.
 - `docs/ARCHITECTURE.md`, « Deliberately absent » : « Rature only reads
   before it writes » date d'avant la fusion (ADR 0010) ; le diagramme
   d'états écrit `archive/AAAA-MM-JJ.json` (format français) au lieu de
@@ -275,6 +364,18 @@ dans le CHANGELOG pour la même fonction.
   leur explication (0010), « To be validated by VertOurs (step E4) »
   périmé dans 0010 (validé le 4 décembre, section « Decisions validated
   after the second review »).
+- `test_every_file_format_is_represented` code en dur `{1, 2, 3, 4, 5}` ;
+  `set(range(1, CURRENT_VERSION + 1))` aurait signalé qu'aucun
+  échantillon de version publiée n'avait le format 5 depuis `v2.4.0`.
+- Deux contrôles du produit ne tournent plus dans le `%check` des
+  paquets depuis R4, conformément à RV7 (« versions, paquets » dans
+  `tests/repo/`) : `test_versions.py::test_core_and_ui_are_importable`
+  (import du produit) et les contrôles de gresource, `.desktop`, icône et
+  `POTFILES` de `test_packaging.py`, qui lisent des fichiers du produit.
+  À reclasser éventuellement dans `tests/static/`.
+- `generate.py` ne sait régénérer que tous les tags à la fois ; une
+  option pour un seul tag remplacerait la marche manuelle de sa
+  docstring.
 
 ## Fin de session
 
