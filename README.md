@@ -137,7 +137,7 @@ to protect. Those are exactly the mechanisms that make a list stop
 working when executive function or motivation is the part that is
 missing, turning a task manager into one more source of guilt. Rature
 removes them instead of managing around them: nothing to plan, nothing
-to prioritize, nothing to fall behind on, nothing scored.
+to rank, nothing to fall behind on, nothing scored.
 
 A struck task stays visible in its block instead of disappearing: a
 small, precious hit of "I did that" in a context where it does not come
