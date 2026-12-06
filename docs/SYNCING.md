@@ -16,7 +16,9 @@ conflict copies of two of them only:
   `~/pCloudDrive`.
 
 The merge described below is covered by tests in which two devices share
-one folder, the folder standing in for the sync tool.
+one folder, the folder standing in for the sync tool. No sync tool has yet
+been tried with Rature on two real computers: the tests cover the merge,
+not the tools.
 
 [Filen](#filen) creates no conflict copy, and has a section of its own.
 
@@ -75,8 +77,8 @@ with the data ([ADR 0009](adr/0009-sync-through-a-chosen-folder.md)).
 
 [Filen](https://filen.io/) keeps a real local folder too, and creates no
 conflict copy: the merge above is what keeps both computers' changes.
-Rature has not yet been tried with Filen on two real computers; the tests
-cover the merge, not Filen.
+Like the other tools, Filen has not yet been tried with Rature on two
+real computers.
 
 Its desktop client does not start by itself on Linux, and a sync tool that
 is not running syncs nothing. [`contrib/filen/`](../contrib/filen/README.md)
