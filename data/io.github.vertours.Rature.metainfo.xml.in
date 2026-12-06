@@ -73,6 +73,18 @@
   </screenshots>
 
   <releases>
+    <release version="2.4.0" date="2026-12-06">
+      <description>
+        <p>
+          Rature 2.4. Several devices now merge their data, like KeePass: a
+          change made on another computer is merged task by task instead of
+          replacing the file, and shows within seconds while the window is
+          open. The data format moves to version 5: update every device on
+          the same day, because an older version refuses to write the new
+          file.
+        </p>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-11-17">
       <description>
         <p>
