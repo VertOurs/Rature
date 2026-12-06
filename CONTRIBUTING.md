@@ -172,10 +172,23 @@ One tag per version, one CHANGELOG entry in the Keep a Changelog format,
 never a release without green CI. Tag form: `v` followed by the version,
 e.g. `v0.2.0`, matching the tag a GitHub release publishes under.
 
+Bump the version with the script, never by hand:
+
+```sh
+python3 build-aux/bump-version.py 2.5.0
+```
+
+It writes the number in every file that `test_versions.py` compares, and
+adds a `<release>` dated today to the metainfo. It writes nothing if one of
+those files lacks its version line, if they disagree, or if the new
+version is malformed or does not come after the current one. The metainfo
+release note, its translations in `po/` and the CHANGELOG entry are still
+written by hand.
+
 The AUR files in `build-aux/aur/` keep `sha256sums` at `SKIP`: a tag's
 archive contains them, so they cannot hold its checksum. The release
 workflow attaches completed copies to the release (`rature-aur.tar.gz`).
-Bump `pkgver` in both files with the version, never the checksum.
+The script bumps `pkgver` in both files, never the checksum.
 
 ## Interface
 
