@@ -2,6 +2,9 @@
 
 Where things live, and why. Updated whenever the structure changes.
 
+A section number such as §3.2 refers to the product specification,
+`docs/internal/SPECIFICATION.md`, an internal document in French.
+
 ---
 
 ## The rule that matters
@@ -529,7 +532,7 @@ Simplicity decisions, not to be revisited without a strong reason.
 - No network sync of its own: a tool that copies whole files, such as
   Syncthing, shares the data folder, and Rature only reads before it
   writes. See [`docs/adr/0009-sync-through-a-chosen-folder.md`](adr/0009-sync-through-a-chosen-folder.md)
-- No mobile client or external capture file. See
-  `docs/internal/ROADMAP.md`, "Repoussé volontairement"
+- No mobile client or external capture file. See the roadmap,
+  `docs/internal/ROADMAP.md` (internal, in French)
 - No runtime dependency beyond the GNOME runtime and the Python standard
   library. See `CLAUDE.md` §4 rule 6
