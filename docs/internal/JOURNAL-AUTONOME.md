@@ -1056,6 +1056,13 @@ dossier synchronisé par FolderSync) a donné quatre points, B1 à B4.
   repli, `os.replace`, `fsync` du dossier) passent sur le système de
   fichiers d'Android. Reste le vrai téléphone, à côté de l'outil de
   synchro
+- La version corrigée du repli (`8eccd03`) est prouvée de la même façon,
+  exécution 47658814391 sur `d07f528` : `ln` refusé (« Permission
+  denied »), le journal de l'application dit `no hard link in
+  /storage/emulated/0/Rature: Permission denied` puis `backed up the
+  data file before migration`, `data.json.v4.bak` (455 octets) est la
+  copie exacte, `data.json` est réécrit au format 5 avec la tâche
+  ajoutée
 - Écart à la barrière, dit ici : la première version a été poussée avant
   sa relecture, pour avoir la preuve de l'émulateur au plus tôt (12
   minutes par exécution). La relecture indépendante est venue ensuite,
@@ -1117,6 +1124,25 @@ dossier synchronisé par FolderSync) a donné quatre points, B1 à B4.
     choix retenu à un lancement précédent, où le message bloquant reste
   - deux tests de la vue créent maintenant le dossier qu'ils choisissent
     (`Elsewhere`, `empty`), puisqu'un chemin sans dossier ne passe plus
+- Relecture indépendante : **un bloquant**, corrigé (`63fe8ae`). Un
+  dossier retenu à un lancement précédent et disparu depuis donnait bien
+  le message bloquant, mais `Choose a Folder…` puis `Use This Folder` sur
+  ce même chemin, que l'écran porte, tombait sur le refus nouveau : plus
+  de `Try Again`, une impasse. Le dossier déjà retenu est maintenant
+  reconnu, que ses données se soient ouvertes ou non, et ramène au
+  message bloquant. Deux tests le gardent, dans la présentation et dans
+  la vue
+- « À corriger » de la même relecture, traités dans le même commit :
+  chercher un chemin ne lève plus jamais (`os.path.isdir` au lieu de
+  `Path.is_dir`, qui lève pour un nom trop long avant Python 3.14 ; l'APK
+  embarque la 3.14, les contrôles locaux tournent en 3.13) ; le refus
+  affiché ne survit plus à un passage par l'écran de permission ; un
+  test manquait pour le dossier retenu puis disparu avant le lancement,
+  ajouté
+- Détails traités : un champ validé vide efface le refus ; le test qui
+  ne prouvait pas son nom est remplacé ; le rafraîchissement du champ
+  après `Browse…` est maintenant vérifié ; « emplacement » devient
+  « chemin » dans la phrase française (`8896dc9`)
 
 **B2. Icône de Rature dans l'APK : FAITE** (`8487f87`, `a0e3aae`)
 
@@ -1139,6 +1165,27 @@ dossier synchronisé par FolderSync) a donné quatre points, B1 à B4.
 - Rendu vérifié ici avec le générateur de Flet lui-même, avant la CI :
   la page tient en entier sous un masque rond comme sous un masque carré
   arrondi
+- **Contrôlé dans l'APK construit par la CI** (exécution 47658814391,
+  job `apk`, sur `d07f528`) : la construction dit `Found "icon" image
+  at …/android/src/assets/icon.svg` puis `Generated app icons` (et non
+  `Generated default app icons`) ; les ressources de l'APK portent
+  `color/ic_launcher_background` à `#ffdeddda` ; le premier plan
+  `xxxhdpi` extrait de l'APK (432 x 432) a été décodé ici depuis le
+  journal de l'exécution : identique au pixel près au rendu attendu de
+  l'icône du dépôt, et sans rapport avec le logo de Flet. Regardé :
+  c'est la page de Rature et sa rature rouge, entière, sur le gris.
+  Reste à VertOurs le rendu sur le lanceur du téléphone
+- Relecture indépendante, sans bloquant, deux « à corriger » traités :
+  - l'écran de démarrage, qui reprend l'icône faute d'image propre,
+    montrait la page blanche sur fond blanc en thème clair : même gris
+    que derrière l'icône (`b009b07`, `[tool.flet.splash].color`, clé lue
+    dans le code de Flet ; le thème sombre garde le fond par défaut)
+  - l'étape de CI qui contrôle l'icône passait avant l'envoi de l'APK :
+    en échouant, elle aurait privé du test sur émulateur et de l'APK.
+    Elle passe après, et imprime d'abord ce qu'elle lit (`fe15d10`)
+- Détails traités : commentaire du `pyproject.toml` (le gris est une
+  nuance plus claire que le bord de la page, pas la même), nom du test
+  de la couleur de fond, deux formulations qui oubliaient l'icône
 
 **B4. Checklist, journal, PR : FAITE**
 
@@ -1182,8 +1229,8 @@ dossier synchronisé par FolderSync) a donné quatre points, B1 à B4.
     Flet recadre lui-même. Conséquence non demandée : l'écran de
     démarrage, qui reprend l'icône quand aucune image `splash` n'est
     fournie, montre maintenant la page de Rature au lieu du logo de
-    Flet. Option écartée : une icône `icon_android.svg` composée à la
-    main, seconde source à tenir
+    Flet, sur le même gris en thème clair. Option écartée : une icône
+    `icon_android.svg` composée à la main, seconde source à tenir
 54. **Contrôle de l'icône dans l'APK** : le fond est lu par la CI dans
     les ressources de l'APK, et l'image du premier plan est imprimée en
     base64 dans le journal de l'exécution, regardée ici. Option écartée :
