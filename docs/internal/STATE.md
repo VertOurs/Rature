@@ -6,6 +6,18 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **6 décembre 2026 : la `2.4.0` ne s'ouvre pas sur un dossier
+  synchronisé qui refuse les liens physiques.** Constat de VertOurs le
+  jour de la sortie, sur un PC : au premier lancement, la sauvegarde
+  avant migration (§2.7.10) échoue sur `os.link` (`PermissionError`,
+  `EPERM`, à travers le portail) et Rature s'arrête sur « Rature could
+  not use its data folder. ». Aucune donnée touchée. Contournement :
+  copier soi-même `data.json` en `data.json.v4.bak`, l'application saute
+  alors cette étape. Correctif sur la branche
+  `fix/backup-without-hard-link` : là où le lien est refusé, la copie est
+  créée par création exclusive (ADR 0009, addendum du 6 décembre 2026).
+  L'essai du 1er novembre 2026 avait porté sur un dossier jetable, pas
+  sur un dossier synchronisé. Version : correctif, `2.4.1`.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
   Filen ne crée aucune copie de conflit, la synchro de l'ADR 0009 y perd
@@ -293,7 +305,9 @@ session n'extrait pas les notes de version du metainfo ; relue par un
 relecteur indépendant. Préparée en session cloud. Le garde-fou de ces
 sessions réserve à VertOurs la ligne de version de `pyproject.toml`, la
 fusion et le tag : il les a confiés à la session, par une demande
-expresse du 6 décembre 2026, pour cette sortie seulement.
+expresse du 6 décembre 2026, pour cette sortie seulement. La session a
+fait la ligne de version et la fusion (#250, squash `93744a1`) ; le tag
+`v2.4.0` a été posé par VertOurs.
 
 `1.9.0` (25 octobre 2026) publie les noms accessibles (PR #170) et la
 fenêtre Statistiques rafraîchie au passage du jour (PR #171). Mineure,
