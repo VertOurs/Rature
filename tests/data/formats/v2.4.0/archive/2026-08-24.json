@@ -1,0 +1,79 @@
+{
+  "version": 5,
+  "date": "2026-08-24",
+  "counter": 6,
+  "locked": false,
+  "tasks": [
+    {
+      "id": "bbde0cc8-d184-44bc-9329-2ccaa93ae59b",
+      "num": 1,
+      "text": "écrire les tests ✓ 0",
+      "done": true,
+      "done_at": "2026-08-24T09:00:00+02:00",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "0ded5e67-4a90-4e52-ba66-dc0027636be1",
+      "num": 2,
+      "text": "call the bank 0",
+      "done": false,
+      "done_at": null,
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": true,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "2fc58abd-f698-4e77-b157-1be3033dd30f",
+      "num": 4,
+      "text": "already done 0",
+      "done": true,
+      "done_at": "2026-08-24T09:00:00+02:00",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "9f965e2b-ac30-4c44-8d3c-6a0dd7f3cf11",
+      "num": 5,
+      "text": "fix the bike 0",
+      "done": false,
+      "done_at": null,
+      "origin": "reserve",
+      "source_id": "65cea456-9b18-4648-ac0f-431f20c2efaf",
+      "source_created": "2026-08-24",
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-24T07:00:00+00:00"
+    }
+  ],
+  "deletions": [
+    {
+      "id": "04c1fdf9-996d-4dcd-ae86-b4ed336644a9",
+      "num": 3,
+      "text": "never mind 0",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "done": false,
+      "done_at": null,
+      "priority": false,
+      "index": 2,
+      "deleted_at": "2026-08-24T09:00:00+02:00"
+    }
+  ],
+  "removed": [],
+  "order_modified": "1970-01-01T00:00:00+00:00",
+  "locked_modified": "1970-01-01T00:00:00+00:00"
+}

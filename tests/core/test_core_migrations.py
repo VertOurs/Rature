@@ -562,7 +562,7 @@ def test_an_older_main_file_passes_the_strict_reading(
 # Step 4 -> 5: what the merge needs (docs/adr/0010), T9 of
 # docs/internal/CADRAGE-FUSION.md, on files written by a released version.
 
-V4_DIR = Path(__file__).parent / "data" / "formats" / "v2.1.1"
+V4_DIR = Path(__file__).parents[1] / "data" / "formats" / "v2.1.1"
 EPOCH_TEXT = "1970-01-01T00:00:00+00:00"
 
 

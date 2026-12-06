@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT = Path(__file__).parent.parent / "build-aux" / "aur" / "fill_checksum.py"
+_SCRIPT = Path(__file__).parents[2] / "build-aux" / "aur" / "fill_checksum.py"
 _spec = importlib.util.spec_from_file_location("fill_checksum", _SCRIPT)
 fill_checksum = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fill_checksum)

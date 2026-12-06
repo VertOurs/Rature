@@ -13,7 +13,7 @@ source instead of instantiating the widgets.
 import ast
 from pathlib import Path
 
-REPO = Path(__file__).parent.parent
+REPO = Path(__file__).parents[2]
 
 _FILES = [
     REPO / "src" / "rature" / "ui" / "day_view.py",

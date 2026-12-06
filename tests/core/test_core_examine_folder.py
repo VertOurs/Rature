@@ -16,7 +16,7 @@ from rature.core.migrations import CURRENT_VERSION, FutureVersionError
 from rature.core.session import Day
 from rature.core.storage import Store, examine_folder, save
 
-FORMATS = Path(__file__).parent / "data" / "formats"
+FORMATS = Path(__file__).parents[1] / "data" / "formats"
 
 
 def _listing(folder: Path) -> set[str]:

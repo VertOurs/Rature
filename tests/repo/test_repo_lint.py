@@ -6,7 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 
-_SCRIPT = Path(__file__).parent.parent / "build-aux" / "flatpak" / "repo_lint.py"
+_SCRIPT = Path(__file__).parents[2] / "build-aux" / "flatpak" / "repo_lint.py"
 _spec = importlib.util.spec_from_file_location("repo_lint", _SCRIPT)
 repo_lint = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(repo_lint)
