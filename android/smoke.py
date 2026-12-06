@@ -7,12 +7,18 @@ booted emulator: the application starts, takes the folder a user would
 choose, and shows a task that `core` read from a data file written by the
 desktop's own code (docs/ARCHITECTURE.md, section `android/`).
 
+The data file is in the previous format, and the test then adds a task:
+on Android's shared storage, which makes no hard link, the application
+has to back the file up before migrating it, then write it
+(docs/adr/0011-android-companion.md, addendum).
+
 A black box: no test code in the APK, no root. The screen is read with
 `uiautomator dump`, which sees the texts Flutter exposes to accessibility.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -24,18 +30,35 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from rature.core.app import App
+from rature.core.migrations import CURRENT_VERSION
 
 PACKAGE = "io.github.vertours.rature"
 # The shared storage of the emulator, by its real path: what a sync tool
 # would keep up to date on a phone.
 FOLDER = "/storage/emulated/0/Rature"
 TASK = "call the plumber"
+# The task the test adds itself: one word, which `input text` types as it is.
+ADDED = "milk"
 # The button of the folder screen, as the view names it.
 BUTTON = "Use This Folder"
 
 _DUMP = "/data/local/tmp/rature-smoke.xml"
 _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _TEXT_FIELD = "android.widget.EditText"
+_ENTER = "66"
+
+# The example goes to the emulator in the format before the current one,
+# as a computer not yet updated leaves it. What format 5 added
+# (rature.core.migrations): a time on every item, and these keys.
+_OLDER_FORMAT = CURRENT_VERSION - 1
+_ADDED_KEYS = (
+    "removed",
+    "order_modified",
+    "locked_modified",
+    "reserve_order_modified",
+    "tomorrow_order_modified",
+)
+_ITEM_LISTS = ("tasks", "reserve", "tomorrow", "recurring")
 
 # A cold start unpacks Python on an emulator without a graphics card.
 _START_SECONDS = 300
@@ -130,22 +153,70 @@ class Screen:
     def type(self, text: str) -> None:
         self._run("shell", "input", "text", text)
 
+    def enter(self) -> None:
+        """The key that ends an entry."""
+        self._run("shell", "input", "keyevent", _ENTER)
+
 
 def write_example(folder: Path) -> Path:
-    """A data file as the desktop writes it, with one task; its path."""
+    """A data file as the desktop wrote it one format ago, with one task."""
     with tempfile.TemporaryDirectory() as state:
         App.open(folder, state_dir=Path(state)).add(TASK)
-    return folder / "data.json"
+    example = folder / "data.json"
+    data = json.loads(example.read_text(encoding="utf-8"))
+    older = {key: value for key, value in data.items() if key not in _ADDED_KEYS}
+    older["version"] = _OLDER_FORMAT
+    for name in _ITEM_LISTS:
+        older[name] = [
+            {key: value for key, value in item.items() if key != "modified"}
+            for item in data[name]
+        ]
+    example.write_text(json.dumps(older, indent=2), encoding="utf-8")
+    return example
 
 
 def says(text: str) -> Callable[[Node], bool]:
     return lambda node: text in node.text
 
 
+def lists(text: str) -> Callable[[Node], bool]:
+    """A line of a list: the entry also says the text while it is typed."""
+    return lambda node: text in node.text and node.kind != _TEXT_FIELD
+
+
+def read_file(run_adb: Adb, name: str, *, what: str) -> str:
+    """A file of the folder, as the emulator's shared storage holds it."""
+    try:
+        return run_adb("shell", "cat", f"{FOLDER}/{name}")
+    except subprocess.SubprocessError as error:
+        raise SmokeError(f"no {what}: {FOLDER}/{name} cannot be read") from error
+
+
+def check_backup(run_adb: Adb, original: str) -> None:
+    """The file as it was before migration, kept byte for byte beside it."""
+    name = f"data.json.v{_OLDER_FORMAT}.bak"
+    if read_file(run_adb, name, what="backup before migration") != original:
+        raise SmokeError(f"{name} is not the data file as it was pushed")
+
+
+def check_written(run_adb: Adb) -> None:
+    """The data file, rewritten in the current format with both tasks."""
+    try:
+        data = json.loads(read_file(run_adb, "data.json", what="data file"))
+        texts = [task["text"] for task in data["tasks"]]
+    except (ValueError, KeyError, TypeError) as error:
+        raise SmokeError("the data file is not one Rature wrote") from error
+    if data.get("version") != CURRENT_VERSION or texts != [TASK, ADDED]:
+        raise SmokeError(
+            f"the gesture was not written: format {data.get('version')}, tasks {texts}"
+        )
+
+
 def run(screen: Screen, run_adb: Adb, *, report: Callable[[str], None] = print) -> None:
     """Start the application on the example data; SmokeError if it fails."""
     with tempfile.TemporaryDirectory() as desktop:
         example = write_example(Path(desktop) / "Rature")
+        original = example.read_text(encoding="utf-8")
         run_adb("shell", "mkdir", "-p", FOLDER)
         run_adb("push", str(example), f"{FOLDER}/data.json")
     # What the user grants on the "All files access" screen of Android.
@@ -172,6 +243,19 @@ def run(screen: Screen, run_adb: Adb, *, report: Callable[[str], None] = print) 
     report("folder chosen; waiting for the task of the example")
     screen.wait_for(says(TASK), what=f"task {TASK!r}", seconds=_ANSWER_SECONDS)
     report(f"the Day view shows {TASK!r}: core read the data file")
+    check_backup(run_adb, original)
+    report(f"the format {_OLDER_FORMAT} file is kept beside it, byte for byte")
+    entry = screen.wait_for(
+        lambda node: node.kind == _TEXT_FIELD,
+        what="entry of the day",
+        seconds=_ANSWER_SECONDS,
+    )
+    screen.tap(entry)
+    screen.type(ADDED)
+    screen.enter()
+    screen.wait_for(lists(ADDED), what=f"task {ADDED!r}", seconds=_ANSWER_SECONDS)
+    check_written(run_adb)
+    report(f"{ADDED!r} is in the data file, written in format {CURRENT_VERSION}")
 
 
 def main(screen: Screen | None = None, run_adb: Adb = adb) -> int:

@@ -379,12 +379,15 @@ with the debug key: it is for testing on a phone, not for distribution.
 
 A last job installs that APK on an emulator and runs `smoke.py`: a black
 box, through `adb`, with no root and no test code in the APK. The script
-writes a data file with `core` as the desktop does, pushes it to the
-shared storage, grants "All files access", starts the application, types
-the folder as a user would, and waits for the task on screen, which it
-reads with `uiautomator`. It proves what no test on a computer can: that
-the packaged Python starts on Android and that `core` reads a real file
-there. How the application looks is still checked on a phone.
+writes a data file with `core` as the desktop does, in the format before
+the current one, pushes it to the shared storage, grants "All files
+access", starts the application, types the folder as a user would, and
+waits for the task on screen, which it reads with `uiautomator`. It then
+checks the backup before migration, adds a task, and reads the data file
+back. It proves what no test on a computer can: that the packaged Python
+starts on Android, and that `core` reads, backs up and writes a real file
+on the shared storage, which makes no hard link (ADR 0011, addendum). How
+the application looks is still checked on a phone.
 
 ---
 
