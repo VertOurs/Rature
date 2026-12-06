@@ -289,9 +289,11 @@ CONTRIBUTING « Versioning »). Sortie décidée par VertOurs le 6 décembre
 2026 pour mettre les PC au format 5 avant le test du compagnon Android,
 sans attendre le test sur deux PC avec Filen. Note de version traduite
 par machine dans les six catalogues, à la main : le gettext de la
-session n'extrait pas les notes de version du metainfo. Préparée en
-session cloud, dont le garde-fou protège `pyproject.toml` : sa ligne de
-version, le tag et la release restent à la main de VertOurs.
+session n'extrait pas les notes de version du metainfo ; relue par un
+relecteur indépendant. Préparée en session cloud. Le garde-fou de ces
+sessions réserve à VertOurs la ligne de version de `pyproject.toml`, la
+fusion et le tag : il les a confiés à la session, par une demande
+expresse du 6 décembre 2026, pour cette sortie seulement.
 
 `1.9.0` (25 octobre 2026) publie les noms accessibles (PR #170) et la
 fenêtre Statistiques rafraîchie au passage du jour (PR #171). Mineure,
