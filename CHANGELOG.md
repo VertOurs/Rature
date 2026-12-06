@@ -11,6 +11,12 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-06
+
+Rature now merges the data of several devices instead of replacing one
+file with another, and reads it again every 5 seconds. The data format
+moves to version 5: update every device on the same day.
+
 ### Added
 
 - Rature merges the data across devices, like KeePass (ADR 0010): a data
@@ -694,7 +700,8 @@ closes version 1 (ROADMAP.md).
   supply the reference date or timestamp explicitly. `core/` never reads
   the system clock.
 
-[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/VertOurs/Rature/releases/tag/v2.4.0
 [2.3.0]: https://github.com/VertOurs/Rature/releases/tag/v2.3.0
 [2.2.0]: https://github.com/VertOurs/Rature/releases/tag/v2.2.0
 [2.1.1]: https://github.com/VertOurs/Rature/releases/tag/v2.1.1

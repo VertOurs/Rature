@@ -28,8 +28,10 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   même jour, limite des archives écrites sur les deux appareils avant
   leur synchronisation acceptée pour `2.4.0`. Fiche de cadrage mise d'accord
   (R3, A3, D6), correctif des archives suivi dans l'issue #242, prévu en
-  `2.4.1`. Reste le test sur deux PC avec Filen, checklist dans la
-  description de la pull request #240. Le journal de la session autonome
+  `2.4.1`. Le test sur deux PC avec Filen (checklist dans la description
+  de la pull request #240) n'a pas été déroulé avant la sortie : `2.4.0`
+  est préparée le 6 décembre 2026 sur décision de VertOurs, des
+  correctifs suivront si elle montre un défaut. Le journal de la session autonome
   est retiré de la branche : ses décisions sont dans l'ADR 0010 et la
   fiche de cadrage, ses idées dans la ROADMAP.
 - **4 décembre 2026 : script d'installation de Filen**, outil d'appoint
@@ -40,7 +42,7 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Test manuel validé par VertOurs le 4 décembre 2026, sur un PC sous
   Fedora et un PC sous NixOS. Les onze décisions prises par la session
   sont décrites dans la pull request #244 ; son journal est retiré.
-  Version : mineure, celle qui suit `2.4.0`.
+  Version : embarqué dans `2.4.0`, la première sortie après sa fusion.
   Test NixOS 26.11 (4 décembre) : Filen plantait au démarrage,
   construit par nixpkgs avec Electron 45 alors qu'il vise Electron 43
   (`app.isUnityRunning()` retiré en Electron 44). `filen.nix` le
@@ -195,7 +197,7 @@ environ un an, jusqu'à la sortie de la stable suivante.
 |---|---|---|
 | Runtime | `org.gnome.Platform//51` | Stable courante. SDK 51 : Python 3.14.7, Meson 1.12.0, GTK 4.24.0, libadwaita 1.10.0, PyGObject 3.58.0. Image CI `gnome-51` épinglée par digest |
 | Python cible | 3.13 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 est en 3.13.15 (Fedora 44 et Arch en 3.14). `requires-python` et ruff `py313`. Le job `test` de la CI tourne en matrice sur 3.13 (plancher) et 3.14 (runtime) : ruff `py313` bloque la syntaxe 3.14, pas une API de la bibliothèque standard apparue en 3.14. Le check exigé par le ruleset reste `test`, un job de synthèse qui ne passe que si les deux versions passent ; lint et meson restent en 3.14. Une cible `py314` ferait réécrire à `ruff format` des `except (A, B):` en syntaxe 3.14 seule (PEP 758) |
-| Version du projet | `2.3.0` | Mineure : copies de conflit de pCloud reconnues (#233), sans changement de format (toujours la version 4). Publiée le 17 novembre 2026 |
+| Version du projet | `2.4.0` | Mineure : fusion entre appareils (#240), relecture toutes les 5 secondes, script d'appoint pour Filen (#244). Format de données version 5, qu'une `2.3.0` refuse d'écrire : tous les appareils se mettent à jour le même jour. Préparée le 6 décembre 2026 |
 | Meson minimal | 1.9 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 en 1.10.1, Fedora 44 (et la machine) en 1.11.2, Arch en 1.12.1, SDK 51 en 1.12.0. Aucune fonction postérieure à 1.9 utilisée |
 
 `0.10.0` (3 septembre 2026) publie les sept fonctionnalités du chantier 4
@@ -276,6 +278,22 @@ pCloud. Mineure : un `feat` depuis `2.2.0`, aucun changement de format.
 Note de version traduite par machine dans les six catalogues. Release PR
 #234 (squash `9c1c407`), tag `v2.3.0` annoté et signé, `release.yml` vert
 (run `44129043814`).
+
+`2.4.0` (6 décembre 2026) publie la fusion entre appareils façon KeePass
+(PR #240, ADR 0010), la relecture automatique toutes les 5 secondes, le
+correctif de l'issue #235 (PR #239) et le script d'appoint pour Filen
+(PR #244). Mineure : des `feat` depuis `2.3.0` ; le format de données
+passe à la version 5, changement que les versions antérieures ne lisent
+pas et qui sort en mineure comme de `1.6.0` à `1.8.0` (CHANGELOG,
+CONTRIBUTING « Versioning »). Sortie décidée par VertOurs le 6 décembre
+2026 pour mettre les PC au format 5 avant le test du compagnon Android,
+sans attendre le test sur deux PC avec Filen. Note de version traduite
+par machine dans les six catalogues, à la main : le gettext de la
+session n'extrait pas les notes de version du metainfo ; relue par un
+relecteur indépendant. Préparée en session cloud. Le garde-fou de ces
+sessions réserve à VertOurs la ligne de version de `pyproject.toml`, la
+fusion et le tag : il les a confiés à la session, par une demande
+expresse du 6 décembre 2026, pour cette sortie seulement.
 
 `1.9.0` (25 octobre 2026) publie les noms accessibles (PR #170) et la
 fenêtre Statistiques rafraîchie au passage du jour (PR #171). Mineure,
