@@ -46,7 +46,7 @@ meson setup build -Dpython=/usr/bin/python3
 
 `meson install` needs `sudo` under the default `/usr/local` prefix. To
 iterate on the interface, build into a prefix under the source tree instead,
-so every `ninja install` is a normal user operation:
+so every `meson install` is a normal user operation:
 
 ```sh
 meson setup build --prefix="$PWD/build/install" -Dpython=/usr/bin/python3
