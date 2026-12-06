@@ -1,9 +1,10 @@
 # ADR 0010: merge the data across devices, like KeePass
 
 - **Date**: 2026-12-03
-- **Status**: accepted. Supersedes the "no merge engine" decision of
-  ADR 0009 and its postponed "deterministic day rollover"; the rest of
-  ADR 0009 stands.
+- **Status**: accepted, supersedes part of
+  [ADR 0009](0009-sync-through-a-chosen-folder.md): the "no merge
+  engine" decision and the postponed deterministic day rollover; the
+  rest of ADR 0009 stands
 
 ## Context
 

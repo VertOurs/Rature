@@ -1,9 +1,9 @@
 # ADR 0009: synchronisation through a chosen folder
 
 - **Date**: 2026-10-31
-- **Status**: accepted. The "no merge engine" decision and the
-  postponed deterministic day rollover are superseded by
-  [ADR 0010](0010-merge-across-devices.md), 2026-12-03
+- **Status**: accepted, partly superseded by
+  [ADR 0010](0010-merge-across-devices.md) on 2026-12-03: the "no merge
+  engine" decision and the postponed deterministic day rollover
 
 ## Context
 
