@@ -8,6 +8,13 @@ le fichier est retiré.
 
 ## 1. Reprise
 
+- **Semaine de test en usage réel, décidée par VertOurs le 6 décembre
+  2026** : le compagnon (APK de l'exécution 47659958622) et les PC en
+  `2.4.1`, sur le même dossier synchronisé, pendant une semaine. Ensuite,
+  un point avec lui sur les chantiers suivants. D'ici là, rien ne change
+  dans le code de cette branche, pour que l'APK testé reste celui de la
+  semaine : ni reprise de `main`, ni passage en `2.4.1`. Ce qu'il relève
+  va dans ce journal, un défaut bloquant dans une issue
 - A1 à A7 sont FAITES : la file de la fiche est finie. La branche
   entière a été relue le 5 décembre 2026 et ses corrections sont faites
   (section 2, « Relecture de la branche entière »). VertOurs a validé
