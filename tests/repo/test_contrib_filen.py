@@ -1290,7 +1290,9 @@ def test_the_readme_documents_the_exit_statuses_of_the_help(
     assert {k: v.replace("`", "") for k, v in in_readme.items()} == in_help
 
 
-@pytest.mark.parametrize("document", [README, ROOT / "README.md"])
+@pytest.mark.parametrize(
+    "document", [README, ROOT / "README.md", ROOT / "docs" / "SYNCING.md"]
+)
 def test_no_relative_link_of_the_documents_is_dead(document: Path) -> None:
     links = [link for link in LINK.findall(document.read_text()) if "://" not in link]
 
@@ -1299,8 +1301,10 @@ def test_no_relative_link_of_the_documents_is_dead(document: Path) -> None:
         assert (document.parent / link).exists(), link
 
 
-def test_the_main_readme_points_at_the_helper() -> None:
-    assert "(contrib/filen/README.md)" in (ROOT / "README.md").read_text()
+def test_the_syncing_page_points_at_the_helper() -> None:
+    syncing = ROOT / "docs" / "SYNCING.md"
+
+    assert "(../contrib/filen/README.md)" in syncing.read_text()
 
 
 def test_meson_installs_nothing_from_contrib() -> None:

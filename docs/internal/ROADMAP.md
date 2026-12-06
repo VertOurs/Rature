@@ -480,7 +480,7 @@ le 30 octobre 2026 (`CLAUDE.md` §4 règle 6) : `mypy` et `gtk4-broadwayd`.
       somme), les copies remplies sont jointes à la release
       (`rature-aur.tar.gz`). Le 30 octobre 2026
 
-### Vitrine
+### Présentation du dépôt
 
 - [x] README : « Status » en deux lignes ; nouvelle section
       « Engineering » (séparation `core`/`ui` testée, couverture 100 % sur

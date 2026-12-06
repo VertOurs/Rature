@@ -1,12 +1,14 @@
 # Contributing to Rature
 
-This file is the single home of the repository conventions. The agent working
-on this repo follows it too; `CLAUDE.md` only points here.
+This file is the single home of the repository conventions. `CLAUDE.md`,
+in French, is the brief of the AI agent that works on the repository; the
+agent follows this file too, and for conventions `CLAUDE.md` only points
+here.
 
 ## Scope
 
 Rature reproduces one specific daily-list method. Requests that add planning,
-categories, priorities, scoring, reminders, or any commentary on the user's
+categories, ranking, scoring, reminders, or any commentary on the user's
 behaviour are out of scope by design. Open an issue to discuss anything else
 before writing code.
 
@@ -33,7 +35,7 @@ build, covers `tests/core/` and `tests/static/` only.
 The venv is only for ruff, pytest and meson; running the app is handled by
 `-Dpython` below, not by the venv seeing system packages.
 
-```
+```sh
 python3 -m venv .venv
 . .venv/bin/activate
 pip install --group dev
@@ -45,7 +47,7 @@ meson test -C build
 The installed launcher runs under the interpreter Meson picks at setup time.
 On a host where that interpreter has no PyGObject, point it at one that does:
 
-```
+```sh
 meson setup build -Dpython=/usr/bin/python3
 ```
 
@@ -53,9 +55,9 @@ meson setup build -Dpython=/usr/bin/python3
 
 `meson install` needs `sudo` under the default `/usr/local` prefix. To
 iterate on the interface, build into a prefix under the source tree instead,
-so every `ninja install` is a normal user operation:
+so every `meson install` is a normal user operation:
 
-```
+```sh
 meson setup build --prefix="$PWD/build/install" -Dpython=/usr/bin/python3
 meson compile -C build
 meson install -C build
@@ -69,20 +71,25 @@ Once the window reads `Gio.Settings` (milestone 3), the schema must resolve
 through `XDG_DATA_DIRS`, or the process dies on launch with no catchable
 exception and no useful message:
 
-```
+```sh
 XDG_DATA_DIRS="$PWD/build/install/share:$XDG_DATA_DIRS" ./build/install/bin/rature
 ```
 
 ## Checks before a pull request
 
-```
+```sh
 ruff check .
 ruff format --check .
 mypy
 pytest
 ```
 
-CI runs these plus a metadata-validation job and a Flatpak build.
+CI runs the first three in the `lint` job, and `pytest --cov` in
+`test-python` on Python 3.13 and 3.14, which the `test` job sums up.
+Three more jobs run alongside: `meson` builds the project and validates
+its metadata, `flatpak` builds and lints the Flatpak, and `ui` runs the
+UI tests inside the GNOME SDK. `lint`, `test`, `meson`, `flatpak` and
+`ui` must pass before a merge into `main`.
 
 ## Code style
 
@@ -103,7 +110,7 @@ CI runs these plus a metadata-validation job and a Flatpak build.
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
 
-```
+```text
 <type>(<optional scope>): <imperative description>
 
 <optional body: the why, not the what>
@@ -130,10 +137,13 @@ CI runs these plus a metadata-validation job and a Flatpak build.
   two commits.
 - The body explains why; the diff already shows what.
 - `BREAKING CHANGE:` in the footer for any data-format or behaviour break.
-- Scopes follow the tree: `core`, `ui`, `storage`, `i18n`, `flatpak`,
-  `meson`.
+- Scopes name the part touched: `core`, `ui`, `storage`, `i18n`,
+  `flatpak`, `meson` in the code tree; `aur`, `deps` (dependencies,
+  development tools included), `lint` and `release` (the release
+  workflow) for packaging, tooling and CI; `adr`, `spec`, `state`,
+  `roadmap` and `readme` for the documents of those names.
 
-```
+```text
 feat(core): add reserve list with day promotion
 
 fix(ui): keep task numbering stable after deletion
@@ -157,7 +167,8 @@ feat(storage): switch to atomic writes
   merge are disabled in the repository settings, so the rule is enforced by
   the tool, not by memory.
 - History stays linear, no merge commits.
-- Commits are GPG-signed, for the "Verified" badge on GitHub.
+- Commits are GPG-signed, for the "Verified" badge on GitHub. With squash
+  merge, the commit that lands on `main` is created and signed by GitHub.
 
 ## Versioning
 
@@ -194,7 +205,7 @@ frequent action has a shortcut.
 gettext, catalogues in `po/`, French first. Regenerate the template, merge
 new strings, and check completeness with:
 
-```
+```sh
 meson compile -C build rature-pot
 meson compile -C build rature-update-po
 msgfmt --statistics po/fr.po -o /dev/null
@@ -204,7 +215,7 @@ msgfmt --statistics po/fr.po -o /dev/null
 
 Beyond the setup and pre-PR checks above:
 
-```bash
+```sh
 # Coverage gate: 100% with branch coverage on every module that imports no
 # gi (core/ plus the gi-free helpers), listed in pyproject.toml's
 # [tool.coverage.run]. Enforced in CI.
