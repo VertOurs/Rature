@@ -4,7 +4,8 @@
 - **Status**: accepted. Reopens "Dedicated Android application" and
   "Mobile version", both set aside until the planning of version 3, in a
   limited form. Decides the "Open risk" of ADR 0009, which a test on a
-  real phone still has to confirm. ADR 0010 stands unchanged.
+  real phone still has to confirm. ADR 0010 stands unchanged. Amended on
+  2026-12-06, after the first test on a phone: see the addendum.
 
 ## Context
 
@@ -76,6 +77,7 @@ before a migration (`SPECIFICATION.md` §2.7.10), which the phone meets at
 the next change of format. Android's shared storage may refuse one of
 them, hard links first. The first slice and the manual test exist to find
 out. If one fails, this ADR is amended before anything is worked around.
+The first test found one: hard links, see the addendum.
 
 **Accepted consequence**: the Play Store restricts this permission. The
 companion is distributed as an APK only, as the desktop stays out of
@@ -233,3 +235,64 @@ packages), the repository of rclone and the releases of Round Sync.
   listed in the pull request
 - The criterion that closes chantier 11 is unchanged: a week of real use,
   phone and desktop on the same data, with no loss
+
+## Addendum (2026-12-06): no hard links on the phone's shared storage
+
+The first test on a real phone was run on 6 December 2026, the data
+folder under `/storage/emulated/0`, kept in sync by FolderSync.
+The `data.json` it held was in format 4, written by Rature 2.3.0. The
+companion showed "Rature could not use its data folder.": opening a file
+of an older format makes the backup before migration first
+(`SPECIFICATION.md` §2.7.10), and that backup needs `os.link`.
+
+Read the same day in the source of Android's MediaProvider, which serves
+the shared storage through FUSE (`jni/FuseDaemon.cpp`, `master` branch of
+the AOSP mirror): the table of operations leaves `link` commented out,
+with `symlink`. `rename`, `fsync`, `fsyncdir` and `create` are there. The
+error a refused hard link comes back with was not read anywhere, and the
+phone did not show it.
+
+### Decision
+
+Where `os.link` fails for any reason other than a name already taken, the
+copy takes its name another way, in two calls:
+
+1. the name is created, empty, by an exclusive creation
+   (`open(path, "xb")`), which refuses a name already taken as `os.link`
+   does
+2. the temporary file, complete and flushed to disk, is renamed over that
+   empty file with `os.replace`, the call every write of `data.json`
+   already relies on
+
+What is kept: a backup that exists is never replaced, the copy is byte
+for byte, and a failed copy raises before any migrated data is written.
+The content appears whole under its final name, never half written.
+
+What is given up, on such a storage only: a process killed between the
+two calls leaves an **empty** backup, which the next start takes for the
+original and does not replace. The window is two system calls, the
+`data.json` beside it is still the untouched original, and an empty file
+cannot be mistaken for a copy by whoever opens it. ADR 0009 named the
+plainer fallback, writing the content through the exclusive handle, and
+its cost: a truncated backup, which looks like a real one. The rename
+over an empty file narrows that to an empty one.
+
+Any refusal triggers the fallback, not one error code: the code depends
+on the kernel and on the file system, and a real failure (no space, no
+right to write) fails the exclusive creation too, with its own error.
+
+### What it changes on the desktop
+
+Nothing where `os.link` works, which is every folder the desktop was
+tested on, the portal mount included (ADR 0009, addendum). A data folder
+on a file system without hard links, a FAT key for instance, used to
+refuse to open a file of an older format; it now makes its backup the
+same way. The two copies of "joining another folder"
+(`SPECIFICATION.md` §3.17) go through the same function and gain the
+same fallback.
+
+### Still to validate on the phone
+
+`os.replace` and the `fsync` of the folder: the phone stopped at the
+backup, before its first write. MediaProvider implements both calls; the
+manual test has to confirm them on a real device.
