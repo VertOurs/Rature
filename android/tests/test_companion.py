@@ -254,24 +254,31 @@ def test_try_again_opens_the_data_once_the_sync_tool_brought_it(
     assert _texts(companion) == ["from the desktop"]
 
 
-def test_a_folder_that_does_not_exist_is_never_created(
-    private: Path, tmp_path: Path
+# A path with no folder behind it is refused on the folder screen (§3.18):
+# a typo, or what the system's picker gave instead of a path.
+
+NO_FOLDER = "There is no folder at this path."
+
+
+def test_a_folder_that_does_not_exist_is_refused_and_never_created(
+    private: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    missing = tmp_path / "Sync" / "Rature"
+    # What the picker of a phone gave: an identifier, not a path.
+    missing = tmp_path / "d27819108288"
     companion = _launched(private)
 
-    companion.use_folder(str(missing))
+    assert companion.use_folder(str(missing))
 
-    assert companion.screen is Screen.BLOCKED
-    assert companion.blocked is not None
-    assert companion.blocked.title == "Rature cannot reach its data folder."
-    assert companion.blocked.detail == (
-        f"It may have been moved or deleted, or access to it removed: {missing}"
-    )
-    assert not (tmp_path / "Sync").exists()
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error == NO_FOLDER
+    assert companion.blocked is None, "no blocking message on a folder that never was"
+    assert companion.folder is None
+    assert settings.read_folder(private) is None, "nothing is kept of it"
+    assert not missing.exists()
+    assert f"refused a data folder that does not exist: {missing}" in caplog.text
 
 
-def test_a_path_that_starts_nowhere_is_out_of_reach(
+def test_a_path_that_starts_nowhere_is_refused(
     private: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.chdir(tmp_path)
@@ -280,9 +287,108 @@ def test_a_path_that_starts_nowhere_is_out_of_reach(
 
     companion.use_folder("Sync")
 
-    assert companion.blocked is not None
-    assert companion.blocked.title == "Rature cannot reach its data folder."
-    assert companion.blocked.detail.endswith(": Sync")
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error == NO_FOLDER
+    assert companion.folder is None
+
+
+def test_a_file_where_the_folder_should_be_is_refused(
+    private: Path, tmp_path: Path
+) -> None:
+    not_a_folder = tmp_path / "Rature"
+    not_a_folder.write_text("a file where the folder should be")
+    companion = _launched(private)
+
+    companion.use_folder(str(not_a_folder))
+
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error == NO_FOLDER
+    assert not_a_folder.read_text() == "a file where the folder should be"
+
+
+def test_a_refused_path_keeps_the_open_data_and_the_earlier_choice(
+    companion: Companion, private: Path, folder: Path, tmp_path: Path
+) -> None:
+    companion.perform(lambda app: app.add("call the plumber"))
+    companion.choose_folder()
+
+    companion.use_folder(str(tmp_path / "nowhere"))
+
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error == NO_FOLDER
+    assert companion.folder == folder
+    assert settings.read_folder(private) == folder
+    assert _texts(companion) == ["call the plumber"]
+
+    companion.use_folder(str(folder))
+
+    assert companion.screen is Screen.VIEWS
+    assert companion.folder_error is None
+
+
+def test_the_refusal_leaves_with_a_folder_that_exists(
+    private: Path, folder: Path, tmp_path: Path
+) -> None:
+    companion = _launched(private)
+    companion.use_folder(str(tmp_path / "nowhere"))
+
+    companion.use_folder(str(folder))
+
+    assert companion.screen is Screen.VIEWS
+    assert companion.folder_error is None
+    assert settings.read_folder(private) == folder
+
+
+def test_the_refusal_is_forgotten_when_the_folder_screen_is_asked_again(
+    companion: Companion, tmp_path: Path
+) -> None:
+    companion.choose_folder()
+    companion.use_folder(str(tmp_path / "nowhere"))
+    companion.use_folder(str(companion.folder))
+    assert companion.screen is Screen.VIEWS
+
+    companion.choose_folder()
+
+    assert companion.folder_error is None
+
+
+# What the system's picker gives goes to the field, and is checked at once.
+
+
+def test_a_folder_the_picker_gives_is_taken_without_a_word(
+    private: Path, folder: Path
+) -> None:
+    companion = _launched(private)
+
+    companion.picked(str(folder))
+
+    assert companion.folder_error is None
+    assert companion.folder is None, "nothing is chosen before Use This Folder"
+
+
+def test_what_the_picker_gives_instead_of_a_path_is_said_at_once(
+    private: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    companion = _launched(private)
+
+    companion.picked("/storage/emulated/0/d27819108288")
+
+    assert companion.folder_error == (
+        "The system did not give the path of the folder. Type it by hand."
+    )
+    assert companion.screen is Screen.FOLDER
+    assert "the picker gave no folder path" in caplog.text
+
+
+def test_a_folder_picked_after_a_refusal_clears_it(
+    private: Path, folder: Path, tmp_path: Path
+) -> None:
+    companion = _launched(private)
+    companion.use_folder(str(tmp_path / "nowhere"))
+
+    companion.picked(str(folder))
+
+    assert companion.folder_error is None
 
 
 def test_the_same_folder_is_opened_again_after_a_blocking_message(
@@ -398,8 +504,10 @@ def test_a_path_typed_wrong_does_not_lose_an_unwritten_change(
 
     companion.use_folder(str(folder) + "x")
 
-    assert companion.screen is Screen.VIEWS, "no blocking message on a typo"
+    assert companion.screen is Screen.FOLDER, "no blocking message on a typo"
+    assert companion.folder_error == NO_FOLDER
     assert _texts(companion) == ["never written"]
+    assert companion.write_failed
     assert companion.folder == folder
 
 
@@ -433,19 +541,19 @@ def test_a_path_no_file_system_can_hold_is_not_the_open_folder(
 
     companion.use_folder("/storage/emulated/0/Rature\0")
 
-    assert companion.screen is Screen.BLOCKED
-    assert companion.blocked is not None
-    assert companion.blocked.title == "Rature cannot reach its data folder."
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error == NO_FOLDER
+    assert companion.blocked is None
 
 
-def test_a_path_no_file_system_can_hold_is_out_of_reach(private: Path) -> None:
+def test_a_path_no_file_system_can_hold_is_refused(private: Path) -> None:
     companion = _launched(private)
 
     companion.use_folder("/storage/emulated/0/Sync\0Rature")
 
-    assert companion.screen is Screen.BLOCKED
-    assert companion.blocked is not None
-    assert companion.blocked.title == "Rature cannot reach its data folder."
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error == NO_FOLDER
+    assert companion.folder is None
 
 
 def test_such_a_path_kept_from_an_earlier_launch_blocks_at_the_next_one(
@@ -549,12 +657,14 @@ def test_a_file_from_a_newer_version_blocks_and_is_left_alone(
 def test_a_folder_that_cannot_be_used_blocks(
     private: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    # Chosen at an earlier launch, and a file since: the folder screen
+    # would refuse it today, a launch has to say why nothing shows.
     not_a_folder = tmp_path / "Rature"
     not_a_folder.write_text("a file where the folder should be")
-    companion = _launched(private)
+    settings.write_folder(private, not_a_folder)
 
     with caplog.at_level(logging.ERROR, logger="rature_android.companion"):
-        companion.use_folder(str(not_a_folder))
+        companion = _launched(private)
 
     assert companion.blocked is not None
     assert companion.blocked.title == "Rature could not use its data folder."

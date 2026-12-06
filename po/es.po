@@ -951,3 +951,11 @@ msgstr "La lista está congelada."
 #: android/src/rature_android/companion.py
 msgid "Rature stays on this folder until the changes are saved."
 msgstr "Rature permanece en esta carpeta hasta que se guarden los cambios."
+
+#: android/src/rature_android/companion.py
+msgid "There is no folder at this path."
+msgstr "No hay ninguna carpeta en esta ruta."
+
+#: android/src/rature_android/companion.py
+msgid "The system did not give the path of the folder. Type it by hand."
+msgstr "El sistema no ha dado la ruta de la carpeta. Escríbala a mano."

@@ -96,7 +96,7 @@ class CompanionView:
             ],
             on_change=self.show,
         )
-        self._path = ft.TextField(label=_("Folder path"))
+        self._path = ft.TextField(label=_("Folder path"), error_max_lines=3)
 
     async def start(self) -> None:
         """Read the permission, then draw the first screen."""
@@ -200,6 +200,8 @@ class CompanionView:
             # The path the field carries on arrival; then the user's own.
             folder = self._companion.folder
             self._path.value = "" if folder is None else str(folder)
+        # Why the path was refused, under the field that holds it.
+        self._path.error = self._companion.folder_error
         return ft.Container(
             expand=True,
             padding=_MARGIN,
@@ -446,10 +448,13 @@ class CompanionView:
 
     async def _on_browse(self) -> None:
         # The system's picker does not always give a real path: what it
-        # gives goes to the field, where the user can correct it (§3.18).
+        # gives goes to the field, where the user can correct it, and the
+        # field says so when it is not a folder (§3.18).
         picked = await self._picker.get_directory_path()
         if picked:
             self._path.value = picked
+            self._companion.picked(picked)
+            self._path.error = self._companion.folder_error
             self._page.update()
 
     def _on_use_folder(self) -> None:

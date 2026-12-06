@@ -390,6 +390,45 @@ def test_browse_fills_the_field_with_what_the_picker_gives(
     assert _shown(page) == FOLDER_SCREEN, "nothing opens before Use This Folder"
 
 
+def test_browse_says_at_once_when_the_picker_gives_no_real_path(
+    first_launch: CompanionView, page: _Page, picker: _Picker, folder: Path
+) -> None:
+    picker.answer = "/storage/emulated/0/d27819108288"
+
+    _click(_button(page, "Browse…"))
+
+    assert first_launch._path.value == "/storage/emulated/0/d27819108288"
+    assert first_launch._path.error == (
+        "The system did not give the path of the folder. Type it by hand."
+    )
+
+    picker.answer = str(folder)
+    _click(_button(page, "Browse…"))
+
+    assert first_launch._path.error is None
+
+
+def test_a_path_with_no_folder_is_refused_under_the_field(
+    first_launch: CompanionView, page: _Page, tmp_path: Path, folder: Path
+) -> None:
+    first_launch._path.value = str(tmp_path / "nowhere")
+
+    _click(_button(page, "Use This Folder"))
+
+    assert _shown(page) == FOLDER_SCREEN
+    assert first_launch._path.value == str(tmp_path / "nowhere")
+    assert first_launch._path.error == "There is no folder at this path."
+
+    first_launch._path.value = str(folder)
+    _click(_button(page, "Use This Folder"))
+
+    assert _shown(page) == EMPTY_DAY
+
+    _click(_button(page, "Data Folder…"))
+
+    assert first_launch._path.error is None, "the refusal left with the screen"
+
+
 def test_a_picker_closed_without_a_folder_leaves_the_field(
     first_launch: CompanionView, page: _Page, picker: _Picker
 ) -> None:
@@ -458,6 +497,7 @@ def test_another_folder_is_refused_with_a_message_while_a_change_is_not_written(
         companion.perform(lambda app: app.add("call the plumber"))
     _click(_button(page, "Data Folder…"))
 
+    (tmp_path / "Elsewhere").mkdir()
     view._path.value = str(tmp_path / "Elsewhere")
     _click(_button(page, "Use This Folder"))
 
@@ -1233,13 +1273,15 @@ def test_a_blocking_message_takes_the_place_of_the_day(
 def test_the_blocking_message_leads_to_the_folder_screen(
     first_launch: CompanionView, page: _Page, tmp_path: Path, folder: Path
 ) -> None:
-    first_launch._path.value = str(tmp_path / "nowhere")
+    # A folder the sync tool has not filled yet.
+    (tmp_path / "empty").mkdir()
+    first_launch._path.value = str(tmp_path / "empty")
     _click(_button(page, "Use This Folder"))
 
     _click(_button(page, "Choose a Folder…"))
 
     assert _shown(page) == FOLDER_SCREEN
-    assert first_launch._path.value == str(tmp_path / "nowhere")
+    assert first_launch._path.value == str(tmp_path / "empty")
 
     first_launch._path.value = str(folder)
     _click(_button(page, "Use This Folder"))

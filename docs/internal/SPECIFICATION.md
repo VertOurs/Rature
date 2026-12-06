@@ -1697,7 +1697,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Motif de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `{weekday} {day} {month}` |
 | Motif de la date avec année (barre latérale de la fenêtre d'archives) | `{day} {month} {year}` |
 | Compagnon Android (§3.18), écran de permission | `Rature needs access to your files.`, `Its data lives in a folder that your sync tool keeps up to date. Allow "All files access" for Rature.`, `Allow Access` |
-| Compagnon Android (§3.18), écran du dossier | `Choose the data folder`, `The folder that your sync tool keeps in sync with your other devices.`, `Folder path`, `Browse…`, et `Use This Folder` du dialogue pour rejoindre |
+| Compagnon Android (§3.18), écran du dossier | `Choose the data folder`, `The folder that your sync tool keeps in sync with your other devices.`, `Folder path`, `Browse…`, `There is no folder at this path.`, `The system did not give the path of the folder. Type it by hand.`, et `Use This Folder` du dialogue pour rejoindre |
 | Compagnon Android (§3.18), saisie du jour sur une liste figée | `The list is frozen.` |
 | Compagnon Android (§3.18), autre dossier refusé tant qu'un changement n'est pas écrit | `Rature stays on this folder until the changes are saved.` |
 
@@ -2261,22 +2261,32 @@ suppression.
    ci-dessous) : un champ qui porte le chemin, `Browse…` qui ouvre le
    sélecteur de dossier du système et remplit le champ, `Use This Folder`
    qui ouvre ce dossier. Le champ se saisit aussi à la main : le sélecteur
-   ne rend pas toujours un vrai chemin. Choisir un dossier vaut un
+   ne rend pas toujours un vrai chemin (constaté le 6 décembre 2026 : sur
+   un téléphone, il a rendu un identifiant à la place du dossier). Ce
+   qu'il rend va dans le champ ; si ce n'est pas un dossier, le champ le
+   dit aussitôt, en dessous (`The system did not give the path of the
+   folder. Type it by hand.`). Choisir un dossier vaut un
    démarrage sur ce dossier (§2.9) : rien n'y est écrit, sauf ce qu'un
    démarrage écrit lui-même, la fusion de la copie privée si elle diffère
-   du fichier et la sauvegarde avant migration (§2.7.10). Le choix est
-   retenu même quand le dossier ne s'ouvre pas : le message bloquant
-   prend alors la suite, le temps que l'outil de synchronisation apporte
-   les données. Un champ vide ne choisit rien ; un chemin qui n'est pas
-   absolu, ou que le système refuse, vaut un dossier inaccessible.
+   du fichier et la sauvegarde avant migration (§2.7.10). Un champ vide
+   ne choisit rien. Un chemin derrière lequel il n'y a pas de dossier
+   (inexistant, pas absolu, un fichier, ou que le système refuse) est
+   refusé dès `Use This Folder` : l'écran reste, le champ dit pourquoi
+   (`There is no folder at this path.`), rien n'est retenu de ce chemin,
+   et le dossier ouvert, s'il y en a un, le reste. Le choix d'un dossier
+   qui existe est retenu même quand ses données ne s'ouvrent pas : le
+   message bloquant prend alors la suite, le temps que l'outil de
+   synchronisation apporte les données. Un dossier retenu à un lancement
+   précédent et disparu depuis donne le message bloquant, pas ce refus.
    `Use This Folder` sur le dossier déjà ouvert ramène aux vues sans rien
    relancer ; derrière un message bloquant, il vaut `Try Again`. Le
    dossier déjà ouvert se reconnaît par son identité, pas par le texte du
    chemin : Android atteint le stockage partagé par plusieurs chemins.
    Ce qu'une écriture ratée a laissé en mémoire n'est jamais abandonné :
-   tant que le bandeau d'échec d'écriture est affiché, un autre dossier,
-   ou un chemin mal saisi, est refusé, le compagnon revient aux vues du
-   dossier ouvert et le dit d'un message bref (ci-dessous). Fermer
+   tant que le bandeau d'échec d'écriture est affiché, un autre dossier
+   est refusé, le compagnon revient aux vues du dossier ouvert et le dit
+   d'un message bref (ci-dessous) ; un chemin mal saisi est refusé comme
+   ci-dessus, sur l'écran du dossier. Fermer
    l'application reste le seul moyen de renoncer à ce changement
 3. **Message bloquant.** Les situations 1, 2 et 4 de §3.6, avec leurs
    titres et leurs détails, et deux boutons : `Try Again`, qui relit sans

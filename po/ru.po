@@ -941,3 +941,11 @@ msgstr "Список закреплён."
 #: android/src/rature_android/companion.py
 msgid "Rature stays on this folder until the changes are saved."
 msgstr "Rature остаётся в этой папке, пока изменения не сохранены."
+
+#: android/src/rature_android/companion.py
+msgid "There is no folder at this path."
+msgstr "По этому пути нет папки."
+
+#: android/src/rature_android/companion.py
+msgid "The system did not give the path of the folder. Type it by hand."
+msgstr "Система не сообщила путь к папке. Введите его вручную."

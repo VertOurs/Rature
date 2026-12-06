@@ -83,6 +83,12 @@ class Screen(enum.Enum):
     VIEWS = enum.auto()
 
 
+def _is_folder(folder: Path) -> bool:
+    # What a path has to be to be chosen: a folder that exists, named from
+    # the root. A path the system cannot look up is none.
+    return folder.is_absolute() and folder.is_dir()
+
+
 class Companion:
     """Opens the data, runs the gestures and keeps what each one has to show.
 
@@ -101,6 +107,8 @@ class Companion:
         self._folder = settings.read_folder(private)
         # The folder screen was asked for, with a folder already chosen.
         self._choosing = False
+        # Why the folder screen refused the path of its field (§3.18).
+        self.folder_error: str | None = None
         self._app: App | None = None
         self.blocked: Blocked | None = None
         self._notice: str | None = None
@@ -165,14 +173,32 @@ class Companion:
     def choose_folder(self) -> None:
         """Go to the folder screen, which carries the current path (§3.18)."""
         self._choosing = True
+        self.folder_error = None
+
+    def picked(self, text: str) -> None:
+        """Take what the system's picker gave for the field (§3.18).
+
+        Android's picker does not always give a real path: on some phones
+        it gives an identifier of its own. The field takes it all the
+        same, for the user to correct, and says so at once.
+        """
+        if _is_folder(Path(text)):
+            self.folder_error = None
+            return
+        _logger.warning("the picker gave no folder path: %s", text)
+        self.folder_error = _(
+            "The system did not give the path of the folder. Type it by hand."
+        )
 
     def use_folder(self, text: str) -> bool:
         """Open the folder whose path the field holds; whether it had one.
 
         Choosing a folder is a start on that folder (§2.9): nothing is
-        written there but what a start writes itself. The choice is kept
-        even when the folder does not open: the blocking message offers to
-        try again, once the sync tool has brought the data.
+        written there but what a start writes itself. A path with no
+        folder behind it is refused here, on the folder screen, which says
+        why: nothing is kept of it. The choice of a folder that exists is
+        kept even when its data does not open: the blocking message offers
+        to try again, once the sync tool has brought the data.
 
         What a failed write left in memory is never abandoned (§3.18): the
         open folder stays, whatever the path says, until it is written.
@@ -181,13 +207,20 @@ class Companion:
         if not path:
             return False
         folder = Path(path)
-        self._choosing = False
         if self._app is not None and _same_folder(folder, self._data_dir):
             # The folder already open: nothing starts again. Behind a
             # blocking message, the same folder is Try Again.
+            self._leave_folder_screen()
             if self.blocked is not None:
                 self.load()
             return True
+        if not _is_folder(folder):
+            # A typo, or what a picker gave instead of a path: a blocking
+            # message on a folder that never was would hide the mistake.
+            _logger.warning("refused a data folder that does not exist: %s", folder)
+            self.folder_error = _("There is no folder at this path.")
+            return True
+        self._leave_folder_screen()
         if self.write_failed:
             # Another folder, or a path typed wrong: leaving would lose the
             # change, without a word.
@@ -205,6 +238,10 @@ class Companion:
         self._shown_date = None
         self.load()
         return True
+
+    def _leave_folder_screen(self) -> None:
+        self._choosing = False
+        self.folder_error = None
 
     def load(self) -> None:
         """Open the chosen folder, or read it again on Try Again (§3.6).

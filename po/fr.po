@@ -956,3 +956,11 @@ msgid "Rature stays on this folder until the changes are saved."
 msgstr ""
 "Rature reste sur ce dossier tant que les modifications ne sont pas "
 "enregistrées."
+
+#: android/src/rature_android/companion.py
+msgid "There is no folder at this path."
+msgstr "Il n'y a pas de dossier à cet emplacement."
+
+#: android/src/rature_android/companion.py
+msgid "The system did not give the path of the folder. Type it by hand."
+msgstr "Le système n'a pas donné le chemin du dossier. Saisissez-le à la main."

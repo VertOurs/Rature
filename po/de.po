@@ -955,3 +955,13 @@ msgstr "Die Liste ist eingefroren."
 #: android/src/rature_android/companion.py
 msgid "Rature stays on this folder until the changes are saved."
 msgstr "Rature bleibt in diesem Ordner, bis die Änderungen gespeichert sind."
+
+#: android/src/rature_android/companion.py
+msgid "There is no folder at this path."
+msgstr "Unter diesem Pfad gibt es keinen Ordner."
+
+#: android/src/rature_android/companion.py
+msgid "The system did not give the path of the folder. Type it by hand."
+msgstr ""
+"Das System hat den Pfad des Ordners nicht geliefert. Geben Sie ihn von "
+"Hand ein."

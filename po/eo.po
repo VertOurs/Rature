@@ -934,3 +934,11 @@ msgstr "La listo estas frostigita."
 #: android/src/rature_android/companion.py
 msgid "Rature stays on this folder until the changes are saved."
 msgstr "Rature restas en ĉi tiu dosierujo, ĝis la ŝanĝoj estos konservitaj."
+
+#: android/src/rature_android/companion.py
+msgid "There is no folder at this path."
+msgstr "Ne estas dosierujo ĉe ĉi tiu vojo."
+
+#: android/src/rature_android/companion.py
+msgid "The system did not give the path of the folder. Type it by hand."
+msgstr "La sistemo ne donis la vojon de la dosierujo. Tajpu ĝin permane."
