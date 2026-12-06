@@ -17,6 +17,20 @@ le fichier est retiré.
   « Retour du test sur téléphone »). Les décisions 47 à 54 attendent sa
   validation. Reste ce que lui seul peut faire : reprendre le test avec
   le nouvel APK (section 4, « Fin de session »)
+- **`2.4.0` publiée le 6 décembre 2026, puis bloquée sur un PC** : au
+  premier lancement, la sauvegarde avant migration échoue sur `os.link`
+  (`EPERM`, dossier synchronisé atteint par le portail), le même défaut
+  que B1. Le repli de B1 est porté sur `main` par la PR #251 (branche
+  `fix/backup-without-hard-link`), avec une correction de plus trouvée
+  en relecture : après un échec d'écriture, le nom n'est retiré que s'il
+  mène encore au fichier créé (`_remove_if_still`). Fusion et tag
+  `2.4.1` à la main de VertOurs. **En reprenant `main` dans cette
+  branche-ci**, des conflits sont attendus sur `storage.py`, sur
+  `tests/test_core_no_hard_link.py` (les deux branches l'ajoutent), sur
+  l'ADR 0009, la spécification, l'architecture, le changelog et `STATE.md` :
+  garder le code de `main` pour `_create_new`, garder ici le paramètre
+  `state_dir` du test qui ouvre un dossier, et faire pointer l'addendum de
+  l'ADR 0011 vers celui de l'ADR 0009
 - Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
   `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
   vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
