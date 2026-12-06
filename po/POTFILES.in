@@ -1,6 +1,6 @@
 # Every data/ui/*.ui file, whether or not it carries translatable strings
 # yet, plus every src/rature Python module that calls _(). Both lists are
-# enforced by tests/test_ui_wiring.py.
+# enforced by tests/static/test_ui_wiring.py.
 data/io.github.vertours.Rature.desktop.in
 data/io.github.vertours.Rature.metainfo.xml.in
 data/ui/window.ui

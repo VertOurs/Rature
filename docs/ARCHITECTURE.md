@@ -75,8 +75,15 @@ rature/
 │   ├── *.metainfo.xml.in
 │   └── *.gschema.xml           Window geometry settings
 ├── po/                         LINGUAS, POTFILES.in, one .po per language
-├── tests/                      pytest: core/, launcher wiring, packaging;
-│                               ui/ drives real widgets under gtk4-broadwayd
+├── tests/
+│   ├── core/                   rature.core, imports no gi
+│   ├── static/                 The rest of the product, without GTK:
+│   │                           .ui wiring, translations, gi-free helpers
+│   ├── repo/                   The repository's tooling: versions,
+│   │                           packaging, lint, contrib/; left out of
+│   │                           meson test
+│   ├── ui/                     Real widgets under gtk4-broadwayd
+│   └── data/formats/           Files written by released versions
 ├── build-aux/
 │   ├── flatpak/                 Flatpak manifest, repo signing, landing page
 │   ├── aur/                     PKGBUILD, .SRCINFO, checksum filler
@@ -315,7 +322,7 @@ only shows at launch.
 
 `reorder.py`, `weekdays.py` and `rature/i18n.py` import no `gi` and are
 unit tested directly. The rest of `ui/` is covered structurally
-(`tests/test_ui_wiring.py`), by tests on real widgets under
+(`tests/static/test_ui_wiring.py`), by tests on real widgets under
 `gtk4-broadwayd` (`tests/ui/`, run in the GNOME SDK), and by a human
 looking at the running app for everything visual (`CLAUDE.md` §6).
 

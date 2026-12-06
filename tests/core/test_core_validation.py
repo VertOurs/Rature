@@ -25,7 +25,7 @@ from rature.core.models import (
 )
 from rature.core.session import DAY_KEYS, Day
 
-FORMATS = Path(__file__).parent / "data" / "formats"
+FORMATS = Path(__file__).parents[1] / "data" / "formats"
 TAGS = sorted(path.name for path in FORMATS.iterdir() if path.is_dir())
 PARIS = timezone(timedelta(hours=2))
 
@@ -41,7 +41,7 @@ def test_every_file_format_is_represented() -> None:
         json.loads((FORMATS / tag / "data.json").read_text(encoding="utf-8"))["version"]
         for tag in TAGS
     }
-    assert versions == {1, 2, 3, 4}
+    assert versions == {1, 2, 3, 4, 5}
 
 
 @pytest.mark.parametrize("tag", TAGS)
@@ -376,6 +376,7 @@ def test_the_generated_files_are_not_edited_by_hand() -> None:
         "v1.7.1": 3,
         "v1.8.0": 4,
         "v2.1.1": 4,
+        "v2.4.0": 5,
     }
     for tag, version in expected.items():
         for path in (FORMATS / tag).rglob("*.json"):

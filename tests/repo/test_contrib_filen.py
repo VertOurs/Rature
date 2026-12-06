@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-CONTRIB = Path(__file__).parent.parent / "contrib"
+CONTRIB = Path(__file__).parents[2] / "contrib"
 SCRIPT = CONTRIB / "filen" / "setup-filen.sh"
 MARK = "X-Setup-Filen-Managed=true"
 

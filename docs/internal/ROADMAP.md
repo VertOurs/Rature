@@ -390,7 +390,7 @@ codée avant que la spec ne la décrive.
       à la revue de code du 29 octobre 2026
 - [x] Job CI de traduction :
       `msgfmt --check --check-format --check-header`. Déjà couvert par
-      `tests/test_translations.py`, lancé en CI dans le job `test` sur
+      `tests/static/test_translations.py`, lancé en CI dans le job `test` sur
       chaque catalogue de `po/LINGUAS` : `--check` inclut les deux autres
       options. Constaté le 25 octobre 2026, aucun job séparé
 - [x] Les traductions produites par machine sont signalées comme telles dans

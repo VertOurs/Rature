@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 DOMAIN = "rature-test-fixture"
-PO_DIR = Path(__file__).parent.parent / "po"
+PO_DIR = Path(__file__).parents[2] / "po"
 
 
 def test_bindtextdomain_and_textdomain_back_a_module_level_gettext(
@@ -73,7 +73,7 @@ def test_catalogue_is_valid_and_fully_translated(lang: str) -> None:
 
 # The strftime formats the catalogues translate: every _() literal of
 # core/dates.py, so a format added there is checked here with no edit.
-_DATES_PY = Path(__file__).parent.parent / "src" / "rature" / "core" / "dates.py"
+_DATES_PY = Path(__file__).parents[2] / "src" / "rature" / "core" / "dates.py"
 _DATE_FORMATS = sorted(
     node.args[0].value
     for node in ast.walk(ast.parse(_DATES_PY.read_text(encoding="utf-8")))
