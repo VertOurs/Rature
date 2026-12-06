@@ -16,6 +16,7 @@ on:
       - 'src/rature/__init__.py'
       - 'src/rature/i18n.py'
       - 'src/rature/core/**'
+      - 'data/icons/hicolor/scalable/apps/io.github.vertours.Rature.svg'
       - 'po/**'
       - 'pyproject.toml'
       - '.github/workflows/android.yml'

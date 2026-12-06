@@ -8,6 +8,8 @@ shared": core has one home, ``src/rature/core``, and the build copies it.
 
 import filecmp
 import gettext
+import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -52,6 +54,33 @@ def test_every_catalogue_is_compiled_under_its_language(tmp_path: Path) -> None:
     assert french.gettext("The list is empty.") == "La liste est vide."
 
 
+def test_the_icon_is_the_desktops_under_the_name_the_build_looks_for(
+    tmp_path: Path,
+) -> None:
+    stage.stage(target=tmp_path)
+
+    desktop = REPO / "data" / "icons" / "hicolor" / "scalable" / "apps"
+    assert [path.name for path in (tmp_path / "assets").iterdir()] == ["icon.svg"]
+    assert (tmp_path / "assets" / "icon.svg").read_bytes() == (
+        desktop / "io.github.vertours.Rature.svg"
+    ).read_bytes()
+
+
+def test_the_icon_has_a_background_on_which_its_page_shows() -> None:
+    # Android fills what its shape leaves around the icon: white by
+    # default, the colour of the page itself, and black on some launchers
+    # when there is none.
+    settings = tomllib.loads((REPO / "android" / "pyproject.toml").read_text())
+    background = settings["tool"]["flet"]["android"]["adaptive_icon_background"]
+    page = re.search(
+        r'<rect [^>]*fill="(#[0-9a-f]{6})"', (REPO / stage.ICON).read_text()
+    )
+
+    assert page is not None
+    assert re.fullmatch(r"#[0-9a-f]{6}", background)
+    assert background not in {page.group(1), "#000000"}
+
+
 def test_the_home_of_core_is_never_a_target(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     (repo / "src" / "rature").mkdir(parents=True)
@@ -67,8 +96,11 @@ def test_staging_again_leaves_nothing_from_the_run_before(tmp_path: Path) -> Non
     stage.stage(target=tmp_path)
     (tmp_path / "rature" / "core" / "removed_since.py").write_text("")
     (tmp_path / "locale" / "xx").mkdir()
+    (tmp_path / "assets" / "icon.png").write_bytes(b"an earlier icon")
 
     stage.stage(target=tmp_path)
 
     assert not (tmp_path / "rature" / "core" / "removed_since.py").exists()
     assert not (tmp_path / "locale" / "xx").exists()
+    # A raster icon left there would win over the SVG at the build.
+    assert not (tmp_path / "assets" / "icon.png").exists()

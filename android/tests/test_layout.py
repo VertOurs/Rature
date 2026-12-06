@@ -153,7 +153,7 @@ def test_the_workflow_starts_on_everything_the_apk_is_made_of() -> None:
     # A path missing from the filter lets a change through without a build.
     workflow = REPO / ".github" / "workflows" / "android.yml"
     text = workflow.read_text(encoding="utf-8")
-    expected = ["android/**", "po/**"] + [
+    expected = ["android/**", "po/**", stage.ICON.as_posix()] + [
         f"src/rature/{name}" if name.endswith(".py") else f"src/rature/{name}/**"
         for name in stage.SHARED
     ]

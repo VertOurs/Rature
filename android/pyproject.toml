@@ -35,6 +35,11 @@ product = "Rature"
 # hence an APK and nothing else (docs/adr/0011-android-companion.md).
 [tool.flet.android]
 min_sdk_version = 30
+# The icon is the desktop's (stage.py): a white page, with nothing behind
+# it. Android cuts its icons to a shape of its own and fills what is left
+# with this colour, white by default, on which the page would not show.
+# The light grey of the GNOME palette ("Light 3"), like the page's edge.
+adaptive_icon_background = "#deddda"
 
 [tool.flet.android.permission]
 "android.permission.MANAGE_EXTERNAL_STORAGE" = true

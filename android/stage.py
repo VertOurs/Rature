@@ -5,7 +5,8 @@
 docs/adr/0011-android-companion.md, "Where it lives, and how core is
 shared": ``flet build`` packages the folder ``android/src`` and nothing
 else. ``core`` is never copied into the repository: this script copies it
-there before a build, next to the compiled catalogues. Git ignores both.
+there before a build, next to the compiled catalogues and the icon. Git
+ignores all three.
 
 Run before ``flet build apk``, and before ``flet run``::
 
@@ -27,6 +28,10 @@ SHARED = ("__init__.py", "i18n.py", "core")
 
 DOMAIN = "rature"
 
+# The icon of the application: the desktop's, its one source. `flet build`
+# draws every Android icon from `assets/icon.svg`.
+ICON = Path("data/icons/hicolor/scalable/apps/io.github.vertours.Rature.svg")
+
 
 def _emptied(folder: Path) -> Path:
     """The folder, without what an earlier run left in it."""
@@ -37,7 +42,7 @@ def _emptied(folder: Path) -> Path:
 
 
 def stage(*, repo: Path = REPO, target: Path = ANDROID / "src") -> None:
-    """Copy the shared modules and compile the catalogues into ``target``."""
+    """Copy the shared modules and the icon, compile the catalogues, into ``target``."""
     if target.resolve() == (repo / "src").resolve():
         raise ValueError("staging into src/ would erase the package it copies")
     package = _emptied(target / "rature")
@@ -63,6 +68,8 @@ def stage(*, repo: Path = REPO, target: Path = ANDROID / "src") -> None:
             ],
             check=True,
         )
+
+    shutil.copy2(repo / ICON, _emptied(target / "assets") / "icon.svg")
 
 
 if __name__ == "__main__":

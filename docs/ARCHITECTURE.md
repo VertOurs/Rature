@@ -64,7 +64,7 @@ rature/
 │   │       ├── language.py     The phone's language, the desktop's catalogues
 │   │       ├── logging_setup.py  Stderr handler, for core's log too
 │   │       └── view.py         The Flet view, the only module importing Flet
-│   ├── stage.py                Copies core, compiles the catalogues, before a build
+│   ├── stage.py                Copies core and the icon, compiles the catalogues, before a build
 │   ├── smoke.py                Smoke test of the APK on an emulator, through adb
 │   ├── tests/                  pytest, run from android/
 │   └── pyproject.toml          Flet settings, dependencies, tool configuration
@@ -365,8 +365,10 @@ same rules and the same merge. It follows the split of `core/` and `ui/`:
 `android/src` and nothing else, so `stage.py` copies `core` and
 `rature/i18n.py` there before a build, and compiles the catalogues of
 `po/` next to them: the companion shows the desktop's translations, in
-the first language of the phone. Git ignores those copies, and the tests
-run `core` from `src/`. `android/tests/test_layout.py` checks that Flet
+the first language of the phone. It also copies the desktop's icon, as
+`assets/icon.svg`, from which `flet build` draws every Android icon; the
+colour behind it is set in `android/pyproject.toml`. Git ignores those
+copies, and the tests run `core` from `src/`. `android/tests/test_layout.py` checks that Flet
 stays in the view, that the companion imports nothing of the desktop
 beyond what `stage.py` copies, and that each of its visible texts is in
 every catalogue.

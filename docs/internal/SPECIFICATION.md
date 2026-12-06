@@ -2251,6 +2251,13 @@ vit dans un module de présentation sans import de Flet, testé comme
 entier : ni compteur, ni félicitation, ni confirmation avant une
 suppression.
 
+**Icône.** Celle du bureau, une seule source :
+`data/icons/hicolor/scalable/apps/io.github.vertours.Rature.svg`, que
+`android/stage.py` copie avant la construction. Android découpe ses icônes
+à sa propre forme : le dessin y tient en entier, sur un fond gris clair
+(`#deddda`, palette GNOME), la page de l'icône étant blanche. Ajouté le
+6 décembre 2026.
+
 **Un écran à la fois**, dans cet ordre de priorité :
 
 1. **Permission.** Sans « Accès à tous les fichiers » : un titre, une
