@@ -46,24 +46,24 @@ The method it reproduces:
 
 ## Features
 
-- **Day view** — add, strike, unstrike, rename in place, delete, reorder by
+- **Day view**: add, strike, unstrike, rename in place, delete, reorder by
   drag-and-drop, freeze the list. `Shift+Enter` logs a task already struck.
-- **Tomorrow** — prepare the next day's list the evening before. Day tasks
+- **Tomorrow**: prepare the next day's list the evening before. Day tasks
   and reserve items move there from their row menu or by drag-and-drop;
   the list enters the day when the next day starts, after the recurring
   tasks. Prepared tasks get their numbers only then.
-- **Reserve** — an undated list you draw from in the morning, reordered by
+- **Reserve**: an undated list you draw from in the morning, reordered by
   drag-and-drop; unfinished day tasks return to it at the day rollover, or
   right away with the arrow at the start of a Day view row.
-- **Recurring** — task templates tied to weekdays, every week or every two
+- **Recurring**: task templates tied to weekdays, every week or every two
   weeks, injected automatically each new day.
-- **Priority** — a single marker on a task or a reserve item. It never
+- **Priority**: a single marker on a task or a reserve item. It never
   changes the order or the numbers.
-- **Archives window** — every past day, read-only, with a search over task
+- **Archives window**: every past day, read-only, with a search over task
   text.
-- **Statistics window** — a plain table of counts per archived day, no
+- **Statistics window**: a plain table of counts per archived day, no
   chart and no judgement.
-- **Data folder** — keep the data in a folder of your choice, such as one
+- **Data folder**: keep the data in a folder of your choice, such as one
   a sync tool shares between computers (see below).
 - **Undo the last deletion**, **copy a day as plain text**, keyboard
   shortcuts with a help window, a full French translation, and
@@ -74,7 +74,7 @@ The method it reproduces:
 
 From the self-hosted Flatpak repository, with automatic updates:
 
-```
+```sh
 flatpak remote-add --if-not-exists rature \
   https://vertours.github.io/Rature/io.github.vertours.Rature.flatpakrepo
 flatpak install rature io.github.vertours.Rature
@@ -151,7 +151,7 @@ list according to whatever energy I actually have.
 Requires Meson, GTK 4, libadwaita, GLib and the gettext tools, and Python
 3.13 or newer.
 
-```
+```sh
 meson setup build
 meson compile -C build
 meson install -C build
@@ -159,7 +159,7 @@ meson install -C build
 
 Run the checks:
 
-```
+```sh
 meson test -C build
 pip install --group dev   # pip 25.1 or newer
 pytest --cov
@@ -170,7 +170,7 @@ The full list, lint and UI tests included, is in
 
 ### Flatpak
 
-```
+```sh
 flatpak-builder --user --install --force-clean build-flatpak \
   build-aux/flatpak/io.github.vertours.Rature.yml
 flatpak run io.github.vertours.Rature
