@@ -146,9 +146,13 @@ When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
 The copy goes through a temporary file and `os.link`, which never
 overwrites: an existing backup is kept, and an interrupted copy leaves no
-truncated one. A failed copy raises `OSError`, so no migrated data is
-written without a backup. Archives are migrated in memory only and never
-rewritten, so they need none.
+truncated one. On a storage that refuses hard links (ADR 0009, addendum of
+2026-12-06), the copy is created exclusively and written through that
+handle: an existing backup is still never replaced, but a process killed
+during the write can leave a copy cut short. A failed copy raises
+`OSError`, so no migrated data is written without a backup. An archive of
+an older format gets the same backup before the merge rewrites it
+(`archived_day`, above).
 
 ### `core/migrations.py`
 One function per version jump, each with its own test over a sample of the

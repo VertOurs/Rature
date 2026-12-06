@@ -11,6 +11,14 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- Rature 2.4.0 could not open a version 4 data file in a synced folder
+  that refuses hard links, and stopped at "Rature could not use its data
+  folder.": the backup before migration needed one. Where the link is
+  refused, the backup is now created without it. An existing backup is
+  still never replaced.
+
 ## [2.4.0] - 2026-12-06
 
 Rature now merges the data of several devices instead of replacing one
