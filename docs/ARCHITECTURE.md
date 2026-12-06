@@ -17,6 +17,10 @@ belong in `core/`. The reasoning and its consequences are in
 
 ```
 rature/
+├── src/meson.build             Fills config.py, installs the package
+│                               under datadir (ADR 0006), the launcher
+│                               under bindir
+├── src/rature.in               Launcher, configured by Meson
 ├── src/rature/
 │   ├── core/                   Business logic, zero GTK
 │   │   ├── models.py           Task, PreparedTask, ReserveItem, RecurringItem, Deletion, Trace
@@ -24,16 +28,23 @@ rature/
 │   │   ├── merge.py            Merge two versions of the data, item by item
 │   │   ├── recurrence.py       Which recurring templates apply on a date
 │   │   ├── storage.py          XDG paths, atomic JSON writes, archiving
+│   │   ├── validation.py       Strict type checks of the decoded files
 │   │   ├── migrations.py       Version-to-version migration base
 │   │   ├── app.py              Coordination: App, one Session, one clock
+│   │   ├── dates.py            Displayed dates, format from the catalogue (§3.8)
 │   │   ├── export.py           Render a day as plain text (§3.12)
 │   │   ├── search.py           Case- and accent-insensitive archive search (§3.13)
 │   │   └── stats.py            Per-day archive counters (§3.14)
 │   ├── ui/                     Everything that touches GTK
 │   │   ├── application.py      Adw.Application, actions, shortcuts
 │   │   ├── window.py           Main window, App, timer, navigation
+│   │   ├── data_folder.py      Dialogs to choose and join a data folder, §3.17
 │   │   ├── day_view.py         Day view, SPECIFICATION.md §3.2
 │   │   ├── task_row.py         Row shared by both Day-view blocks
+│   │   ├── tomorrow_view.py    Tomorrow view, §3.16
+│   │   ├── prepared_row.py     Prepared task row of the Tomorrow view
+│   │   ├── tomorrow_recurring_row.py Read-only recurring row of the
+│   │   │                       Tomorrow view
 │   │   ├── reserve_view.py     Reserve view, §3.3
 │   │   ├── reserve_row.py      Reserve row: send button, drag source
 │   │   ├── recurring_view.py   Recurring view, §3.4
@@ -50,6 +61,7 @@ rature/
 │   │   ├── list_helpers.py     GtkListBox plumbing shared by the views
 │   │   ├── reorder.py          Where a drag-and-drop reorder lands (no gi)
 │   │   └── weekdays.py         Locale weekday names via strftime (no gi)
+│   ├── config.py.in            Build-time constants, filled by Meson
 │   ├── i18n.py                 Launcher locale helpers (no gi)
 │   ├── logging_setup.py        Stderr handler, RATURE_LOG_LEVEL (no gi)
 │   └── main.py                 Process entry point
