@@ -128,8 +128,11 @@ UI tests inside the GNOME SDK. `lint`, `test`, `meson`, `flatpak` and
   two commits.
 - The body explains why; the diff already shows what.
 - `BREAKING CHANGE:` in the footer for any data-format or behaviour break.
-- Scopes follow the tree: `core`, `ui`, `storage`, `i18n`, `flatpak`,
-  `meson`.
+- Scopes name the part touched: `core`, `ui`, `storage`, `i18n`,
+  `flatpak`, `meson` in the code tree; `aur`, `deps` (dependencies,
+  development tools included), `lint` and `release` (the release
+  workflow) for packaging, tooling and CI; `adr`, `spec`, `state`,
+  `roadmap` and `readme` for the documents of those names.
 
 ```text
 feat(core): add reserve list with day promotion
