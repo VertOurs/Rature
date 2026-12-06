@@ -1,7 +1,9 @@
 # Contributing to Rature
 
-This file is the single home of the repository conventions. The agent working
-on this repo follows it too; `CLAUDE.md` only points here.
+This file is the single home of the repository conventions. `CLAUDE.md`,
+in French, is the brief of the AI agent that works on the repository; the
+agent follows this file too, and for conventions `CLAUDE.md` only points
+here.
 
 ## Scope
 
