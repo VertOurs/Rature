@@ -7,7 +7,7 @@ fusionnée. Chaque PR des étapes R1 à R5 y renvoie.
 
 ## Reprise
 
-- Étape en cours : R5 (`build/bump-version`). R1 à R4 FAITES.
+- Étape en cours : fin de session. R1 à R5 FAITES.
 - Référence de départ : `origin/main` en `917bd34`.
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE ci-dessous.
 
@@ -328,7 +328,69 @@ en jeu.
 
 ### R5. `build/bump-version`
 
-État : à faire (facultative).
+État : FAITE le 6 décembre 2026 à 20 h 12 (heure de Paris). PR brouillon
+[#258](https://github.com/VertOurs/Rature/pull/258), CI verte sur `350ed06`
+(run `47689696943`, sept jobs, premier essai).
+
+Commits (depuis `917bd34`, R1 à R4 FAITES) :
+
+- `25d28c2` build: bump the version in every file at once
+- `350ed06` docs: bump the version with the script when releasing
+
+Contenu : `build-aux/bump-version.py <version>` écrit le numéro dans les
+huit fichiers que lit `test_versions.py` (`pyproject.toml`,
+`meson.build`, `src/rature/__init__.py`, metainfo, PKGBUILD, `.SRCINFO`
+dont la ligne `source`, les deux `.spec`), rien sous `.github/` ni
+`build-aux/flatpak/`. Refuse sans rien écrire : version mal formée
+(chiffres ASCII, sans zéro de tête), fichier sans sa ligne, fichiers en
+désaccord, version qui ne suit pas l'actuelle (comparaison nombre par
+nombre). `CONTRIBUTING.md`, « Releases », dit de l'utiliser.
+
+Le test va dans `tests/repo/`, sa place après R4, et retrouve
+`test_versions.py` dans l'une ou l'autre disposition : R4 et R5 se
+fusionnent dans n'importe quel ordre (`merge-tree` sans conflit, suite
+de l'arbre fusionné verte : 1343 réussis, 8 ignorés).
+
+Contrôles : ruff, format, mypy verts ; `pytest --cov --ignore=tests/ui`
+1340 réussis, 8 ignorés, couverture 100 % (31 tests ajoutés). Tous les
+tests travaillent sur une copie dans un dossier temporaire ; le script
+n'a jamais tourné sur le dépôt (il écrirait `pyproject.toml`, protégé).
+Un test lance le test d'accord des versions sur la copie après passage
+du script. Mutations détectées : un fichier non écrit, une comparaison
+de versions en chaînes.
+
+**DÉCISION À VALIDER** :
+
+- Le metainfo reçoit `<release version="X" date="AAAA-MM-JJ"/>` sans
+  description : AppStream l'accepte (`appstreamcli validate --pedantic`
+  passe sur une copie, vérifié par le sous-agent), et un texte provisoire
+  risquerait d'être publié. Le script rappelle d'écrire la note.
+- `pkgrel` et `Release:` ne sont pas remis à 1 (tous à 1, aucune
+  version ne les a changés).
+
+Relecture du sous-agent : aucun bloquant.
+
+- À corriger, traité : le message du commit situait `tests/repo/` comme
+  si R4 était fusionnée et abrégeait le chemin de `__init__.py` ; la
+  version acceptait les chiffres Unicode (`٢.٥.٠` écrit dans les huit
+  fichiers) et les zéros de tête ; aucun test ne distinguait une
+  comparaison numérique d'une comparaison de chaînes (ajout de
+  `9.0.0` vers `10.0.0`, `2.4.9` vers `2.4.10`, et des refus inverses).
+- Suggestions traitées : le sous-processus ne reçoit plus
+  `PYTEST_ADDOPTS` ni les variables de couverture ; chemin du dépôt
+  résolu (échec sous un lien symbolique) ; tests de la branche « aucune
+  `<release>` », du désaccord venant du metainfo, et du script copié
+  lancé tel quel ; `CONTRIBUTING.md` cite les traductions de la note et
+  tous les cas de refus. Commits refaits avant tout push.
+- Suggestions non traitées : voir Idées.
+
+À la fusion d'Android : `origin/feat/android-companion` ajoute
+`android/pyproject.toml` à `test_versions.py`. Le test d'accord sur la
+copie échouera alors jusqu'à l'ajout de ce fichier à `VERSION_LINES`
+(simulé par le sous-agent). Signalé dans la PR.
+
+Non vérifiable en session cloud : un vrai passage sur le dépôt à la
+prochaine version (case dans la PR).
 
 ## Idées
 
@@ -376,7 +438,32 @@ en jeu.
 - `generate.py` ne sait régénérer que tous les tags à la fois ; une
   option pour un seul tag remplacerait la marche manuelle de sa
   docstring.
+- Rien ne vérifie que la dernière `<release>` du metainfo a une
+  description : une version pourrait partir sans note.
+- `docs/ARCHITECTURE.md`, arbre de `build-aux/` : ni `bump-version.py`
+  ni `ui-tests.sh` n'y figurent ; à ajouter après la fusion de R3, pour
+  éviter un conflit.
+- `CONTRIBUTING.md`, « Releases » : comment revenir d'un mauvais numéro
+  (`git restore`, puisqu'un numéro plus bas est refusé), corriger la date
+  si le tag tombe un autre jour.
 
 ## Fin de session
 
-À écrire en fin de session.
+Session close le 6 décembre 2026 à 20 h 13 (heure de Paris).
+
+1. R1 à R5 FAITES : PR brouillons #254 à #258, CI verte sur chacune (R2
+   relancée une fois après la panne de runner « Invalid cross-device
+   link »).
+2. Ordre de fusion : R2 avec ou après R1 (ligne datée de l'ADR 0010) ;
+   R3 et R4 se heurtent sur une ligne de l'arbre d'`ARCHITECTURE.md`
+   (garder les deux) ; R5 se fusionne avant ou après R4 sans conflit.
+3. Décisions à valider : R1 (« Status » fondu dans « Installing »,
+   `meson test` retiré du README), R2 (ligne de l'ADR 0010, addendum de
+   l'ADR 0003), R5 (`<release>` sans description, `pkgrel` laissé tel
+   quel).
+4. Hors de portée, fichiers protégés : chemins de tests d'avant R4 dans
+   `ci.yml:47`, `MODE-AUTONOME.md:47`, `CADRAGE-FILEN.md:30` et
+   `STATE.md`, à écrire après les fusions (RV8).
+5. Corrigé en route : depuis `v2.4.0`, `generate.py` remplaçait la copie
+   privée du développeur (R4) ; à prévoir : `android/pyproject.toml`
+   dans le script de R5 à la fusion d'Android.
