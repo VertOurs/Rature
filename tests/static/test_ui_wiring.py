@@ -14,7 +14,7 @@ import ast
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-REPO = Path(__file__).parent.parent
+REPO = Path(__file__).parents[2]
 DATA_UI = REPO / "data" / "ui"
 UI_SRC = REPO / "src" / "rature" / "ui"
 GRESOURCE_PREFIX = "/io/github/vertours/Rature"

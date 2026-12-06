@@ -10,7 +10,7 @@ source instead of instantiating the widgets.
 import ast
 from pathlib import Path
 
-REPO = Path(__file__).parent.parent
+REPO = Path(__file__).parents[2]
 
 # Both call their mutation through self.run_action(...); the entry that
 # must keep focus is the module's own template child, named "entry".

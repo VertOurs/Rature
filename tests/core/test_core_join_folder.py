@@ -34,7 +34,7 @@ from rature.core.storage import Store, load, load_archive, save
 PARIS = timezone(timedelta(hours=2))
 MONDAY = date(2026, 8, 24)
 TUESDAY = date(2026, 8, 25)
-FORMATS = Path(__file__).parent / "data" / "formats"
+FORMATS = Path(__file__).parents[1] / "data" / "formats"
 
 
 def _on(day: date):

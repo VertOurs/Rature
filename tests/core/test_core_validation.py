@@ -25,7 +25,7 @@ from rature.core.models import (
 )
 from rature.core.session import DAY_KEYS, Day
 
-FORMATS = Path(__file__).parent / "data" / "formats"
+FORMATS = Path(__file__).parents[1] / "data" / "formats"
 TAGS = sorted(path.name for path in FORMATS.iterdir() if path.is_dir())
 PARIS = timezone(timedelta(hours=2))
 

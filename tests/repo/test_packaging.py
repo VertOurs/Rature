@@ -5,7 +5,7 @@
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-REPO = Path(__file__).parent.parent
+REPO = Path(__file__).parents[2]
 DATA = REPO / "data"
 APP_ID = "io.github.vertours.Rature"
 MANIFEST = REPO / "build-aux" / "flatpak" / f"{APP_ID}.yml"

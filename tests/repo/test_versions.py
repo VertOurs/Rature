@@ -9,7 +9,7 @@ from pathlib import Path
 
 import rature
 
-REPO = Path(__file__).parent.parent
+REPO = Path(__file__).parents[2]
 
 
 def _pyproject_version() -> str:
