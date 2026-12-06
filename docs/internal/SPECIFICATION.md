@@ -2091,18 +2091,18 @@ dossier, on les rouvre depuis le menu. `Cancel` ne change rien.
 **Sans donnée locale lisible.** Deux parcours : `Choose a Folder…` depuis
 le message d'un dossier inaccessible (§3.6, situation 2), et le premier
 lancement avant tout geste, où le dossier de données n'existe pas encore.
-Le second est le parcours principal de `docs/SYNCING.md` : une deuxième machine neuve
-rejoint le dossier synchronisé. Même examen du dossier, mais rien à mettre
-de côté ni à copier, et le dialogue ne parle pas de mise de côté. Un
-dossier qui contient un `data.json` lisible est pris tel quel. Un dossier
-sans `data.json` mène à la confirmation de journée vide de §3.6, qui reçoit
-ici aussi la ligne `If this folder is synced, wait until its first sync has
-finished before copying.` : sur une deuxième machine neuve, un dossier
-encore vide est le plus souvent un dossier dont la première synchronisation
-n'est pas finie, et la journée vide partirait vers l'autre appareil. Après
-confirmation, la journée vide s'écrit tout de suite dans ce dossier (§3.6).
-Un dossier refusé ramène au message, ou laisse le premier lancement tel
-quel.
+Le second est le parcours principal de `docs/SYNCING.md` : une deuxième
+machine neuve rejoint le dossier synchronisé. Même examen du dossier, mais
+rien à mettre de côté ni à copier, et le dialogue ne parle pas de mise de
+côté. Un dossier qui contient un `data.json` lisible est pris tel quel. Un
+dossier sans `data.json` mène à la confirmation de journée vide de §3.6,
+qui reçoit ici aussi la ligne `If this folder is synced, wait until its
+first sync has finished before copying.` : sur une deuxième machine neuve,
+un dossier encore vide est le plus souvent un dossier dont la première
+synchronisation n'est pas finie, et la journée vide partirait vers l'autre
+appareil. Après confirmation, la journée vide s'écrit tout de suite dans ce
+dossier (§3.6). Un dossier refusé ramène au message, ou laisse le premier
+lancement tel quel.
 
 **Copies de conflit.** Rature cherche les noms de copie de conflit de §2.9
 (Syncthing et pCloud) à côté
@@ -2120,13 +2120,13 @@ et pour une annulation refusés (§2.9, §3.2). Une seule ligne au journal, au
 niveau `INFO`, sans texte de tâche.
 
 **Documentation utilisateur.** `docs/SYNCING.md`, à laquelle le README
-renvoie, explique la mise en place avec
-Syncthing et avec pCloud : dossier vide sur la deuxième machine, attente
-de la première synchronisation (pour pCloud, que `data.json` soit arrivé
-avant `Use This Folder`), et l'exclusion des fichiers temporaires de
-l'écriture atomique laissés par un plantage (`.*.tmp`), pour qu'ils ne
-partent pas sur les autres appareils : motif `.stignore` pour Syncthing,
-liste d'exclusions de pCloud, à régler sur chaque machine.
+renvoie, explique la mise en place avec Syncthing et avec pCloud : dossier
+vide sur la deuxième machine, attente de la première synchronisation (pour
+pCloud, que `data.json` soit arrivé avant `Use This Folder`), et
+l'exclusion des fichiers temporaires de l'écriture atomique laissés par un
+plantage (`.*.tmp`), pour qu'ils ne partent pas sur les autres appareils :
+motif `.stignore` pour Syncthing, liste d'exclusions de pCloud, à régler
+sur chaque machine.
 
 **Ce que l'interface ne contient pas.** Ni état de synchronisation, ni
 indicateur d'appareil connecté, ni date de dernière synchronisation, ni
