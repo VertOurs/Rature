@@ -6,7 +6,7 @@ on this repo follows it too; `CLAUDE.md` only points here.
 ## Scope
 
 Rature reproduces one specific daily-list method. Requests that add planning,
-categories, priorities, scoring, reminders, or any commentary on the user's
+categories, ranking, scoring, reminders, or any commentary on the user's
 behaviour are out of scope by design. Open an issue to discuss anything else
 before writing code.
 
