@@ -30,7 +30,7 @@ from rature.core.storage import Store, copy_archives, copy_aside, load, save
 
 PARIS = timezone(timedelta(hours=2))
 STAMP = datetime(2026, 8, 24, 14, 32, 7, tzinfo=PARIS)
-V4_DIR = Path(__file__).parent / "data" / "formats" / "v2.1.1"
+V4_DIR = Path(__file__).parents[1] / "data" / "formats" / "v2.1.1"
 
 # What a file system can answer to a hard link it does not make: the code
 # differs with the kernel and the file system, so none is singled out.

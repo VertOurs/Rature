@@ -13,7 +13,7 @@ from pathlib import Path
 
 FORBIDDEN_ROOTS = {"gi", "gtk", "adw", "gdk"}
 
-CORE_DIR = Path(__file__).parent.parent / "src" / "rature" / "core"
+CORE_DIR = Path(__file__).parents[2] / "src" / "rature" / "core"
 
 
 def _imported_roots(tree: ast.AST) -> set[str]:

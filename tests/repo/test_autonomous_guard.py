@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-_ROOT = Path(__file__).parent.parent
+_ROOT = Path(__file__).parents[2]
 _HOOK = _ROOT / ".claude" / "hooks" / "autonomous-guard.sh"
 _SETTINGS = _ROOT / ".claude" / "settings.json"
 
