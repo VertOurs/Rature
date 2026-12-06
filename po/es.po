@@ -99,7 +99,7 @@ msgstr ""
 "Rature 2.4.1. En algunas carpetas sincronizadas, Rature 2.4.0 no podía "
 "conservar la copia del archivo de datos que hace antes de una actualización "
 "del formato de datos, y se detenía en un mensaje de error. Ahora se abre en "
-"ellas. Sin cambios en el formato de datos."
+"ellas. Sin cambios en el formato de los datos."
 
 #: data/io.github.vertours.Rature.metainfo.xml.in:88
 msgid ""
