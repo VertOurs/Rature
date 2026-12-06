@@ -367,12 +367,13 @@ same rules and the same merge. It follows the split of `core/` and `ui/`:
 `rature/i18n.py` there before a build, and compiles the catalogues of
 `po/` next to them: the companion shows the desktop's translations, in
 the first language of the phone. It also copies the desktop's icon, as
-`assets/icon.svg`, from which `flet build` draws every Android icon; the
-colour behind it is set in `android/pyproject.toml`. Git ignores those
-copies, and the tests run `core` from `src/`. `android/tests/test_layout.py` checks that Flet
-stays in the view, that the companion imports nothing of the desktop
-beyond what `stage.py` copies, and that each of its visible texts is in
-every catalogue.
+`assets/icon.svg`, from which `flet build` draws every Android icon and
+the launch screen; the colour behind them is set in
+`android/pyproject.toml`. Git ignores those
+copies, and the tests run `core` from `src/`.
+`android/tests/test_layout.py` checks that Flet stays in the view, that
+the companion imports nothing of the desktop beyond what `stage.py`
+copies, and that each of its visible texts is in every catalogue.
 
 `.github/workflows/android.yml` runs the companion's checks, then
 `stage.py` and `flet build apk`, and attaches the APK to the run as an

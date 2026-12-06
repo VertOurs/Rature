@@ -38,8 +38,15 @@ min_sdk_version = 30
 # The icon is the desktop's (stage.py): a white page, with nothing behind
 # it. Android cuts its icons to a shape of its own and fills what is left
 # with this colour, white by default, on which the page would not show.
-# The light grey of the GNOME palette ("Light 3"), like the page's edge.
+# A light grey of the GNOME palette ("Light 3"), one shade lighter than
+# the edge of the page.
 adaptive_icon_background = "#deddda"
+
+# Without a picture of its own, the launch screen shows the icon, on
+# white by default in the light theme: the same grey, for the same reason.
+# The dark theme keeps Flet's default, on which the page shows.
+[tool.flet.splash]
+color = "#deddda"
 
 [tool.flet.android.permission]
 "android.permission.MANAGE_EXTERNAL_STORAGE" = true

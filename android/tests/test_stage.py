@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
-"""stage.py brings core and the catalogues into the folder the APK packages.
+"""stage.py brings core, the catalogues and the icon into the APK's folder.
 
 docs/adr/0011-android-companion.md, "Where it lives, and how core is
 shared": core has one home, ``src/rature/core``, and the build copies it.
@@ -66,19 +66,24 @@ def test_the_icon_is_the_desktops_under_the_name_the_build_looks_for(
     ).read_bytes()
 
 
-def test_the_icon_has_a_background_on_which_its_page_shows() -> None:
-    # Android fills what its shape leaves around the icon: white by
-    # default, the colour of the page itself, and black on some launchers
-    # when there is none.
+def test_the_icon_stands_on_a_colour_that_is_neither_its_page_nor_black() -> None:
+    # Android fills what its shape leaves around the icon, and the launch
+    # screen what the icon leaves of the screen: white by default, the
+    # colour of the page itself. Whether the colour suits is seen on a
+    # phone; that it is set, and is not the page's, is checked here.
     settings = tomllib.loads((REPO / "android" / "pyproject.toml").read_text())
-    background = settings["tool"]["flet"]["android"]["adaptive_icon_background"]
+    flet = settings["tool"]["flet"]
     page = re.search(
         r'<rect [^>]*fill="(#[0-9a-f]{6})"', (REPO / stage.ICON).read_text()
     )
 
     assert page is not None
-    assert re.fullmatch(r"#[0-9a-f]{6}", background)
-    assert background not in {page.group(1), "#000000"}
+    for background in (
+        flet["android"]["adaptive_icon_background"],
+        flet["splash"]["color"],
+    ):
+        assert re.fullmatch(r"#[0-9a-f]{6}", background)
+        assert background not in {page.group(1), "#000000"}
 
 
 def test_the_home_of_core_is_never_a_target(tmp_path: Path) -> None:
