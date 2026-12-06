@@ -157,8 +157,7 @@ meson compile -C build
 meson install -C build
 ```
 
-Run the tests from a virtual environment, as in
-[CONTRIBUTING.md](CONTRIBUTING.md):
+Run the tests from a virtual environment:
 
 ```sh
 python3 -m venv .venv
