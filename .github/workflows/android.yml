@@ -187,6 +187,21 @@ jobs:
       # core is read from its one home, as the tests do. Unbuffered: the
       # log shows where the script is while it waits.
       - run: PYTHONPATH=../src python -u smoke.py
+      # The premise of ADR 0011's addendum, and the path the application
+      # took: its log says "no hard link" where the fallback ran. Only
+      # this step uses root, which the image allows, to read that log.
+      - name: What the shared storage and the application's log say
+        if: always()
+        env:
+          FOLDER: /storage/emulated/0/Rature
+          PRIVATE: /data/data/io.github.vertours.rature
+        run: |
+          timeout 30 adb shell "ls -la $FOLDER" || true
+          timeout 30 adb shell "ln $FOLDER/data.json $FOLDER/probe.link; echo hard link: exit \$?" || true
+          timeout 30 adb shell "rm -f $FOLDER/probe.link" || true
+          timeout 30 adb root || true
+          timeout 60 adb wait-for-device || true
+          timeout 30 adb shell "find $PRIVATE -name console.log -exec cat {} +" || true
       - name: What the emulator and the application said
         if: failure() || cancelled()
         run: |
