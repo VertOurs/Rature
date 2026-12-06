@@ -955,10 +955,13 @@ téléphone.
   téléphone, le 6 décembre 2026, a montré que le stockage partagé
   d'Android refuse les liens physiques : un fichier au format 4 donnait le
   message bloquant. La sauvegarde s'en passe depuis (§2.7.10, « Stockage
-  sans lien physique », ADR 0011, addendum). Les deux autres appels
-  restent à valider sur le téléphone avant la semaine d'usage réel. Un
-  refus se verrait : bandeau d'échec d'écriture (§3.6 situation 3) ou
-  message bloquant (situation 4), jamais une perte silencieuse
+  sans lien physique », ADR 0011, addendum). Le test de fumée de l'APK
+  ouvre depuis un fichier au format 4 sur le stockage partagé d'un
+  émulateur, qui refuse lui aussi les liens physiques, puis y écrit : les
+  trois appels y passent. Reste à le confirmer sur le téléphone, à côté
+  de l'outil de synchronisation, avant la semaine d'usage réel. Un refus
+  se verrait : bandeau d'échec d'écriture (§3.6 situation 3) ou message
+  bloquant (situation 4), jamais une perte silencieuse
 - Ce qu'une session ne peut pas vérifier : l'application sur un vrai
   téléphone, la permission, l'outil de synchronisation. Contrôle humain,
   comme le rendu (`CLAUDE.md` §6)

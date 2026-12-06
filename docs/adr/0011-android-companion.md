@@ -250,7 +250,8 @@ the shared storage through FUSE (`jni/FuseDaemon.cpp`, `master` branch of
 the AOSP mirror): the table of operations leaves `link` commented out,
 with `symlink`. `rename`, `fsync`, `fsyncdir` and `create` are there. The
 error a refused hard link comes back with was not read anywhere, and the
-phone did not show it.
+phone did not show it. On the emulator of the smoke test (Android 14),
+`ln` in the shared storage answers "Permission denied".
 
 ### Decision
 
@@ -291,8 +292,15 @@ same way. The two copies of "joining another folder"
 (`SPECIFICATION.md` §3.17) go through the same function and gain the
 same fallback.
 
-### Still to validate on the phone
+### What the emulator proved, and what is left for the phone
 
-`os.replace` and the `fsync` of the folder: the phone stopped at the
-backup, before its first write. MediaProvider implements both calls; the
-manual test has to confirm them on a real device.
+The phone stopped at the backup, before its first write: `os.replace` and
+the `fsync` of the folder were still unproven there. The smoke test of the
+APK (`android/smoke.py`) now opens a format 4 file on the shared storage
+of an Android 14 emulator, which refuses hard links as the phone does,
+then adds a task. On 6 December 2026 the log of the application named the
+fallback, the backup was the pushed file byte for byte, and the data file
+came back in format 5 with the added task: the three calls work there.
+
+Left for the manual test: the same on a real device, with the sync tool
+writing in the same folder.
