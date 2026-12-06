@@ -170,11 +170,12 @@ disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
 The copy goes through a temporary file and `os.link`, which never
 overwrites: an existing backup is kept, and an interrupted copy leaves no
 truncated one. On a storage that refuses hard links, Android's shared
-storage first (ADR 0011, addendum), the name is taken by an exclusive
-creation, empty, and the temporary file is renamed over it: still no
-overwrite, and no truncated copy. A failed copy raises `OSError`, so no
-migrated data is written without a backup. Archives are migrated in memory only and never
-rewritten, so they need none.
+storage first (ADR 0011, addendum), the copy is created exclusively and
+written through that handle: an existing backup is still never replaced,
+but a process killed during the write can leave a copy cut short. A
+failed copy raises `OSError`, so no migrated data is written without a
+backup. An archive of an older format gets the same backup before the
+merge rewrites it (`archived_day`, above).
 
 ### `core/migrations.py`
 One function per version jump, each with its own test over a sample of the
@@ -380,7 +381,9 @@ test ties its list of paths to what `stage.py` copies. That APK is signed
 with the debug key: it is for testing on a phone, not for distribution.
 
 A last job installs that APK on an emulator and runs `smoke.py`: a black
-box, through `adb`, with no root and no test code in the APK. The script
+box, through `adb`, with no root and no test code in the APK (a last
+step of the job, apart from the script, uses root to print the log of the
+application). The script
 writes a data file with `core` as the desktop does, in the format before
 the current one, pushes it to the shared storage, grants "All files
 access", starts the application, types the folder as a user would, and

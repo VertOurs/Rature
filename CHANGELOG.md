@@ -72,10 +72,11 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   renames the previous folder's `data.json`: Rature now keeps a dated copy
   beside it. The rename reached every other device syncing that folder,
   which then lost its data file (#235).
-- A data file of an older format now opens in a folder whose storage
-  makes no hard link, such as a FAT key: the backup before migration no
-  longer needs one, and still never replaces an existing backup. On such
-  a folder Rature showed "Rature could not use its data folder."
+- The backup before migration no longer needs a hard link, which some
+  storages do not make: Android's shared storage, where a data file of
+  an older format gave "Rature could not use its data folder.", and
+  presumably a FAT key on the desktop (not tried). An existing backup is
+  still never replaced.
 
 ## [2.3.0] - 2026-11-17
 

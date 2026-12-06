@@ -597,12 +597,14 @@ est faite avant toute écriture du fichier principal.
 - **Stockage sans lien physique** (ajouté le 6 décembre 2026, ADR 0011,
   addendum) : la copie prend son nom par un lien physique, qui ne remplace
   jamais un fichier. Là où le stockage n'en fait pas, comme le stockage
-  partagé d'Android, le nom est pris par une création exclusive, vide,
-  puis le fichier temporaire complet est renommé par-dessus. Les garanties
-  ci-dessus tiennent : jamais d'écrasement, copie octet pour octet. Seul
-  écart : un arrêt brutal entre les deux appels laisse une sauvegarde
-  **vide**, que le lancement suivant ne remplace pas ; `data.json` est
-  alors encore l'original intact
+  partagé d'Android, le fichier est créé par une création exclusive, qui
+  ne remplace jamais un fichier non plus, et son contenu est écrit par ce
+  même descripteur. Un fichier existant n'est donc jamais écrasé, et la
+  copie reste octet pour octet. Ce qui est perdu sur un tel stockage : le
+  contenu n'apparaît plus d'un seul coup. Un arrêt brutal avant la fin de
+  l'écriture laisse une sauvegarde tronquée, que le lancement suivant
+  prend pour l'originale et ne remplace pas ; `data.json` est alors encore
+  l'original intact
 - **Échec de la copie** : aucune donnée migrée n'est écrite sans
   sauvegarde. L'échec remonte de `App.open` comme une `OSError` au
   démarrage et suit le traitement de §3.6.

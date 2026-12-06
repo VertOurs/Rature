@@ -256,27 +256,27 @@ phone did not show it. On the emulator of the smoke test (Android 14),
 ### Decision
 
 Where `os.link` fails for any reason other than a name already taken, the
-copy takes its name another way, in two calls:
+copy is created exclusively (`open(path, "xb")`), which refuses a name
+already taken as `os.link` does, and its content is written and flushed
+to disk through that one handle. The application's log keeps the reason
+the system gave for the refusal.
 
-1. the name is created, empty, by an exclusive creation
-   (`open(path, "xb")`), which refuses a name already taken as `os.link`
-   does
-2. the temporary file, complete and flushed to disk, is renamed over that
-   empty file with `os.replace`, the call every write of `data.json`
-   already relies on
+What is kept: a file that exists is never replaced, the copy is byte for
+byte, and a failed copy raises before any migrated data is written; what
+a failed write leaves under the name is removed.
 
-What is kept: a backup that exists is never replaced, the copy is byte
-for byte, and a failed copy raises before any migrated data is written.
-The content appears whole under its final name, never half written.
+What is given up, on such a storage only: the content no longer appears
+whole in one step. A process killed before the write ends leaves a backup
+cut short, which the next start takes for the original and does not
+replace; the `data.json` beside it is then still the untouched original.
+ADR 0009 named this fallback and its cost when it found it was not needed
+on the desktop.
 
-What is given up, on such a storage only: a process killed between the
-two calls leaves an **empty** backup, which the next start takes for the
-original and does not replace. The window is two system calls, the
-`data.json` beside it is still the untouched original, and an empty file
-cannot be mistaken for a copy by whoever opens it. ADR 0009 named the
-plainer fallback, writing the content through the exclusive handle, and
-its cost: a truncated backup, which looks like a real one. The rename
-over an empty file narrows that to an empty one.
+Rejected: taking the name with an empty file, then renaming the complete
+temporary file over it, so that the content appears whole. Between those
+two calls a file the sync tool delivers under the same name would be
+replaced, the one thing this copy must never do. A review found it after
+the first version of the fallback was written that way.
 
 Any refusal triggers the fallback, not one error code: the code depends
 on the kernel and on the file system, and a real failure (no space, no
@@ -286,9 +286,9 @@ right to write) fails the exclusive creation too, with its own error.
 
 Nothing where `os.link` works, which is every folder the desktop was
 tested on, the portal mount included (ADR 0009, addendum). A data folder
-on a file system without hard links, a FAT key for instance, used to
-refuse to open a file of an older format; it now makes its backup the
-same way. The two copies of "joining another folder"
+on a file system without hard links, a FAT key for instance, was never
+tried: it would have refused to open a file of an older format, and
+would now make its backup the same way. The two copies of "joining another folder"
 (`SPECIFICATION.md` §3.17) go through the same function and gain the
 same fallback.
 
@@ -299,8 +299,9 @@ the `fsync` of the folder were still unproven there. The smoke test of the
 APK (`android/smoke.py`) now opens a format 4 file on the shared storage
 of an Android 14 emulator, which refuses hard links as the phone does,
 then adds a task. On 6 December 2026 the log of the application named the
-fallback, the backup was the pushed file byte for byte, and the data file
-came back in format 5 with the added task: the three calls work there.
+refusal, the backup was the pushed file byte for byte, and the data file
+came back in format 5 with the added task: the fallback, `os.replace` and
+the `fsync` of the folder work there.
 
 Left for the manual test: the same on a real device, with the sync tool
 writing in the same folder.

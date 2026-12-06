@@ -310,7 +310,7 @@ def _write_new(path: Path, content: bytes) -> bool:
     A temporary file then os.link, which never replaces an existing name:
     an interrupted write leaves no truncated file under the final name. The
     caller fsyncs the directory, once for however many files it writes.
-    Where no hard link can be made, _move_new takes over.
+    Where no hard link can be made, _create_new takes over.
     """
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
@@ -322,34 +322,37 @@ def _write_new(path: Path, content: bytes) -> bool:
             os.link(tmp, path)
         except FileExistsError:
             return False
-        except OSError:
-            return _move_new(tmp, path)
+        except OSError as refusal:
+            _logger.info("no hard link in %s: %s", path.parent, refusal.strerror)
+            return _create_new(path, content)
     finally:
         tmp.unlink(missing_ok=True)
     return True
 
 
-def _move_new(tmp: Path, path: Path) -> bool:
-    """Give tmp the name path if no file has it, without a hard link.
+def _create_new(path: Path, content: bytes) -> bool:
+    """Write content to path only if no file has that name, without a link.
 
-    For a storage that refuses hard links: Android's shared storage has
-    none (docs/adr/0011-android-companion.md, addendum). The name is taken
-    first, empty, by an exclusive creation, which never replaces a file
-    either; tmp is then renamed over that empty file, so the content
-    appears whole. A process killed between the two calls leaves an empty
-    file under the name, never a truncated one.
+    For a storage that refuses hard links: Android's shared storage makes
+    none (docs/adr/0011-android-companion.md, addendum). The file is
+    created exclusively, which never replaces a name either, and written
+    through that one handle. What a failed write leaves is removed. Only a
+    process killed before the write ends can leave a file cut short under
+    the name, which os.link rules out.
     """
+    created = False
     try:
-        with open(path, "xb", opener=_open_private):
-            pass
+        with open(path, "xb", opener=_open_private) as handle:
+            created = True
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
     except FileExistsError:
         return False
-    try:
-        os.replace(tmp, path)
     except OSError:
-        path.unlink(missing_ok=True)
+        if created:
+            path.unlink(missing_ok=True)
         raise
-    _logger.info("no hard link in %s: file created exclusively", path.parent)
     return True
 
 

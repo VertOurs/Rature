@@ -3,9 +3,8 @@
 """Copies that never overwrite, on a storage that refuses hard links.
 
 Android's shared storage has none (docs/adr/0011-android-companion.md,
-addendum): the backup before migration then takes its name by an exclusive
-creation, and still never replaces a file. Where os.link works, nothing
-changes.
+addendum): the backup before migration is then created exclusively, and
+still never replaces a file. Where os.link works, nothing changes.
 """
 
 from __future__ import annotations
@@ -102,32 +101,75 @@ def test_a_backup_that_arrives_meanwhile_is_kept(
 
 
 @pytest.mark.usefixtures("no_hard_link")
-def test_a_copy_that_cannot_take_its_place_leaves_no_empty_backup(
+def test_a_copy_that_fails_halfway_leaves_no_backup_cut_short(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The name was taken, empty, then the rename failed: an empty backup
-    # left behind would pass for the original at the next start.
+    # A backup cut short and left behind would pass for the original at
+    # the next start.
     raw = _old_file(tmp_path)
+    flushed: list[int] = []
 
-    def full(src: str | Path, dst: str | Path) -> None:
-        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(dst))
+    def full(descriptor: int) -> None:
+        # The first flush is the temporary file's, the second the copy's.
+        flushed.append(descriptor)
+        if len(flushed) == 2:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
 
-    monkeypatch.setattr(os, "replace", full)
+    monkeypatch.setattr(os, "fsync", full)
     with pytest.raises(OSError) as raised:
         load(data_dir=tmp_path)
     assert raised.value.errno == errno.ENOSPC
+    assert len(flushed) == 2
     assert _names(tmp_path) == ["data.json"]
     assert (tmp_path / "data.json").read_bytes() == raw
 
 
 @pytest.mark.usefixtures("no_hard_link")
-def test_the_fallback_is_logged_with_the_folder_only(
+def test_a_copy_that_cannot_be_created_raises_and_leaves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The exclusive creation refused for a reason of its own, not a name
+    # already taken: no migrated data is written without a backup.
+    raw = _old_file(tmp_path)
+    open_private = storage._open_private
+
+    def read_only(path: str, flags: int) -> int:
+        if flags & os.O_EXCL:
+            raise OSError(errno.EROFS, os.strerror(errno.EROFS), path)
+        return open_private(path, flags)
+
+    monkeypatch.setattr(storage, "_open_private", read_only)
+    with pytest.raises(OSError) as raised:
+        load(data_dir=tmp_path)
+    assert raised.value.errno == errno.EROFS
+    assert _names(tmp_path) == ["data.json"]
+    assert (tmp_path / "data.json").read_bytes() == raw
+
+
+def test_a_backup_cut_short_by_a_kill_is_not_replaced(
+    tmp_path: Path, no_hard_link: None
+) -> None:
+    # The accepted cost of the fallback (ADR 0011, addendum): a process
+    # killed during the copy leaves it cut short, and it is a backup that
+    # exists like any other. The data file is still the original.
+    raw = _old_file(tmp_path)
+    backup = tmp_path / "data.json.v4.bak"
+    backup.write_bytes(raw[:10])
+    load(data_dir=tmp_path)
+    assert backup.read_bytes() == raw[:10]
+    assert (tmp_path / "data.json").read_bytes() == raw
+
+
+@pytest.mark.usefixtures("no_hard_link")
+def test_the_refusal_is_logged_with_the_folder_and_its_reason_only(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    # The reason is the system's: which one a phone gives is not known.
     _old_file(tmp_path)
     with caplog.at_level(logging.INFO, logger="rature.core.storage"):
         load(data_dir=tmp_path)
-    assert f"no hard link in {tmp_path}" in caplog.text
+    reason = os.strerror(errno.EPERM)
+    assert f"no hard link in {tmp_path}: {reason}" in caplog.text
     assert "call the bank" not in caplog.text
 
 
@@ -136,10 +178,10 @@ def test_where_a_hard_link_can_be_made_nothing_changes(
 ) -> None:
     raw = _old_file(tmp_path)
 
-    def unexpected(tmp: Path, path: Path) -> bool:
+    def unexpected(path: Path, content: bytes) -> bool:
         raise AssertionError("the fallback ran although os.link works")
 
-    monkeypatch.setattr(storage, "_move_new", unexpected)
+    monkeypatch.setattr(storage, "_create_new", unexpected)
     with caplog.at_level(logging.INFO, logger="rature.core.storage"):
         load(data_dir=tmp_path)
     assert (tmp_path / "data.json.v4.bak").read_bytes() == raw
@@ -170,20 +212,20 @@ def test_an_old_folder_opens_and_is_rewritten_beside_its_backup(
 def test_an_old_archive_of_another_device_is_backed_up_too(tmp_path: Path) -> None:
     # The merge of an archive written by an older version keeps it first,
     # through the same copy (docs/adr/0010).
-    friday = date(2026, 8, 26)
+    first_day = date(2026, 8, 26)
     data_dir = tmp_path / "data"
     clock = [datetime(2026, 8, 26, 18, 0, tzinfo=PARIS)]
     app = App.open(data_dir, clock=lambda: clock[0])
-    app.add("written on the friday")
+    app.add("written on the first day")
     (data_dir / "archive").mkdir()
     original = V4_DIR / "archive" / "2026-08-26.json"
     shutil.copy(original, data_dir / "archive" / "2026-08-26.json")
     clock[0] += timedelta(days=1)
     app.ensure_day()
-    app.add("first gesture of saturday")
+    app.add("first gesture of the next day")
     backup = data_dir / "archive" / "2026-08-26.json.v4.bak"
     assert backup.read_bytes() == original.read_bytes()
-    assert storage.list_archives(data_dir=data_dir) == [friday]
+    assert storage.list_archives(data_dir=data_dir) == [first_day]
 
 
 # The two copies of "joining another folder" (SPECIFICATION.md §3.17) go

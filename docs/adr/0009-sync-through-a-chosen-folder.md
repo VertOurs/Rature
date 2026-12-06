@@ -319,6 +319,10 @@ change. That fallback would only have kept half of the guarantee: an
 existing backup is never overwritten, but an interrupted copy could leave a
 truncated backup, which would then never be replaced.
 
+Since 6 December 2026 that fallback exists all the same, for a storage
+that refuses hard links, with that cost: see the addendum of
+[ADR 0011](0011-android-companion.md).
+
 ## Addendum (2026-11-01): the way out while running
 
 The section "Unreadable or missing file" offers an empty day in every case.
