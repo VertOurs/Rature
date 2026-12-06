@@ -37,8 +37,9 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   bureau. A7 faite : la CI installe l'APK sur un émulateur et vérifie,
   par `android/smoke.py`, qu'il démarre et affiche une tâche lue dans un
   vrai `data.json`. Reste le test sur le téléphone par VertOurs
-  (checklist et lien vers l'APK dans le journal, « Fin de session »),
-  puis la validation des décisions du journal. La branche entière a
+  (checklist et lien vers l'APK dans le journal, « Fin de session »).
+  Les décisions du journal sont validées par VertOurs depuis le
+  6 décembre 2026. La branche entière a
   été relue le 5 décembre 2026, à la demande de VertOurs : aucun
   bloquant, corrections faites (journal, « Relecture de la branche
   entière »), dont un changement de dossier qui ne perd plus un

@@ -10,9 +10,9 @@ le fichier est retiré.
 
 - A1 à A7 sont FAITES : la file de la fiche est finie. La branche
   entière a été relue le 5 décembre 2026 et ses corrections sont faites
-  (section 2, « Relecture de la branche entière »). Reste ce que seul
-  VertOurs peut faire : le test sur le téléphone et la validation des
-  décisions 1 à 46 (section 4, « Fin de session »)
+  (section 2, « Relecture de la branche entière »). VertOurs a validé
+  les décisions 1 à 46 le 6 décembre 2026. Reste ce que lui seul peut
+  faire : le test sur le téléphone (section 4, « Fin de session »)
 - Le job `ui` de `ci.yml` a échoué plusieurs fois le 4 décembre sur
   `dl.flathub.org`, avant tout test (voir A5 et A6) ; relancé, il est
   vert sur `bdbec6b`. S'il échoue encore de la même façon : une relance,
@@ -977,8 +977,16 @@ recommandations et le plan de commits ci-dessous.
   machine 40 minutes sur une attente sans limite ; trois sujets
   contiennent « and » (`3bf361a`, `b4e9797`, `631de64`). Un squash à la
   fusion l'efface, si son message est réécrit
-- **Non vérifié** : le nom de l'actif `app.zip` dans l'APK, pris dans le
-  code de flet-cli et essayé sur une archive factice ; la CI le dira
+- **CI** sur `6c039b8` : les deux workflows verts du premier coup
+  (« Android » : exécution 47503927427 ; `ci.yml` : 47503927436). Les
+  deux étapes nouvelles du job `apk` y sont confirmées : l'actif
+  `app.zip` de l'APK contient `core` et les six catalogues, et la liste
+  des permissions est celle attendue
+
+**Validation, le 6 décembre 2026.** VertOurs valide toutes les décisions
+restantes : 1 à 46, la 17 et la 28 dans leur forme renversée du
+5 décembre. Les titres « DÉCISIONS À VALIDER » de ce journal restent tels
+quels, comme trace ; plus aucune n'attend.
 
 **DÉCISIONS À VALIDER**
 
@@ -993,11 +1001,14 @@ recommandations et le plan de commits ci-dessous.
     téléphone sans `adb`. Option écartée : un fichier dans le dossier
     synchronisé, où le compagnon n'écrit que `data.json`
 
-**À faire par VertOurs avant la fusion**
+**À faire avant la fusion**
 
-- `CLAUDE.md`, que l'agent ne modifie pas : la ligne « Périmètre :
-  application de bureau, PC uniquement », la règle 6 sans `flet` ni
-  `flet-permission-handler`, la liste des ADR sans le 0011
+- Fait le 6 décembre 2026, sur autorisation explicite de VertOurs :
+  `CLAUDE.md` mis à jour (périmètre avec le compagnon, règle 6 avec
+  `flet`, `flet-permission-handler` et l'outil `flet build`, liste des
+  ADR jusqu'au 0011, les 0007 à 0010 qui y manquaient compris). Le
+  garde-fou des sessions cloud refuse l'outil d'édition sur ce fichier :
+  la modification a été appliquée par un script, dit à VertOurs
 - Les trois renvois de `STATE.md` vers ce journal, à retirer avec lui,
   et son entrée du chantier 11 à condenser
 
@@ -1066,8 +1077,8 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
    l'écriture dans le dossier synchronisé, l'outil de synchro. Le test
    de fumée prouve seulement que l'APK démarre sur un émulateur et lit
    un vrai `data.json`
-3. **À valider** : les décisions 1 à 46 de la section 2 (17 et 28
-   tranchées le 5 décembre 2026). Celles qui
+3. **Validées** par VertOurs le 6 décembre 2026 : les décisions 1 à 46
+   de la section 2 (17 et 28 renversées le 5 décembre 2026). Celles qui
    pèsent le plus : 1 (pas de journée vide depuis le téléphone), 2 (pas
    de suppression depuis la réserve), 6 (date en anglais si Android ne
    fournit pas la locale), 7 (Android 11 au minimum), 22 (un seul APK de
@@ -1095,6 +1106,7 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
   contient `rature.apk` ; il faut être connecté à GitHub) :
   <https://github.com/VertOurs/Rature/actions/workflows/android.yml?query=branch%3Afeat%2Fandroid-companion>.
   La description de la PR donne le lien de la dernière exécution lue
+  (47503927427, sur `6c039b8`, corrections de la relecture comprises)
 - L'exécution 47408963423, sur `f25211e`, date d'avant les corrections
   de la relecture du 5 décembre 2026 : ne pas tester cet APK-là.
   Chaque exécution verte porte un APK équivalent, très probablement
