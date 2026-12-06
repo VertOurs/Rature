@@ -19,7 +19,7 @@ authors = [{ name = "VertOurs", email = "vertours.dev@gmail.com" }]
 # runner. Dependabot proposes the bumps (.github/dependabot.yml).
 [dependency-groups]
 dev = [
-    "ruff==0.17.3",
+    "ruff==0.17.6",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
