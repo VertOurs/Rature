@@ -116,6 +116,24 @@ jobs:
           uses-permission: name='android.permission.MANAGE_EXTERNAL_STORAGE'
           uses-permission: name='io.github.vertours.rature.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
           PERMISSIONS
+      # The icon the APK carries, read in the APK: the background of the
+      # adaptive icon is the one pyproject.toml asks for, and the picture
+      # in front of it is printed, in base64, for whoever wants to see it.
+      - name: The APK carries the icon of Rature
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          "$aapt2" dump resources build/apk/rature.apk > "$RUNNER_TEMP/resources.txt"
+          grep -A 2 "color/ic_launcher_background" "$RUNNER_TEMP/resources.txt"
+          grep -A 2 "color/ic_launcher_background" "$RUNNER_TEMP/resources.txt" \
+            | grep -qi "#ffdeddda"
+          grep -A 8 "drawable/ic_launcher_foreground" "$RUNNER_TEMP/resources.txt"
+          picture=$(grep -A 8 "drawable/ic_launcher_foreground" \
+            "$RUNNER_TEMP/resources.txt" | grep -F "(xxxhdpi" | grep -o "res/[^ ]*")
+          unzip -p build/apk/rature.apk "$picture" > "$RUNNER_TEMP/foreground.png"
+          file "$RUNNER_TEMP/foreground.png" | grep -F "PNG image data, 432 x 432"
+          echo "--- foreground.png, base64 ---"
+          base64 -w 120 "$RUNNER_TEMP/foreground.png"
+          echo "--- end ---"
       - name: Size of the APK
         run: ls -l build/apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
