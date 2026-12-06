@@ -594,6 +594,15 @@ est faite avant toute écriture du fichier principal.
   doublé : la sauvegarde la plus ancienne est la vraie copie d'origine.
 - **Jamais supprimée** par l'application. Elle reste à la charge de
   l'utilisateur, comme les fichiers mis de côté (§3.6).
+- **Stockage sans lien physique** (ajouté le 6 décembre 2026, ADR 0011,
+  addendum) : la copie prend son nom par un lien physique, qui ne remplace
+  jamais un fichier. Là où le stockage n'en fait pas, comme le stockage
+  partagé d'Android, le nom est pris par une création exclusive, vide,
+  puis le fichier temporaire complet est renommé par-dessus. Les garanties
+  ci-dessus tiennent : jamais d'écrasement, copie octet pour octet. Seul
+  écart : un arrêt brutal entre les deux appels laisse une sauvegarde
+  **vide**, que le lancement suivant ne remplace pas ; `data.json` est
+  alors encore l'original intact
 - **Échec de la copie** : aucune donnée migrée n'est écrite sans
   sauvegarde. L'échec remonte de `App.open` comme une `OSError` au
   démarrage et suit le traitement de §3.6.
@@ -940,15 +949,16 @@ téléphone.
   l'interface, ils restent en anglais et la date garde son motif source,
   comme sur un bureau où cette locale n'est pas installée. À constater sur
   le téléphone
-- Rien n'a été essayé sur Android quand cette section a été écrite
-  (ADR 0011). Dans le dossier synchronisé, `core` compte sur trois appels :
+- Dans le dossier synchronisé, `core` compte sur trois appels :
   `os.replace` à chaque écriture, `fsync` du dossier ensuite, et `os.link`
-  pour la sauvegarde avant migration (§2.7.10), que le téléphone
-  rencontrera au prochain changement de format. Le stockage partagé
-  d'Android peut en refuser un, les liens physiques d'abord. Un refus se
-  verrait : bandeau d'échec d'écriture (§3.6 situation 3) ou message
-  bloquant (situation 4), jamais une perte silencieuse. À valider sur le
-  téléphone avant la semaine d'usage réel
+  pour la sauvegarde avant migration (§2.7.10). Le premier essai sur un
+  téléphone, le 6 décembre 2026, a montré que le stockage partagé
+  d'Android refuse les liens physiques : un fichier au format 4 donnait le
+  message bloquant. La sauvegarde s'en passe depuis (§2.7.10, « Stockage
+  sans lien physique », ADR 0011, addendum). Les deux autres appels
+  restent à valider sur le téléphone avant la semaine d'usage réel. Un
+  refus se verrait : bandeau d'échec d'écriture (§3.6 situation 3) ou
+  message bloquant (situation 4), jamais une perte silencieuse
 - Ce qu'une session ne peut pas vérifier : l'application sur un vrai
   téléphone, la permission, l'outil de synchronisation. Contrôle humain,
   comme le rendu (`CLAUDE.md` §6)

@@ -169,8 +169,11 @@ When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
 The copy goes through a temporary file and `os.link`, which never
 overwrites: an existing backup is kept, and an interrupted copy leaves no
-truncated one. A failed copy raises `OSError`, so no migrated data is
-written without a backup. Archives are migrated in memory only and never
+truncated one. On a storage that refuses hard links, Android's shared
+storage first (ADR 0011, addendum), the name is taken by an exclusive
+creation, empty, and the temporary file is renamed over it: still no
+overwrite, and no truncated copy. A failed copy raises `OSError`, so no
+migrated data is written without a backup. Archives are migrated in memory only and never
 rewritten, so they need none.
 
 ### `core/migrations.py`

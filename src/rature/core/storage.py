@@ -288,7 +288,7 @@ def examine_folder(folder: Path) -> FolderContents:
 def _back_up_before_migration(path: Path, original: bytes, version: int) -> None:
     """Copy the on-disk file to data.json.v<N>.bak, SPECIFICATION.md §2.7.10.
 
-    os.link never overwrites: an existing backup, the true original, is
+    _write_new never overwrites: an existing backup, the true original, is
     kept, and an interrupted copy leaves no truncated backup behind.
     """
     backup = path.with_name(f"{path.name}.v{version}.bak")
@@ -310,6 +310,7 @@ def _write_new(path: Path, content: bytes) -> bool:
     A temporary file then os.link, which never replaces an existing name:
     an interrupted write leaves no truncated file under the final name. The
     caller fsyncs the directory, once for however many files it writes.
+    Where no hard link can be made, _move_new takes over.
     """
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
@@ -317,11 +318,38 @@ def _write_new(path: Path, content: bytes) -> bool:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
-        os.link(tmp, path)
-    except FileExistsError:
-        return False
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            return False
+        except OSError:
+            return _move_new(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
+    return True
+
+
+def _move_new(tmp: Path, path: Path) -> bool:
+    """Give tmp the name path if no file has it, without a hard link.
+
+    For a storage that refuses hard links: Android's shared storage has
+    none (docs/adr/0011-android-companion.md, addendum). The name is taken
+    first, empty, by an exclusive creation, which never replaces a file
+    either; tmp is then renamed over that empty file, so the content
+    appears whole. A process killed between the two calls leaves an empty
+    file under the name, never a truncated one.
+    """
+    try:
+        with open(path, "xb", opener=_open_private):
+            pass
+    except FileExistsError:
+        return False
+    try:
+        os.replace(tmp, path)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
+    _logger.info("no hard link in %s: file created exclusively", path.parent)
     return True
 
 
