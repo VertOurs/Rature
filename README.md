@@ -12,24 +12,18 @@
 
 </div>
 
-## Why another todo app
+![The Day view](data/screenshots/day.png)
 
-Dozens of task managers already exist; I tried a fair number of them
-before writing this one. Most assume a working memory and a motivation
-system that ADHD and depression do not reliably provide: a plan to hold
-in mind, priorities to keep straight, a backlog to catch up on, a streak
-to protect. Those are exactly the mechanisms that make a list stop
-working when executive function or motivation is the part that is
-missing, turning a task manager into one more source of guilt. Rature
-removes them instead of managing around them: nothing to plan, nothing
-to prioritize, nothing to fall behind on, nothing scored.
+<details>
+<summary>More screenshots: Tomorrow, Reserve, Recurring, Archives, Statistics</summary>
 
-A struck task stays visible in its block instead of disappearing: a
-small, precious hit of "I did that" in a context where it does not come
-easily otherwise. Unfinished work does not carry over as a growing
-backlog on the next day's list either; it returns to the reserve
-instead, and it is up to me, the next day, to decide what goes on the
-list according to whatever energy I actually have.
+![The Tomorrow view](data/screenshots/tomorrow.png)
+![The Reserve view](data/screenshots/reserve.png)
+![The Recurring view](data/screenshots/recurring.png)
+![The Archives window](data/screenshots/archives.png)
+![The Statistics window](data/screenshots/statistics.png)
+
+</details>
 
 ## What it is
 
@@ -49,15 +43,6 @@ The method it reproduces:
   merged.
 - The list can be frozen to end the composition of the day while striking,
   renaming and reordering stay possible.
-
-## Screenshots
-
-![The Day view](data/screenshots/day.png)
-![The Tomorrow view](data/screenshots/tomorrow.png)
-![The Reserve view](data/screenshots/reserve.png)
-![The Recurring view](data/screenshots/recurring.png)
-![The Archives window](data/screenshots/archives.png)
-![The Statistics window](data/screenshots/statistics.png)
 
 ## Features
 
@@ -103,16 +88,15 @@ AUR, COPR and Mageia packages are prepared (`build-aux/`) but not yet
 submitted. Flathub is deliberately not a target
 ([`docs/adr/0001-reject-flathub.md`](docs/adr/0001-reject-flathub.md)).
 
+Version 2 is complete, in daily use, and updates itself from the
+repository above. Version 3 is under way; [CHANGELOG.md](CHANGELOG.md)
+lists every release.
+
 ## Using Rature on several computers
 
 Rature syncs nothing itself: a tool that copies whole files between
 computers can share its data folder, and Rature merges what each computer
 writes, task by task. Setup and limits: [docs/SYNCING.md](docs/SYNCING.md).
-
-## Status
-
-Version 2 is complete, in daily use, and updates itself from the repository
-above. Version 3 is under way; [CHANGELOG.md](CHANGELOG.md) lists every release.
 
 ## Engineering
 
@@ -142,6 +126,25 @@ review every change, and merge it.
 Design decisions are recorded in [`docs/adr/`](docs/adr/); the roadmap
 lives under `docs/internal/` (in French). The architecture is
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Why another todo app
+
+Dozens of task managers already exist; I tried a fair number of them
+before writing this one. Most assume a working memory and a motivation
+system that ADHD and depression do not reliably provide: a plan to hold
+in mind, priorities to keep straight, a backlog to catch up on, a streak
+to protect. Those are exactly the mechanisms that make a list stop
+working when executive function or motivation is the part that is
+missing, turning a task manager into one more source of guilt. Rature
+removes them instead of managing around them: nothing to plan, nothing
+to prioritize, nothing to fall behind on, nothing scored.
+
+A struck task stays visible in its block instead of disappearing: a
+small, precious hit of "I did that" in a context where it does not come
+easily otherwise. Unfinished work does not carry over as a growing
+backlog on the next day's list either; it returns to the reserve
+instead, and it is up to me, the next day, to decide what goes on the
+list according to whatever energy I actually have.
 
 ## Building from source
 
