@@ -75,7 +75,12 @@ mypy
 pytest
 ```
 
-CI runs these plus a metadata-validation job and a Flatpak build.
+CI runs the first three in the `lint` job, and `pytest --cov` in
+`test-python` on Python 3.13 and 3.14, which the `test` job sums up.
+Three more jobs run alongside: `meson` builds the project and validates
+its metadata, `flatpak` builds and lints the Flatpak, and `ui` runs the
+UI tests inside the GNOME SDK. `lint`, `test`, `meson`, `flatpak` and
+`ui` must pass before a merge into `main`.
 
 ## Code style
 
