@@ -79,8 +79,8 @@ rollover.
 - **A weekly or monthly calendar.** Rejected: it is exactly the planning
   that §1 excludes, and it would impose dated tasks, hence delays, which
   §2.3 forbids commenting on but which a calendar shows by construction.
-  Noted as a v3 candidate in "Repoussé volontairement", to see whether
-  Tomorrow is enough.
+  Noted as a v3 candidate in the roadmap (internal, in French), to see
+  whether Tomorrow is enough.
 - **A setting for automatic carry-over** of unstruck tasks to the next
   day, instead of the return to the reserve. Rejected for now: the
   carry-over would be silent, and a task pushed back every evening

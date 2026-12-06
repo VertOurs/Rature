@@ -8,8 +8,8 @@
 
 Capture from the phone existed in the POC, which was abandoned (ADR 0004).
 The need is still real: being able to add tasks to the reserve from a
-phone, without a dedicated application to maintain (rejected, see
-`ROADMAP.md`, "Repoussé volontairement"), without a network and without a
+phone, without a dedicated application to maintain (rejected in the
+roadmap, an internal document in French), without a network and without a
 third-party account (cloud synchronisation and Todoist postponed to v3,
 same document).
 
@@ -181,5 +181,5 @@ VertOurs's decision, after a week of real use.
 - **User data**: nothing is touched. Files already moved to `processed/`
   stay where they are, and imported items stay in the reserve.
 - **Next steps**: synchronisation with the phone is postponed with no
-  date (`ROADMAP.md`, "Repoussé volontairement"). Any resumption would
+  date (the roadmap, internal, in French). Any resumption would
   start from a new ADR, not from this one.

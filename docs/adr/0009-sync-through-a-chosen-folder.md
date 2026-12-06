@@ -7,9 +7,10 @@
 
 ## Context
 
-Chantier 10 makes the same data usable from several devices: two desktop
-machines first, the phone of chantier 11 as the reference case. Decisions
-already taken on 30 October 2026 (`docs/internal/ROADMAP.md`, chantier
+Milestone 10 of the roadmap (`docs/internal/ROADMAP.md`, internal, in
+French) makes the same data usable from several devices: two desktop
+machines first, the phone of milestone 11 as the reference case.
+Decisions already taken on 30 October 2026 (same document, milestone
 10):
 
 - no merge engine and no exclusive lock: a phone stays open all the time,
@@ -19,8 +20,8 @@ already taken on 30 October 2026 (`docs/internal/ROADMAP.md`, chantier
 - the phone is the reference case, not a late addition
 
 The scoping session held with VertOurs on 31 October 2026 settled the
-rest, recorded in French in the same document ("Cadrage du 31 octobre
-2026"). This ADR restates it and adds the result of the portal spike.
+rest, recorded in French in the same document. This ADR restates it and
+adds the result of the portal spike.
 
 The data stays what ADR 0003 describes: one `data.json`, one file per
 archived day in `archive/`, atomic writes. What changes is where that
@@ -32,7 +33,7 @@ folder lives and who else writes into it.
 
 Rature is designed for any tool that synchronises whole files, and is
 tested and documented with **Syncthing** only. Only Syncthing's conflict
-files are recognised. Its Android client is checked at chantier 11, not
+files are recognised. Its Android client is checked in milestone 11, not
 assumed from memory.
 
 ### The folder: chosen through the portal
@@ -243,14 +244,14 @@ Not covered by the spike, to check at implementation:
   portal mount. If it fails, an `os.open` with `O_CREAT | O_EXCL` keeps
   the same guarantee: an existing backup is never overwritten
 - a real Syncthing delivery into the folder: covered by the end
-  criterion of chantier 10, two machines for a week of real use
+  criterion of milestone 10, two machines for a week of real use
 
 ## Open risk
 
 The spike covers the desktop only. On Android, reaching a folder written
 by another application goes through the Storage Access Framework, with no
-known atomic replacement, or through access to all files. To validate at
-chantier 11, before any commitment on the phone. A half-written file is
+known atomic replacement, or through access to all files. To validate in
+milestone 11, before any commitment on the phone. A half-written file is
 already covered: it is unreadable, and falls into the blocking message.
 
 ## Alternatives rejected
