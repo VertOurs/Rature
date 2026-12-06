@@ -384,9 +384,12 @@ def test_browse_fills_the_field_with_what_the_picker_gives(
 ) -> None:
     picker.answer = str(folder)
 
+    updates = page.updates
+
     _click(_button(page, "Browse…"))
 
     assert first_launch._path.value == str(folder)
+    assert page.updates == updates + 1, "the field is drawn again"
     assert _shown(page) == FOLDER_SCREEN, "nothing opens before Use This Folder"
 
 
@@ -427,6 +430,25 @@ def test_a_path_with_no_folder_is_refused_under_the_field(
     _click(_button(page, "Data Folder…"))
 
     assert first_launch._path.error is None, "the refusal left with the screen"
+
+
+def test_the_folder_already_chosen_and_gone_leads_back_to_the_blocking_message(
+    page: _Page, picker: _Picker, private: Path, tmp_path: Path
+) -> None:
+    gone = tmp_path / "Sync" / "Rature"
+    settings.write_folder(private, gone)
+    companion = Companion(private=private, clock=on(MONDAY))
+    view = CompanionView(page, companion, picker=picker, permission=None)  # type: ignore[arg-type]
+    asyncio.run(view.start())
+    blocking = _shown(page)
+    assert "Rature cannot reach its data folder." in blocking
+
+    _click(_button(page, "Choose a Folder…"))
+    assert view._path.value == str(gone)
+    _click(_button(page, "Use This Folder"))
+
+    assert _shown(page) == blocking
+    assert view._path.error is None
 
 
 def test_a_picker_closed_without_a_folder_leaves_the_field(

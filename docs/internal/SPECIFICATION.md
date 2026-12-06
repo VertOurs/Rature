@@ -2290,10 +2290,14 @@ suppression.
    message bloquant prend alors la suite, le temps que l'outil de
    synchronisation apporte les données. Un dossier retenu à un lancement
    précédent et disparu depuis donne le message bloquant, pas ce refus.
-   `Use This Folder` sur le dossier déjà ouvert ramène aux vues sans rien
-   relancer ; derrière un message bloquant, il vaut `Try Again`. Le
-   dossier déjà ouvert se reconnaît par son identité, pas par le texte du
-   chemin : Android atteint le stockage partagé par plusieurs chemins.
+   `Use This Folder` sur le dossier déjà retenu ramène aux vues sans rien
+   relancer ; derrière un message bloquant, il vaut `Try Again`, y compris
+   quand c'est ce dossier lui-même qui a disparu : il ramène au message
+   bloquant, jamais au refus ci-dessus. Le dossier déjà retenu se
+   reconnaît par son identité, pas par le texte du chemin : Android
+   atteint le stockage partagé par plusieurs chemins. Le refus affiché
+   sous le champ s'efface quand le champ est validé vide, et ne survit pas
+   à un passage par l'écran de permission.
    Ce qu'une écriture ratée a laissé en mémoire n'est jamais abandonné :
    tant que le bandeau d'échec d'écriture est affiché, un autre dossier
    est refusé, le compagnon revient aux vues du dossier ouvert et le dit

@@ -85,8 +85,9 @@ class Screen(enum.Enum):
 
 def _is_folder(folder: Path) -> bool:
     # What a path has to be to be chosen: a folder that exists, named from
-    # the root. A path the system cannot look up is none.
-    return folder.is_absolute() and folder.is_dir()
+    # the root. A path the system cannot look up is none: os.path.isdir
+    # never raises, which Path.is_dir does for some errors before 3.14.
+    return folder.is_absolute() and os.path.isdir(folder)
 
 
 class Companion:
@@ -166,6 +167,9 @@ class Companion:
         chosen at an earlier launch opens without another gesture.
         """
         self._access = granted
+        if not granted:
+            # The folder screen starts afresh once the access is back.
+            self.folder_error = None
         waiting = self._app is None and self.blocked is None
         if granted and self._folder is not None and waiting:
             self.load()
@@ -173,7 +177,6 @@ class Companion:
     def choose_folder(self) -> None:
         """Go to the folder screen, which carries the current path (§3.18)."""
         self._choosing = True
-        self.folder_error = None
 
     def picked(self, text: str) -> None:
         """Take what the system's picker gave for the field (§3.18).
@@ -205,13 +208,15 @@ class Companion:
         """
         path = text.strip()
         if not path:
+            self.folder_error = None
             return False
         folder = Path(path)
-        if self._app is not None and _same_folder(folder, self._data_dir):
-            # The folder already open: nothing starts again. Behind a
-            # blocking message, the same folder is Try Again.
+        if self._folder is not None and _same_folder(folder, self._folder):
+            # The folder already chosen: nothing starts again. Behind a
+            # blocking message, the same folder is Try Again, even when it
+            # is the folder itself that is gone.
             self._leave_folder_screen()
-            if self.blocked is not None:
+            if self._app is None or self.blocked is not None:
                 self.load()
             return True
         if not _is_folder(folder):
@@ -222,8 +227,8 @@ class Companion:
             return True
         self._leave_folder_screen()
         if self.write_failed:
-            # Another folder, or a path typed wrong: leaving would lose the
-            # change, without a word.
+            # Another folder: leaving would lose the change, without a
+            # word.
             _logger.warning("kept the data folder: a change is not written yet")
             self._notice = _("Rature stays on this folder until the changes are saved.")
             return True

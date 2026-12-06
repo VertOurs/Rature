@@ -339,17 +339,91 @@ def test_the_refusal_leaves_with_a_folder_that_exists(
     assert settings.read_folder(private) == folder
 
 
-def test_the_refusal_is_forgotten_when_the_folder_screen_is_asked_again(
-    companion: Companion, tmp_path: Path
+def test_the_refusal_does_not_outlive_a_loss_of_the_access(
+    private: Path, tmp_path: Path
 ) -> None:
-    companion.choose_folder()
+    # Back from the permission screen, the folder screen starts afresh:
+    # its field is reset, and a refusal under it would be about nothing.
+    companion = _launched(private)
     companion.use_folder(str(tmp_path / "nowhere"))
-    companion.use_folder(str(companion.folder))
-    assert companion.screen is Screen.VIEWS
 
-    companion.choose_folder()
+    companion.set_access(granted=False)
+    companion.set_access(granted=True)
+
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error is None
+
+
+def test_an_emptied_field_takes_the_refusal_away(private: Path, tmp_path: Path) -> None:
+    companion = _launched(private)
+    companion.use_folder(str(tmp_path / "nowhere"))
+
+    assert not companion.use_folder("   ")
 
     assert companion.folder_error is None
+
+
+def test_a_path_the_system_cannot_look_up_is_refused(private: Path) -> None:
+    # A name longer than any file system takes: an error, not an absence,
+    # which must not escape the gesture.
+    endless = "/storage/emulated/0/" + "a" * 300
+    companion = _launched(private)
+
+    companion.use_folder(endless)
+
+    assert companion.screen is Screen.FOLDER
+    assert companion.folder_error == NO_FOLDER
+
+    companion.picked(endless)
+
+    assert companion.folder_error == (
+        "The system did not give the path of the folder. Type it by hand."
+    )
+
+
+# A folder chosen at an earlier launch and gone since is another matter:
+# the blocking message, with Try Again, as when the sync tool is late.
+
+
+def test_a_chosen_folder_gone_before_the_launch_blocks_and_is_never_created(
+    private: Path, tmp_path: Path
+) -> None:
+    gone = tmp_path / "Sync" / "Rature"
+    settings.write_folder(private, gone)
+
+    companion = _launched(private)
+
+    assert companion.screen is Screen.BLOCKED
+    assert companion.blocked is not None
+    assert companion.blocked.title == "Rature cannot reach its data folder."
+    assert companion.blocked.detail == (
+        f"It may have been moved or deleted, or access to it removed: {gone}"
+    )
+    assert not (tmp_path / "Sync").exists()
+
+
+def test_the_chosen_folder_still_gone_is_try_again_not_a_refusal(
+    private: Path, tmp_path: Path
+) -> None:
+    # The folder screen carries the path already chosen: Use This Folder
+    # on it must lead back to the blocking message, never to a dead end.
+    gone = tmp_path / "Sync" / "Rature"
+    settings.write_folder(private, gone)
+    companion = _launched(private)
+    companion.choose_folder()
+
+    companion.use_folder(str(gone))
+
+    assert companion.screen is Screen.BLOCKED
+    assert companion.folder_error is None
+    assert not (tmp_path / "Sync").exists()
+
+    other_device(gone, tmp_path).add("from the desktop")
+    companion.choose_folder()
+    companion.use_folder(str(gone))
+
+    assert companion.screen is Screen.VIEWS
+    assert _texts(companion) == ["from the desktop"]
 
 
 # What the system's picker gives goes to the field, and is checked at once.
