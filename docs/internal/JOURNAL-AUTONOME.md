@@ -1324,6 +1324,22 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
    fusion, le contenu durable de ce journal passe dans `STATE.md`,
    l'ADR 0011 ou la ROADMAP, et le fichier est retiré
 
+**Session du 6 décembre 2026** (retour du premier test sur téléphone ;
+commits de 14 h 41 à 15 h 30 environ, heure de Paris) :
+
+1. **Fait** : B1 à B4 (section 2, « Retour du test sur téléphone »),
+   chacun relu par un relecteur indépendant, « bloquant » et « à
+   corriger » traités. Les deux workflows sont verts sur `ae8a1f5`
+2. **À faire en premier** : mettre les PC à jour (format 5), désinstaller
+   l'APK du premier essai, installer le nouveau (ci-dessous) et
+   reprendre la checklist. À regarder d'abord : l'ouverture du fichier
+   synchronisé, l'icône sur le lanceur et l'écran de démarrage
+3. **À valider** : les décisions 47 à 54
+4. **À relire** : deux phrases nouvelles dans les six catalogues (le
+   refus d'un chemin sans dossier, le signalement du sélecteur)
+5. **Suivi hors de la branche** : issue #249 (`copy_aside` et un lien
+   symbolique mort, bureau)
+
 ### APK de test
 
 - Prendre l'artefact `rature-android-test-apk` de la dernière exécution
@@ -1331,12 +1347,20 @@ Session du 4 décembre 2026, de 15 h 50 à 21 h environ (heure de Paris).
   contient `rature.apk` ; il faut être connecté à GitHub) :
   <https://github.com/VertOurs/Rature/actions/workflows/android.yml?query=branch%3Afeat%2Fandroid-companion>.
   La description de la PR donne le lien de la dernière exécution lue
-  (47503927427, sur `6c039b8`, corrections de la relecture comprises)
-- L'exécution 47408963423, sur `f25211e`, date d'avant les corrections
-  de la relecture du 5 décembre 2026 : ne pas tester cet APK-là.
-  Chaque exécution verte porte un APK équivalent, très probablement
-  signé d'une autre clé de débogage (non vérifié, voir A4) : si Android
-  refuse l'installation, désinstaller l'ancien d'abord
+- **APK à tester, avec les corrections du 6 décembre 2026** (B1 à B3) :
+  exécution 47659958622, sur `ae8a1f5`,
+  <https://github.com/VertOurs/Rature/actions/runs/47659958622>,
+  artefact
+  <https://github.com/VertOurs/Rature/actions/runs/47659958622/artifacts/15992491576>.
+  Son icône et son test sur émulateur ont été relus comme ceux de
+  l'exécution précédente (même image du premier plan, octet pour octet ;
+  même journal du repli)
+- Les exécutions d'avant ne portent pas ces corrections : ne plus tester
+  l'APK du premier essai (47503927427, sur `6c039b8`).
+  Chaque exécution verte porte un APK très probablement signé d'une
+  autre clé de débogage (non vérifié, voir A4) : désinstaller l'ancien
+  d'abord, sinon Android refuse l'installation. Le dossier choisi sera
+  alors à redonner
 - Il contient tout le périmètre du chantier : permission, choix du
   dossier, Jour et Réserve
 
