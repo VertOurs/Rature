@@ -16,6 +16,7 @@ import logging
 import os
 import shutil
 import stat
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -75,6 +76,8 @@ def test_the_backup_is_made_byte_for_byte_whatever_the_refusal(
 
 @pytest.mark.usefixtures("no_hard_link")
 def test_an_existing_backup_is_kept(tmp_path: Path) -> None:
+    # Seen before any copy is tried: the next test is the one that reaches
+    # the exclusive creation.
     _old_file(tmp_path)
     backup = tmp_path / "data.json.v4.bak"
     backup.write_bytes(b"the true original")
@@ -102,7 +105,7 @@ def test_a_backup_that_arrives_meanwhile_is_kept(
 
 
 @pytest.mark.usefixtures("no_hard_link")
-def test_a_copy_that_fails_halfway_leaves_no_backup_cut_short(
+def test_a_copy_that_fails_before_it_is_safe_leaves_no_backup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A backup cut short and left behind would pass for the original at
@@ -147,12 +150,87 @@ def test_a_copy_that_cannot_be_created_raises_and_leaves_nothing(
     assert (tmp_path / "data.json").read_bytes() == raw
 
 
-def test_a_backup_cut_short_by_a_kill_is_not_replaced(
-    tmp_path: Path, no_hard_link: None
+@pytest.mark.usefixtures("no_hard_link")
+def test_a_failed_creation_never_removes_a_file_that_was_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The accepted cost of the fallback (ADR 0011, addendum): a process
-    # killed during the copy leaves it cut short, and it is a backup that
-    # exists like any other. The data file is still the original.
+    # The creation fails for a reason other than the name being taken, on a
+    # network mount for instance: the file under that name is not ours.
+    target = tmp_path / "copy"
+    target.write_bytes(b"not ours")
+    open_private = storage._open_private
+
+    def unreachable(path: str, flags: int) -> int:
+        if flags & os.O_EXCL:
+            raise OSError(errno.EIO, os.strerror(errno.EIO), path)
+        return open_private(path, flags)
+
+    monkeypatch.setattr(storage, "_open_private", unreachable)
+    with pytest.raises(OSError) as raised:
+        storage._write_new(target, b"ours")
+    assert raised.value.errno == errno.EIO
+    assert target.read_bytes() == b"not ours"
+    assert _names(tmp_path) == ["copy"]
+
+
+def _fail_the_second_flush(
+    monkeypatch: pytest.MonkeyPatch, before_failing: Callable[[], None]
+) -> None:
+    # The first flush is the temporary file's, the second the copy's.
+    flushed: list[int] = []
+
+    def full(descriptor: int) -> None:
+        flushed.append(descriptor)
+        if len(flushed) == 2:
+            before_failing()
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+    monkeypatch.setattr(os, "fsync", full)
+
+
+@pytest.mark.usefixtures("no_hard_link")
+def test_a_file_delivered_during_a_failed_copy_is_kept(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The sync tool renames its own file over the name while ours is being
+    # written, then our write fails: what is under the name is no longer
+    # ours to remove.
+    target = tmp_path / "copy"
+    delivery = tmp_path / "delivery"
+
+    def deliver() -> None:
+        delivery.write_bytes(b"from another device")
+        os.replace(delivery, target)
+
+    _fail_the_second_flush(monkeypatch, deliver)
+    with pytest.raises(OSError) as raised:
+        storage._write_new(target, b"ours")
+    assert raised.value.errno == errno.ENOSPC
+    assert target.read_bytes() == b"from another device"
+    assert _names(tmp_path) == ["copy"]
+
+
+@pytest.mark.usefixtures("no_hard_link")
+def test_a_copy_gone_before_its_failure_raises_the_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Nothing is left under the name to remove: the error reported is the
+    # one of the write, not one of the cleaning up.
+    target = tmp_path / "copy"
+    _fail_the_second_flush(monkeypatch, target.unlink)
+    with pytest.raises(OSError) as raised:
+        storage._write_new(target, b"ours")
+    assert raised.value.errno == errno.ENOSPC
+    assert _names(tmp_path) == []
+
+
+@pytest.mark.usefixtures("no_hard_link")
+def test_a_backup_cut_short_by_a_kill_is_not_replaced(tmp_path: Path) -> None:
+    # The accepted cost of the fallback
+    # (docs/adr/0009-sync-through-a-chosen-folder.md, addendum of
+    # 2026-12-06): a process killed during the copy leaves it cut short, and
+    # it is a backup that exists like any other, seen before any copy is
+    # tried. The data file is still the original.
     raw = _old_file(tmp_path)
     backup = tmp_path / "data.json.v4.bak"
     backup.write_bytes(raw[:10])

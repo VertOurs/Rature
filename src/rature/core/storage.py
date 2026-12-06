@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -284,7 +285,8 @@ def _back_up_before_migration(path: Path, original: bytes, version: int) -> None
     """Copy the on-disk file to data.json.v<N>.bak, SPECIFICATION.md §2.7.10.
 
     _write_new never overwrites: an existing backup, the true original, is
-    kept, and an interrupted copy leaves no truncated backup behind.
+    kept. Where a hard link can be made, an interrupted copy leaves no
+    truncated backup behind; _create_new says what the other case costs.
     """
     backup = path.with_name(f"{path.name}.v{version}.bak")
     if backup.exists():
@@ -333,23 +335,35 @@ def _create_new(path: Path, content: bytes) -> bool:
     (docs/adr/0009-sync-through-a-chosen-folder.md, addendum of
     2026-12-06). The file is created exclusively, which never replaces a
     name either, and written through that one handle. What a failed write
-    leaves is removed. Only a process killed before the write ends can
-    leave a file cut short under the name, which os.link rules out.
+    leaves is removed, as long as the name still leads to the file created
+    here. A write that does not end, a process killed above all, can leave
+    a file cut short under the name, which os.link rules out.
     """
-    created = False
+    ours: os.stat_result | None = None
     try:
         with open(path, "xb", opener=_open_private) as handle:
-            created = True
+            ours = os.fstat(handle.fileno())
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
     except FileExistsError:
         return False
     except OSError:
-        if created:
-            path.unlink(missing_ok=True)
+        if ours is not None:
+            _remove_if_still(path, ours)
         raise
     return True
+
+
+def _remove_if_still(path: Path, ours: os.stat_result) -> None:
+    """Remove path if it is still the file ours describes, and only then.
+
+    A sync tool may have delivered another file under the name since: that
+    one is not ours to remove.
+    """
+    with contextlib.suppress(OSError):
+        if os.path.samestat(os.stat(path, follow_symlinks=False), ours):
+            path.unlink()
 
 
 def _fsync_dir(directory: Path) -> None:
