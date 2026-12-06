@@ -1330,15 +1330,26 @@ commits de 14 h 41 à 15 h 30 environ, heure de Paris) :
 1. **Fait** : B1 à B4 (section 2, « Retour du test sur téléphone »),
    chacun relu par un relecteur indépendant, « bloquant » et « à
    corriger » traités. Les deux workflows sont verts sur `ae8a1f5`
-2. **À faire en premier** : mettre les PC à jour (format 5), désinstaller
-   l'APK du premier essai, installer le nouveau (ci-dessous) et
-   reprendre la checklist. À regarder d'abord : l'ouverture du fichier
+2. **À faire en premier** : publier la `2.4.0` (PR de release #250,
+   voir le point 6) et mettre les PC à jour, désinstaller l'APK du
+   premier essai, installer le nouveau (ci-dessous) et reprendre la
+   checklist. À regarder d'abord : l'ouverture du fichier
    synchronisé, l'icône sur le lanceur et l'écran de démarrage
 3. **À valider** : les décisions 47 à 54
 4. **À relire** : deux phrases nouvelles dans les six catalogues (le
    refus d'un chemin sans dossier, le signalement du sélecteur)
 5. **Suivi hors de la branche** : issue #249 (`copy_aside` et un lien
    symbolique mort, bureau)
+6. **Sortie `2.4.0`, demandée par VertOurs le 6 décembre 2026** pour
+   mettre les PC au format 5 : « mettre les PC à jour » ne voulait rien
+   dire tant que le format 5 n'existait que sur `main`. Préparée sur la
+   branche `release/2.4.0`, PR brouillon #250, comme la `2.3.0`. Trois
+   choses restent à sa main, que le garde-fou des sessions cloud
+   interdit ici : la ligne de version de `pyproject.toml` (un test la
+   compare aux autres, la CI de #250 est rouge tant qu'elle ne suit
+   pas), la fusion, le tag `v2.4.0`. Après la fusion : fusionner `main`
+   dans cette branche-ci et passer `android/pyproject.toml` en `2.4.0`
+   (le compagnon porte la version du bureau, décision 16)
 
 ### APK de test
 
@@ -1382,8 +1393,9 @@ cela n'est vérifiable dans une session cloud.
       désinstaller d'abord (signature très probablement différente, non
       vérifié, voir A4)
 - [ ] **Avant le premier geste sur le téléphone, mettre tous les PC à
-      jour** sur une version qui écrit le format 5 (la branche `main` ou
-      celle-ci ; la `2.3.0` publiée est au format 4). Le premier geste du
+      jour** sur une version qui écrit le format 5 : la `2.4.0`, une fois
+      publiée (PR de release #250 ; la `2.3.0` est au format 4, et aucune
+      version publiée avant la `2.4.0` n'écrit le format 5). Le premier geste du
       téléphone réécrit `data.json` au format 5 : un PC resté en `2.3.0`
       refuse alors d'écrire ce fichier (« This file was saved by a newer
       version of Rature. »). Ouvrir et lire sans geste ne réécrit rien
