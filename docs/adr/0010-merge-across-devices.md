@@ -498,3 +498,5 @@ texts of `SPECIFICATION.md` §3.6 ("When the merge writes").
   `docs/internal/ROADMAP.md`, as the earlier migrations did, shipped as
   minor releases. `3.0.0` stays the end of milestone 11
 - The README names Filen only after a real test on two computers
+  (2026-12-06: that test has not taken place; the Filen section leaves
+  the README for the syncing guide, which says so)
