@@ -516,7 +516,7 @@ closes version 1 (ROADMAP.md).
   list, and "No matching days." shows when nothing matches.
 - Copy a day as plain text (SPECIFICATION.md §3.12): a Copy as text button
   in the Day view and the Archives window header puts the shown day on the
-  clipboard — the long-form date, then one `[x]`/`[ ]` line per task in the
+  clipboard: the long-form date, then one `[x]`/`[ ]` line per task in the
   on-screen order. Deleted tasks never appear. No file, no dialog, no
   confirmation.
 - Keyboard shortcuts and a help window (SPECIFICATION.md §3.11):
