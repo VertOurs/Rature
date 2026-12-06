@@ -71,7 +71,7 @@ rature/
 │   ├── *.desktop.in
 │   ├── *.metainfo.xml.in
 │   └── *.gschema.xml           Window geometry settings
-├── po/                         LINGUAS, POTFILES.in, fr.po
+├── po/                         LINGUAS, POTFILES.in, one .po per language
 ├── tests/                      pytest: core/, launcher wiring, packaging;
 │                               ui/ drives real widgets under gtk4-broadwayd
 ├── build-aux/
@@ -84,7 +84,9 @@ rature/
 │                                module, not installed by Meson
 ├── docs/
 ├── meson.build
-└── pyproject.toml              ruff and pytest configuration
+└── pyproject.toml              Project metadata, the development
+                                dependency group, and the settings of
+                                ruff, mypy, pytest and coverage
 ```
 
 ---
