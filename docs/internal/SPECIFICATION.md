@@ -605,7 +605,9 @@ est faite avant toute écriture du fichier principal.
   contenu n'apparaît plus d'un seul coup. Un arrêt brutal avant la fin de
   l'écriture laisse une sauvegarde tronquée, que le lancement suivant
   prend pour l'originale et ne remplace pas ; `data.json` est alors encore
-  l'original intact
+  l'original intact, jusqu'à la première modification qui le réécrit dans
+  le nouveau format. Aucune tâche n'est perdue, seulement la copie de
+  sûreté.
 - **Échec de la copie** : aucune donnée migrée n'est écrite sans
   sauvegarde. L'échec remonte de `App.open` comme une `OSError` au
   démarrage et suit le traitement de §3.6.

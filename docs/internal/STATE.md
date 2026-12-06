@@ -18,6 +18,10 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   créée par création exclusive (ADR 0009, addendum du 6 décembre 2026).
   L'essai du 1er novembre 2026 avait porté sur un dossier jetable, pas
   sur un dossier synchronisé. Version : correctif, `2.4.1`.
+  **Reste à la charge de VertOurs** : essai du correctif sur le dossier
+  synchronisé réel, sans le contournement. Le repli est prouvé par des
+  tests et sur le stockage partagé d'un émulateur Android, pas encore sur
+  ce dossier-là.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
   Filen ne crée aucune copie de conflit, la synchro de l'ADR 0009 y perd
@@ -75,7 +79,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   vide). Découpage de l'implémentation consigné dans `ROADMAP.md` le
   1er novembre 2026, limite du geste perdu après un échec d'écriture
   ajoutée à §2.9. Essai de `os.link` sur le portail réussi le même jour,
-  sans repli. A1 (#218), A2 (#219), A3 (#221), A4 (#222), A5a (#223), A5b (#224), A6 (#225), A7 (#226), B1 (#227), B2 (#228) et B3 faites.
+  sans repli (démenti le 6 décembre 2026 sur un dossier synchronisé
+  réel, voir plus haut). A1 (#218), A2 (#219), A3 (#221), A4 (#222), A5a (#223), A5b (#224), A6 (#225), A7 (#226), B1 (#227), B2 (#228) et B3 faites.
   Pendant l'exécution, la sortie du message écrit les données de l'appareil,
   jamais une journée vide (addendum à l'ADR 0009). B1 : clé `data-folder`
   réglable seulement par `gsettings` tant que B3 n'existe pas ; erreur de

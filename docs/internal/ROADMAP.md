@@ -651,7 +651,8 @@ la fusion en a besoin (ADR 0010).
       la jonction, consigné dans son addendum
 - [x] Essai de `os.link` sur le montage du portail, dans le Flatpak, le
       1er novembre 2026 : tout passe, aucun repli nécessaire (ADR 0009,
-      addendum)
+      addendum). Démenti le 6 décembre 2026 sur un dossier synchronisé
+      réel : repli ajouté (addendum de ce jour-là)
 
 Règles communes, sur le dossier local :
 

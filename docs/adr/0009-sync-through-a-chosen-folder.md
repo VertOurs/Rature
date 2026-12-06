@@ -386,11 +386,22 @@ that matters holds: an existing backup, the true original, is never
 overwritten. The same goes for the two other copies made this way, the
 file set aside when joining a folder and the archives copied with it.
 
-The cost is the one the first addendum named. A process killed before the
-write ends leaves a backup cut short, which the next launch takes for the
-original and does not replace. The data file is then still the intact
-original, in its old format, since nothing migrated is written before the
-backup is whole. What a failed write leaves is removed.
+The cost is the one the first addendum named. A write that does not end, a
+process killed above all, leaves a backup cut short, which the next launch
+takes for the original and does not replace. The data file is then still
+the intact original, in its old format, since nothing migrated is written
+before the backup is whole. But that next launch migrates it, and the
+first change rewrites it: from then on no whole copy of the old file is
+left. No task is lost, only the safety copy.
+
+What a failed write leaves is removed, as long as the name still leads to
+the file Rature created: a file the sync tool delivered under that name in
+the meantime is not Rature's to remove.
+
+Not tried yet on the folder that refused the link: the fallback is proven
+by tests, and on the shared storage of an Android emulator, which refuses
+hard links too. Exclusive creation goes through the portal the way the
+temporary file does, and that one was created.
 
 Where the link works, nothing changes: the fallback is not called.
 
