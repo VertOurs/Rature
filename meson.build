@@ -28,14 +28,17 @@ subdir('src')
 subdir('data')
 subdir('po')
 
-# `meson test` runs the pytest suite. pytest is a development dependency and
-# is resolved from PATH, so run this from the activated project venv.
+# `meson test` runs the tests of the product: tests/core and tests/static.
+# A package's %check runs it too, so the checks of the repository's own
+# tooling (tests/repo) stay out, and tests/ui has its own runner,
+# build-aux/ui-tests.sh. pytest is a development dependency and is resolved
+# from PATH, so run this from the activated project venv.
 pytest = find_program('pytest', required: false)
 if pytest.found()
   test(
     'pytest',
     pytest,
-    args: ['-q'],
+    args: ['-q', 'tests/core', 'tests/static'],
     workdir: meson.project_source_root(),
     timeout: 120,
   )
