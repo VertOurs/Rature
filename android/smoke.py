@@ -47,10 +47,11 @@ _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _TEXT_FIELD = "android.widget.EditText"
 _ENTER = "66"
 
-# The example goes to the emulator in the format before the current one,
-# as a computer not yet updated leaves it. What format 5 added
-# (rature.core.migrations): a time on every item, and these keys.
-_OLDER_FORMAT = CURRENT_VERSION - 1
+# The example goes to the emulator in format 4, as a computer not yet
+# updated leaves it. What format 5 added (rature.core.migrations): a time
+# on every item, and these keys. A later format has to be taken off the
+# example here first.
+_OLDER_FORMAT = 4
 _ADDED_KEYS = (
     "removed",
     "order_modified",
