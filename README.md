@@ -157,15 +157,17 @@ meson compile -C build
 meson install -C build
 ```
 
-Run the checks:
+Run the tests from a virtual environment, as in
+[CONTRIBUTING.md](CONTRIBUTING.md):
 
 ```sh
-meson test -C build
+python3 -m venv .venv
+. .venv/bin/activate
 pip install --group dev   # pip 25.1 or newer
 pytest --cov
 ```
 
-The full list, lint and UI tests included, is in
+The full list, `meson test`, lint and UI tests included, is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Flatpak
