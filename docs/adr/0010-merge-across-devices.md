@@ -1,9 +1,10 @@
 # ADR 0010: merge the data across devices, like KeePass
 
 - **Date**: 2026-12-03
-- **Status**: accepted. Supersedes the "no merge engine" decision of
-  ADR 0009 and its postponed "deterministic day rollover"; the rest of
-  ADR 0009 stands.
+- **Status**: accepted, supersedes part of
+  [ADR 0009](0009-sync-through-a-chosen-folder.md): the "no merge
+  engine" decision and the postponed deterministic day rollover; the
+  rest of ADR 0009 stands
 
 ## Context
 
@@ -485,14 +486,17 @@ texts of `SPECIFICATION.md` §3.6 ("When the merge writes").
 
 - `docs/internal/SPECIFICATION.md` §2.5, §2.9, §3.1 and §3.17 follow this
   ADR
-- The work is split into steps E1 to E7 in `docs/internal/ROADMAP.md`,
-  chantier 10, on one branch, `feat/merge-like-keepass`, with one draft
-  pull request, squashed into `main` once everything is validated, after a
-  test on two real computers. Issue #235 and the Filen script get their
-  own pull requests, each from `main`
+- The work is split into steps E1 to E7 in milestone 10 of the roadmap
+  (`docs/internal/ROADMAP.md`, internal, in French), on one branch,
+  `feat/merge-like-keepass`, with one draft pull request, squashed into
+  `main` once everything is validated, after a test on two real
+  computers. Issue #235 and the Filen script get their own pull requests,
+  each from `main`
 - The ADR planned for the Android companion becomes ADR 0011
 - No release from an unattended session. The merge ships in `2.4.0`: the
   format changes, but major versions follow the milestones of
   `docs/internal/ROADMAP.md`, as the earlier migrations did, shipped as
-  minor releases. `3.0.0` stays the end of chantier 11
+  minor releases. `3.0.0` stays the end of milestone 11
 - The README names Filen only after a real test on two computers
+  (2026-12-06: that test has not taken place; the Filen section leaves
+  the README for the syncing guide, which says so)

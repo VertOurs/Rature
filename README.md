@@ -12,24 +12,18 @@
 
 </div>
 
-## Why another todo app
+![The Day view](data/screenshots/day.png)
 
-Dozens of task managers already exist; I tried a fair number of them
-before writing this one. Most assume a working memory and a motivation
-system that ADHD and depression do not reliably provide: a plan to hold
-in mind, priorities to keep straight, a backlog to catch up on, a streak
-to protect. Those are exactly the mechanisms that make a list stop
-working when executive function or motivation is the part that is
-missing, turning a task manager into one more source of guilt. Rature
-removes them instead of managing around them: nothing to plan, nothing
-to prioritize, nothing to fall behind on, nothing scored.
+<details>
+<summary>More screenshots: Tomorrow, Reserve, Recurring, Archives, Statistics</summary>
 
-A struck task stays visible in its block instead of disappearing: a
-small, precious hit of "I did that" in a context where it does not come
-easily otherwise. Unfinished work does not carry over as a growing
-backlog on the next day's list either; it returns to the reserve
-instead, and it is up to me, the next day, to decide what goes on the
-list according to whatever energy I actually have.
+![The Tomorrow view](data/screenshots/tomorrow.png)
+![The Reserve view](data/screenshots/reserve.png)
+![The Recurring view](data/screenshots/recurring.png)
+![The Archives window](data/screenshots/archives.png)
+![The Statistics window](data/screenshots/statistics.png)
+
+</details>
 
 ## What it is
 
@@ -50,35 +44,26 @@ The method it reproduces:
 - The list can be frozen to end the composition of the day while striking,
   renaming and reordering stay possible.
 
-## Screenshots
-
-![The Day view](data/screenshots/day.png)
-![The Tomorrow view](data/screenshots/tomorrow.png)
-![The Reserve view](data/screenshots/reserve.png)
-![The Recurring view](data/screenshots/recurring.png)
-![The Archives window](data/screenshots/archives.png)
-![The Statistics window](data/screenshots/statistics.png)
-
 ## Features
 
-- **Day view** — add, strike, unstrike, rename in place, delete, reorder by
+- **Day view**: add, strike, unstrike, rename in place, delete, reorder by
   drag-and-drop, freeze the list. `Shift+Enter` logs a task already struck.
-- **Tomorrow** — prepare the next day's list the evening before. Day tasks
+- **Tomorrow**: prepare the next day's list the evening before. Day tasks
   and reserve items move there from their row menu or by drag-and-drop;
   the list enters the day when the next day starts, after the recurring
   tasks. Prepared tasks get their numbers only then.
-- **Reserve** — an undated list you draw from in the morning, reordered by
+- **Reserve**: an undated list you draw from in the morning, reordered by
   drag-and-drop; unfinished day tasks return to it at the day rollover, or
   right away with the arrow at the start of a Day view row.
-- **Recurring** — task templates tied to weekdays, every week or every two
+- **Recurring**: task templates tied to weekdays, every week or every two
   weeks, injected automatically each new day.
-- **Priority** — a single marker on a task or a reserve item. It never
+- **Priority**: a single marker on a task or a reserve item. It never
   changes the order or the numbers.
-- **Archives window** — every past day, read-only, with a search over task
+- **Archives window**: every past day, read-only, with a search over task
   text.
-- **Statistics window** — a plain table of counts per archived day, no
+- **Statistics window**: a plain table of counts per archived day, no
   chart and no judgement.
-- **Data folder** — keep the data in a folder of your choice, such as one
+- **Data folder**: keep the data in a folder of your choice, such as one
   a sync tool shares between computers (see below).
 - **Undo the last deletion**, **copy a day as plain text**, keyboard
   shortcuts with a help window, a full French translation, and
@@ -89,7 +74,7 @@ The method it reproduces:
 
 From the self-hosted Flatpak repository, with automatic updates:
 
-```
+```sh
 flatpak remote-add --if-not-exists rature \
   https://vertours.github.io/Rature/io.github.vertours.Rature.flatpakrepo
 flatpak install rature io.github.vertours.Rature
@@ -103,71 +88,15 @@ AUR, COPR and Mageia packages are prepared (`build-aux/`) but not yet
 submitted. Flathub is deliberately not a target
 ([`docs/adr/0001-reject-flathub.md`](docs/adr/0001-reject-flathub.md)).
 
+Version 2 is complete, in daily use, and updates itself from the
+repository above. Version 3 is under way; [CHANGELOG.md](CHANGELOG.md)
+lists every release.
+
 ## Using Rature on several computers
 
-Rature syncs nothing itself: no account, no server, no network. It keeps
-its data in one folder, and a tool that copies whole files between
-computers can share that folder. Rature is tested with
-[Syncthing](https://syncthing.net/) and with [pCloud](https://www.pcloud.com/)
-through its **Sync** feature, which keeps a real local folder. Do not use the
-virtual drive `~/pCloudDrive`. Any tool that copies whole files should work,
-but only the conflict copies of these two are recognized.
-
-On the first computer, the one that already holds your data:
-
-1. Share an empty folder with your sync tool, for example `~/Sync/rature`.
-   With pCloud, add it as a sync pair in the **Sync** tab.
-2. In Rature, open **Data Folder…** in the main menu, choose **Choose a
-   Folder…** and pick that folder.
-3. Confirm **Copy Data Here**. Your data, and your archives, are copied
-   into it.
-
-On each other computer:
-
-1. Share the same folder on this computer (in Syncthing, accept it; in
-   pCloud, add the same sync pair) and **wait until its first sync has
-   finished**: `data.json` must be in the folder before you go on. A
-   folder still empty at this point would start this computer on an
-   empty day.
-2. In Rature, choose the same folder through **Data Folder…**, then
-   **Use This Folder**. If this computer already had data, its data file
-   is copied under a dated name and left where it was, never deleted, and
-   its archives stay in its previous folder.
-
-Keep the temporary files a crash may leave behind on the computer where it
-happened. With Syncthing, add this line to the folder's `.stignore`. With
-pCloud, add it to the list of excluded files in pCloud's settings, on each
-computer: that setting stays on the computer where it is made.
-
-```
-.*.tmp
-```
-
-Rature reads the data again before every change, and every 5 seconds while
-its window is open, and merges what another computer wrote with what it
-holds, task by task: the most recent change to each one wins, and a
-change the sync tool overwrote comes back, even one made while Rature was
-closed. The design is in
-[ADR 0010](docs/adr/0010-merge-across-devices.md). When both computers
-change the data before the sync tool has carried it across, a tool that
-keeps both versions creates a conflict copy, and Rature shows a banner
-until you remove it; it never reads, merges or deletes a conflict copy.
-Which folder is used stays a setting of each computer: it never travels
-with the data ([ADR 0009](docs/adr/0009-sync-through-a-chosen-folder.md)).
-
-### Filen
-
-[Filen](https://filen.io/) keeps a real local folder too, and creates no
-conflict copy: the merge above is what keeps both computers' changes. Its
-desktop client does not start by itself on Linux, and a sync tool that is
-not running syncs nothing. [`contrib/filen/`](contrib/filen/README.md)
-holds an optional script that installs Filen if it is missing and starts
-it hidden at login, and a NixOS module that does the same.
-
-## Status
-
-Version 2 is complete, in daily use, and updates itself from the repository
-above. Version 3 is under way; [CHANGELOG.md](CHANGELOG.md) lists every release.
+Rature syncs nothing itself: a tool that copies whole files between
+computers can share its data folder, and Rature merges what each computer
+writes, task by task. Setup and limits: [docs/SYNCING.md](docs/SYNCING.md).
 
 ## Engineering
 
@@ -198,31 +127,51 @@ Design decisions are recorded in [`docs/adr/`](docs/adr/); the roadmap
 lives under `docs/internal/` (in French). The architecture is
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## Why another todo app
+
+Dozens of task managers already exist; I tried a fair number of them
+before writing this one. Most assume a working memory and a motivation
+system that ADHD and depression do not reliably provide: a plan to hold
+in mind, priorities to keep straight, a backlog to catch up on, a streak
+to protect. Those are exactly the mechanisms that make a list stop
+working when executive function or motivation is the part that is
+missing, turning a task manager into one more source of guilt. Rature
+removes them instead of managing around them: nothing to plan, nothing
+to rank, nothing to fall behind on, nothing scored.
+
+A struck task stays visible in its block instead of disappearing: a
+small, precious hit of "I did that" in a context where it does not come
+easily otherwise. Unfinished work does not carry over as a growing
+backlog on the next day's list either; it returns to the reserve
+instead, and it is up to me, the next day, to decide what goes on the
+list according to whatever energy I actually have.
+
 ## Building from source
 
 Requires Meson, GTK 4, libadwaita, GLib and the gettext tools, and Python
 3.13 or newer.
 
-```
+```sh
 meson setup build
 meson compile -C build
 meson install -C build
 ```
 
-Run the checks:
+Run the tests from a virtual environment:
 
-```
-meson test -C build
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
 pip install --group dev   # pip 25.1 or newer
 pytest --cov
 ```
 
-The full list, lint and UI tests included, is in
+The full list, `meson test`, lint and UI tests included, is in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Flatpak
 
-```
+```sh
 flatpak-builder --user --install --force-clean build-flatpak \
   build-aux/flatpak/io.github.vertours.Rature.yml
 flatpak run io.github.vertours.Rature
