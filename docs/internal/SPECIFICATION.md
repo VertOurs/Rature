@@ -2091,7 +2091,7 @@ dossier, on les rouvre depuis le menu. `Cancel` ne change rien.
 **Sans donnée locale lisible.** Deux parcours : `Choose a Folder…` depuis
 le message d'un dossier inaccessible (§3.6, situation 2), et le premier
 lancement avant tout geste, où le dossier de données n'existe pas encore.
-Le second est le parcours principal du README : une deuxième machine neuve
+Le second est le parcours principal de `docs/SYNCING.md` : une deuxième machine neuve
 rejoint le dossier synchronisé. Même examen du dossier, mais rien à mettre
 de côté ni à copier, et le dialogue ne parle pas de mise de côté. Un
 dossier qui contient un `data.json` lisible est pris tel quel. Un dossier
@@ -2119,7 +2119,8 @@ fenêtre principale, durée par défaut, sans bouton. Même toast pour un geste
 et pour une annulation refusés (§2.9, §3.2). Une seule ligne au journal, au
 niveau `INFO`, sans texte de tâche.
 
-**Documentation utilisateur.** Le README explique la mise en place avec
+**Documentation utilisateur.** `docs/SYNCING.md`, à laquelle le README
+renvoie, explique la mise en place avec
 Syncthing et avec pCloud : dossier vide sur la deuxième machine, attente
 de la première synchronisation (pour pCloud, que `data.json` soit arrivé
 avant `Use This Folder`), et l'exclusion des fichiers temporaires de
