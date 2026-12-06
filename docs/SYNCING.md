@@ -8,7 +8,7 @@ what Rature does with what the sync tool brings.
 ## Sync tools
 
 Any tool that copies whole files should work, but Rature recognizes the
-conflict copies of two of them only:
+conflict copies of only two of them:
 
 - [Syncthing](https://syncthing.net/).
 - [pCloud](https://www.pcloud.com/), through its **Sync** feature, which
@@ -80,7 +80,7 @@ conflict copy: the merge above is what keeps both computers' changes.
 Like the other tools, Filen has not yet been tried with Rature on two
 real computers.
 
-Its desktop client does not start by itself on Linux, and a sync tool that
-is not running syncs nothing. [`contrib/filen/`](../contrib/filen/README.md)
+Filen's desktop client does not start by itself on Linux, and a sync tool
+that is not running syncs nothing. [`contrib/filen/`](../contrib/filen/README.md)
 holds an optional script that installs Filen if it is missing and starts
 it hidden at login, and a NixOS module that does the same.
