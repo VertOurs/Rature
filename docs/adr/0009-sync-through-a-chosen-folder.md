@@ -319,6 +319,9 @@ change. That fallback would only have kept half of the guarantee: an
 existing backup is never overwritten, but an interrupted copy could leave a
 truncated backup, which would then never be replaced.
 
+Superseded on 6 December 2026: a real synced folder refused the link. See
+the addendum of that date, below.
+
 ## Addendum (2026-11-01): the way out while running
 
 The section "Unreadable or missing file" offers an empty day in every case.
@@ -357,3 +360,42 @@ deterministic. See [ADR 0010](0010-merge-across-devices.md). The rest of
 this decision stands: the chosen folder, reading again before every write,
 the conflict banner, the blocking message, joining a folder, undo by
 identifier.
+
+## Addendum (2026-12-06): a synced folder that refuses hard links
+
+`2.4.0` is the first version to change the data format since folders can be
+chosen, so its first launch is the first backup before migration made in a
+real synced folder. On the day of its release, on such a folder reached
+through the document portal, `os.link` raised `PermissionError` (`EPERM`),
+and the application stopped at "Rature could not use its data folder."
+Nothing was written: the backup comes before any migrated data.
+
+The check of 1 November 2026 ran on a throwaway folder, not on a synced
+one. The portal does implement the link (`xdp_fuse_link` in
+`document-portal-fuse.c` of xdg-desktop-portal, read on 6 December 2026):
+it hands it to the file system underneath, and answers `EPERM` itself in a
+few cases. Which of the two refused here is not known, and the code does
+not depend on it.
+
+### Decision
+
+Where `os.link` is refused for any reason other than an existing name, the
+copy is created exclusively (`open(path, "xb")`) and written through that
+one handle. Exclusive creation never replaces a name either, so the rule
+that matters holds: an existing backup, the true original, is never
+overwritten. The same goes for the two other copies made this way, the
+file set aside when joining a folder and the archives copied with it.
+
+The cost is the one the first addendum named. A process killed before the
+write ends leaves a backup cut short, which the next launch takes for the
+original and does not replace. The data file is then still the intact
+original, in its old format, since nothing migrated is written before the
+backup is whole. What a failed write leaves is removed.
+
+Where the link works, nothing changes: the fallback is not called.
+
+Rejected: taking the name with an empty file, then renaming the temporary
+file over it. Between the two calls, a file the sync tool delivers under
+that name would be replaced. Rejected too: an error code or a platform
+singled out for the fallback, since the code depends on the kernel and on
+the file system.
