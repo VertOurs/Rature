@@ -158,7 +158,8 @@ feat(storage): switch to atomic writes
   merge are disabled in the repository settings, so the rule is enforced by
   the tool, not by memory.
 - History stays linear, no merge commits.
-- Commits are GPG-signed, for the "Verified" badge on GitHub.
+- Commits are GPG-signed, for the "Verified" badge on GitHub. With squash
+  merge, the commit that lands on `main` is created and signed by GitHub.
 
 ## Versioning
 
