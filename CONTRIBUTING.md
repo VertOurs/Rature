@@ -21,6 +21,13 @@ before writing code.
 
 The rule and its rationale: `docs/adr/0002-core-ui-separation.md`.
 
+Tests sit by what they check: `tests/core/` (`rature.core`), `tests/static/`
+(the rest of the product, read without GTK: `.ui` wiring, translations,
+gi-free helpers), `tests/repo/` (the repository's tooling: versions,
+packaging, lint, `contrib/`) and `tests/ui/` (real widgets, run by
+`build-aux/ui-tests.sh`). `meson test`, which the packages run when they
+build, covers `tests/core/` and `tests/static/` only.
+
 ## Development setup
 
 The venv is only for ruff, pytest and meson; running the app is handled by
