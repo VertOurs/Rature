@@ -959,7 +959,7 @@ msgstr ""
 
 #: android/src/rature_android/companion.py
 msgid "There is no folder at this path."
-msgstr "Il n'y a pas de dossier à cet emplacement."
+msgstr "Ce chemin ne mène à aucun dossier."
 
 #: android/src/rature_android/companion.py
 msgid "The system did not give the path of the folder. Type it by hand."
