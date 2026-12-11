@@ -1,7 +1,5 @@
 # Revue de code 01 : synchro et fusion entre appareils
 
-**EN COURS** (contre-vérification à faire)
-
 ## 1. En-tête
 
 - Axe : 1 sur 8, synchro et fusion entre appareils
@@ -32,37 +30,39 @@
 - Issues ouvertes qui touchent l'axe : #242 (archives), #249 (`copy_aside`),
   #248 (saisie après un échec d'écriture). ROADMAP : chantier 10, « Idées
   relevées pendant la fusion »
-- Tests jetables : 9 fichiers dans `tests/revue_jetable/`, supprimés en fin
-  de session ; le code utile est recopié dans les fiches
+- Tests jetables : 13 fichiers dans `tests/revue_jetable/`, plus ceux de la
+  contre-vérification, supprimés en fin de session ; le code utile est
+  recopié dans les fiches
 
 ## 2. Verdict
 
 La fusion de `merge.py` est saine à deux appareils quand les horloges sont
 justes et que les fichiers arrivent : commutative, idempotente, convergente
-(400 tirages), et 0 suppression ressuscitée sur 106 dans les essais
-aléatoires. Elle ne tient pas encore le modèle KeePass. Les trois constats
-les plus graves : **SY1**, un geste daté par une horloge en retard est annulé
-à la fusion suivante (une suppression revient) ; **SY2**, « Start Empty »
-vide la copie privée de l'appareil, son seul filet ; **SY3**, une date
-venue du futur entraîne tous les appareils, sans retour.
+(400 tirages), 0 suppression ressuscitée sur 106 en essai aléatoire. Elle ne
+tient pas encore le modèle KeePass. Les trois constats les plus graves :
+**SY2**, « Start Empty » vide la copie privée de l'appareil, son seul filet ;
+**SY3**, une date venue du futur entraîne tous les appareils, sans retour ni
+alerte ; **SY1**, un geste daté par une horloge en retard est annulé à la
+fusion suivante (une suppression revient).
 Le symptôme « les ajouts passent, pas les suppressions » se reproduit sans
-aucun bogue de fusion, avec une synchro manuelle à écrasement : il faut deux
-passes de synchro après un conflit de fichier (section 5.1).
+bogue de fusion, avec une synchro manuelle à écrasement : il faut deux passes
+après un conflit de fichier (section 5.1). Contre-vérification : aucun
+constat réfuté, plusieurs corrigés (section 10).
 
 ## 3. Tableau des constats
 
 | ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà connu |
 |---|---|---|---|---|---|
-| SY1 | Bloquant | Prouvé | `core/session.py:272-314`, `core/merge.py:296`, `core/merge.py:207` | Un geste est daté par l'horloge brute : fait après avoir vu la version de l'autre appareil, mais avec une horloge en retard sur le `modified` de l'élément, il est annulé à la fusion suivante (suppression qui revient, rayure ou renommage perdus), sans ligne au journal | En partie : limite « horloges » de l'ADR 0010, qui ne décrit pas ce cas |
 | SY2 | Bloquant | Prouvé | `core/app.py:374-383`, `core/app.py:601-622` | « Start Empty » écrit la journée vide puis écrase la copie privée avec elle, sans la fusionner : les changements non synchronisés de l'appareil sont détruits. L'ADR 0010 dit l'inverse (« the copy waits for the next startup on a file ») | Non |
-| SY3 | Bloquant | Prouvé | `core/merge.py:125-128`, `core/merge.py:160`, `core/app.py:465`, `core/app.py:719-721` | Un fichier daté du futur (horloge d'un appareil en avance d'un jour ou plus) fait passer tous les appareils à cette date : traces purgées, copies privées ignorées, plus de passage du jour avant cette date. Seule réaction : une ligne `WARNING` | En partie : « date venue du futur » notée au journal (ADR 0010) |
-| SY4 | À corriger | Prouvé | `core/app.py:421-425`, `core/app.py:675-686`, `core/app.py:898-920` | Fichier absent ou vide un instant : seule la minuterie de 5 s patiente 30 s. Au démarrage, avant un geste et au retour du focus, le message bloquant sort tout de suite, avec « Start Empty » comme sortie (voir SY2) | Non |
-| SY5 | À corriger | Prouvé | `core/merge.py:216-224`, `core/merge.py:293-297` | Les traces vivent 30 jours. Un fichier plus vieux que cela qui gagne l'écrasement de l'outil de synchro ramène tout ce qui a été supprimé avant. Rien ne détecte une version périmée (seule la copie privée a une limite d'âge) | Non (la durée de 30 jours est connue, pas sa conséquence) |
+| SY3 | Bloquant | Prouvé | `core/merge.py:125-128`, `core/merge.py:160`, `core/app.py:465`, `core/app.py:719-721` | Un fichier daté du futur (horloge d'un appareil en avance d'un jour ou plus) fait passer tous les appareils à cette date : traces purgées, copies privées ignorées, plus de passage du jour avant cette date. Au mieux une ligne `WARNING`, et aucune si l'appareil en avance n'a fait aucun geste. Un appareil fermé y perd son dernier changement écrasé | En partie : « date venue du futur » notée au journal (ADR 0010) |
+| SY1 | À corriger | Prouvé | `core/session.py:272-314`, `core/merge.py:296`, `core/merge.py:207` | Un geste est daté par l'horloge brute : fait après avoir vu la version de l'autre appareil, mais avec une horloge en retard sur le `modified` de l'élément, il est annulé à la fusion suivante (suppression qui revient, rayure ou renommage perdus), sans ligne au journal | Oui pour le principe : limite acceptée « tout repose sur l'horloge » (ADR 0010, D2). Sa conséquence sur un geste fait en connaissance de cause n'y est pas décrite |
 | SY6 | À corriger | Prouvé | `core/session.py:877-889` avec `core/merge.py:125-128` | Passage du jour pendant une fusion : une tâche du jour au même texte qu'un item de réserve est écartée comme doublon, puis la fusion remplace cet item par sa version renommée ailleurs. La tâche n'existe plus nulle part | Non (l'ADR annonce un doublon possible, pas une perte) |
+| SY5 | À corriger | Prouvé | `core/merge.py:216-224`, `core/merge.py:293-297` | Les traces vivent 30 jours. Une version plus vieille que cela (appareil resté ouvert en veille, ou utilisé hors ligne, ou fichier périmé qui gagne l'écrasement) ramène ce qui a été supprimé avant. Rien ne détecte une version périmée (seule la copie privée a une limite d'âge) | Non (la durée de 30 jours est connue, pas sa conséquence) |
+| SY4 | À corriger | Prouvé | `core/app.py:421-425`, `core/app.py:675-686`, `core/app.py:898-920` | Fichier absent ou vide un instant : seule la minuterie de 5 s patiente 30 s. Au démarrage, avant un geste et au retour du focus, le message bloquant sort tout de suite, avec « Start Empty » comme sortie (voir SY2) | Oui : décision écrite (ADR 0010, « Automatic re-read ») ; c'est sa combinaison avec SY2 qui pose problème |
 | SY7 | À corriger | Prouvé | `core/merge.py` (ensemble), aucun test à trois appareils | La fusion n'est pas associative : à trois appareils, le résultat dépend de l'ordre des fusions dans 136 tirages sur 400 (ordre des listes, numéros, journal des suppressions, et avec un passage du jour, contenu de la réserve et de la journée). Les appareils convergent quand même | Non |
-| SY8 | À corriger | Prouvé | `core/app.py:961-984`, `core/app.py:737-747`, `core/app.py:601-619` | Aucune relecture juste avant le remplacement du fichier : ce qui arrive entre la lecture et `os.replace` est écrasé. La fenêtre contient l'écriture des archives et leurs `fsync`, pas « quelques millisecondes » sur un disque réseau. Le rattrapage repose en entier sur la mémoire ou la copie privée de l'autre appareil | Oui : limite de §2.9, sous-estimée |
-| SY9 | À corriger | Prouvé | `core/app.py:349`, `core/storage.py:187`, `core/storage.py:423-451` | Dans un dossier réellement partagé (modèle KeePass), un appareil qui démarre supprime le fichier temporaire qu'un autre est en train d'écrire : l'écriture de l'autre échoue. Le nom du fichier temporaire ne dépend que du numéro de processus | Non |
-| SY10 | À corriger | Probable | `core/app.py:601-623`, `core/app.py:675-698` | Le journal ne dit ni les lectures, ni les écritures, ni l'empreinte, ni la copie privée ; aucune ligne `DEBUG` n'existe dans le code. La copie privée n'a qu'une génération. Une perte ne se reconstitue pas après coup | Non |
+| SY8 | À corriger | Prouvé | `core/app.py:961-984`, `core/app.py:737-747`, `core/app.py:601-619` | Aucune relecture juste avant le remplacement du fichier : ce qui arrive entre la lecture et `os.replace` est écrasé. La fenêtre contient l'écriture des archives et leurs `fsync` : 1 à 2 ms mesurées sur disque local, non mesurée sur disque réseau. Le rattrapage repose en entier sur la mémoire ou la copie privée de l'autre appareil | Oui : limite écrite et acceptée (§2.9, ADR 0009) |
+| SY9 | À corriger | Prouvé sur un système de fichiers commun, à vérifier sur `~/pCloudDrive` | `core/app.py:349`, `core/storage.py:187`, `core/storage.py:423-451` | Dans un dossier réellement partagé (modèle KeePass), un appareil qui démarre supprime le fichier temporaire qu'un autre est en train d'écrire : l'écriture de l'autre échoue. Le nom du fichier temporaire ne dépend que du numéro de processus | Non |
+| SY10 | À corriger | Probable | `core/app.py:601-623`, `core/app.py:675-698` | Le journal ne dit ni les lectures, ni les écritures de `data.json`, ni l'empreinte, ni la copie privée ; aucune ligne `DEBUG` n'existe dans le code. La copie privée n'a qu'une génération. Une perte ne se reconstitue pas après coup | Non |
 
 ## 4. Fiches des constats bloquants et à corriger
 
@@ -146,10 +146,14 @@ l'autre : son geste vient après, sans ambiguïté. Il est pourtant daté
 `utc(now)` (`session.py:272`, `280`, `285`, `295`, `314`), et la fusion
 garde l'élément quand sa date dépasse la trace (`merge.py:296`), puis
 retire l'entrée du journal (`merge.py:207`). Le geste est perdu en silence :
-le journal écrit seulement « merged the data file: 1 added ». L'ADR 0010
-accepte que deux gestes simultanés dépendent des horloges, pas qu'un geste
-fait en connaissance de cause soit annulé. La règle du retour (`_enter`,
-`session.py:117-132`) applique déjà le remède à un seul cas.
+l'appareil qui réimpose sa version n'écrit aucune ligne, l'autre écrit
+« merged the data file: 1 added » (« 1 replaced » pour une rayure ou un
+renommage), plus l'avertissement « time in the future » si l'écart dépasse
+5 minutes. L'ADR 0010 accepte comme limite que « tout repose sur l'horloge
+des appareils » (D2) : le principe est donc connu. Ce qu'il ne décrit pas,
+c'est qu'un geste fait en connaissance de cause soit annulé, ce qui heurte
+sa règle 1. La règle du retour (`_enter`, `session.py:117-132`) applique
+déjà le remède à un seul cas.
 
 **Preuve.**
 
@@ -184,8 +188,10 @@ PC vient de renommer (la rayure est perdue).
 d'horloge » après la dernière modification de l'élément ailleurs. Essai
 aléatoire à deux appareils (40 graines, environ 105 suppressions) : 0
 résurrection sans écart, 1 avec 5 s, 60 s ou 300 s de retard. Rare avec des
-horloges réglées par le réseau, systématique si une horloge est fausse de
-plusieurs minutes.
+horloges réglées par le réseau (écart sous la seconde), systématique si une
+horloge est fausse de plusieurs minutes. D'où « à corriger » et non
+« bloquant » : la perte est réelle et muette, mais hors d'atteinte tant que
+les horloges sont justes.
 
 **Piste.** Dater chaque geste au plus tard de « maintenant » et de la date
 déjà portée par l'élément plus une microseconde ; dater une trace de retrait
@@ -266,11 +272,24 @@ confirmation.
 5. Les éléments touchés par cet appareil portent un `modified` du futur :
    pendant 40 jours, toute modification faite ailleurs sur eux perd (SY1).
 
+Trois aggravations, vues à la contre-vérification et rejouées :
+
+- l'appareil en avance n'a besoin d'aucun geste : ouvert, il écrit sa
+  fusion datée du futur dès qu'il reçoit un fichier changé
+  (`app.py:730-731`). Dans ce cas l'autre appareil n'écrit **aucun**
+  avertissement : `latest_time` (`merge.py:91-104`) ne regarde pas la date
+  de la journée
+- un appareil fermé dont le dernier geste a été écrasé par ce fichier le
+  perd : au démarrage, sa copie privée est ignorée (« ignored a private copy
+  older than 30 days »)
+- corriger l'horloge ne répare rien : la journée reste au 16 janvier 2027
+
 **Pourquoi c'est un défaut.** Un seul appareil mal réglé change l'état de
 tous, sans retour possible et sans question posée. Le résultat dépend de
-l'horloge d'un PC. La seule réaction est la ligne « the data file holds a
-time in the future » (`app.py:719-721`), que personne ne lit. Une avance
-d'un seul jour suffit à clore la journée en cours partout.
+l'horloge d'un PC. La seule réaction possible est la ligne « the data file
+holds a time in the future » (`app.py:719-721`), que personne ne lit. Une
+avance d'un seul jour suffit à clore la journée en cours partout ; la purge
+des traces est proportionnelle à l'avance (totale au-delà de 30 jours).
 
 **Preuve.**
 
@@ -321,8 +340,10 @@ virtuel n'a pas encore chargé le dossier.
   Again », « Save This Device's Data » (non destructrice : elle relit puis
   écrit la mémoire) et « Quit ».
 
-**Pourquoi c'est un défaut.** La tolérance a été ajoutée pour un fichier « à
-moitié livré » (ADR 0010, R10), mais un lancement ou un clic qui tombe au
+**Pourquoi c'est un défaut.** Ce n'est pas un oubli : l'ADR 0010 écrit « The
+reads before a gesture and on focus return do not change », et rien n'est
+écrit ni perdu par le message lui-même. La tolérance a été ajoutée pour un
+fichier « à moitié livré » (R10), mais un lancement ou un clic qui tombe au
 même instant montre un message alarmant dont une sortie détruit des données.
 Au démarrage, Rature connaît pourtant un indice fort : une copie privée de
 ce même dossier existe, donc le fichier existait.
@@ -372,6 +393,13 @@ un geste, s'appuyer sur la même tolérance que la minuterie.
 4. Le PC fusionne : l'item est dans le fichier, plus aucune trace ne le
    retire (`merge.py:293-297`). Il revient, et repart vers tous les
    appareils.
+
+Variantes rejouées à la contre-vérification (suppression, puis 35 jours) :
+l'item revient aussi quand l'autre appareil est resté **ouvert** (portable
+en veille : la mémoire n'a aucune limite d'âge), ou a été utilisé hors ligne
+peu avant (copie privée récente). Seul cas protégé : appareil fermé, jamais
+utilisé, qui reçoit d'abord le fichier à jour. Ce n'est pas une perte : un
+élément supprimé revient.
 
 **Pourquoi c'est un défaut.** La copie privée a une limite d'âge
 (`app.py:465`) justement pour cela, mais le fichier relu n'en a aucune :
@@ -467,9 +495,10 @@ la fusion des réserves, ou renvoyer la tâche et laisser le doublon.
 **Scénario.** Trois appareils partent du même fichier et font chacun des
 gestes. Selon que A fusionne d'abord avec B ou avec C, le résultat diffère.
 
-**Pourquoi c'est un défaut.** La règle 2 de l'ADR (« même résultat sur les
-deux appareils, jamais selon le moment où la fusion tourne ») n'est tenue et
-testée que pour deux versions. VertOurs a cinq appareils. Les écarts
+**Pourquoi c'est un défaut.** L'associativité n'est promise nulle part : la
+règle 2 de l'ADR (« même résultat sur les deux appareils, jamais selon le
+moment où la fusion tourne ») n'est écrite, tenue et testée que pour deux
+versions. VertOurs a cinq appareils. Les écarts
 observés ne perdent rien (hors SY6), et les trois appareils finissent
 toujours par s'accorder, mais sur un état qui dépend de l'ordre d'arrivée
 des fichiers. Aucun test du dépôt ne met trois appareils en jeu.
@@ -502,6 +531,11 @@ troisième laisse une ou deux entrées au journal selon l'ordre (les
 statistiques comptent 1 ou 2) ; une tâche issue d'une récurrente supprimée
 ailleurs reste ou non dans la journée ; deux tâches échangent leurs numéros.
 
+Rejoué à la contre-vérification sur 600 tirages : 34 % d'écarts avec
+passage du jour, 28 % sans ; sur 33 écarts d'appartenance, 30 sont des
+doublons de même texte et 3 un texte absent d'un des résultats (mécanisme
+de SY6).
+
 Convergence : chaque appareil fusionne à tour de rôle la version des deux
 autres ; les 400 tirages se stabilisent sur une seule version en 3 tours au
 plus (2 tours pour 393).
@@ -523,10 +557,12 @@ exigée, écarts tolérés listés), puis décider écart par écart : accepté 
 3. Une livraison de l'outil de synchro qui tombe entre 1 et 2 est écrasée.
    Même chose pour l'écriture d'une fusion (`_write_merge`, `app.py:737-747`).
 
-**Pourquoi c'est un défaut.** La spec donne « quelques millisecondes ». Sur
-un disque réseau, chaque `fsync` et chaque archive allonge la fenêtre, et
-dans le modèle KeePass (écriture directe) la fenêtre devient le temps d'un
-envoi. Le rattrapage repose en entier sur l'appareil écrasé : sa mémoire
+**Pourquoi c'est un défaut.** C'est une limite écrite et acceptée (spec
+§2.9, ADR 0009), qui donne « quelques millisecondes ». Mesuré à la
+contre-vérification sur disque local : 0,7 ms, 1,8 ms avec une archive en
+attente. Sur un disque réseau la durée n'est pas mesurée, et dans le modèle
+KeePass (écriture directe) la fenêtre devient le temps d'un envoi : c'est là
+que la limite cesse d'être négligeable. Le rattrapage repose en entier sur l'appareil écrasé : sa mémoire
 s'il est ouvert, sa copie privée sinon. Sans copie privée utilisable (SY2,
 dossier rejoint, plus de 30 jours, état effacé), la perte est définitive.
 
@@ -585,8 +621,11 @@ ont de bonnes chances d'utiliser le même nom (à vérifier sur un vrai
 Flatpak, non prouvé ici).
 
 **Pourquoi c'est un défaut.** Sans conséquence tant que chaque appareil a
-son dossier local et que `.*.tmp` est exclu de la synchro. Bloquant pour un
-dossier commun.
+son dossier local et que `.*.tmp` est exclu de la synchro : c'est le modèle
+de l'ADR 0009, et sur une même machine l'application est à instance unique.
+Le cas ne se présente que sur un système de fichiers commun à deux
+machines. `~/pCloudDrive` en est-il un pour ces fichiers ? Non vérifié ici
+(axe 0). Dans ce cas : une bannière et un nouvel essai, pas de perte.
 
 **Preuve.**
 
@@ -621,9 +660,10 @@ si l'accès passe par l'API (pas de fichier temporaire sur le cloud).
 **Constat.** `grep -rn "_logger.debug" src/rature` ne trouve rien :
 `RATURE_LOG_LEVEL=DEBUG` donne les mêmes lignes que `INFO`. Le journal dit
 le démarrage, les fusions qui changent quelque chose (quatre nombres), les
-échecs. Il ne dit pas : une lecture, un fichier changé et son empreinte, une
-fusion égale au fichier, une écriture réussie, la copie privée lue ou
-écrite, la date de la journée lue. La copie privée n'a qu'une génération,
+échecs. Il dit aussi l'écriture d'une archive (« archived ») et le passage du jour.
+Il ne dit pas : une lecture, un fichier changé et son empreinte, une fusion
+égale au fichier, une écriture réussie de `data.json`, la copie privée lue
+ou écrite, la date de la journée lue. La copie privée n'a qu'une génération,
 remplacée à chaque écriture (`app.py:622`).
 
 **Pourquoi c'est un défaut.** Devant l'incident du Dell, on ne peut dire ni
@@ -877,7 +917,33 @@ Lignes du journal à chercher :
 
 ## 10. Constats écartés par la contre-vérification
 
-À remplir.
+Un sous-agent neuf a tenté de réfuter SY1 à SY10 dans le code, avec ses
+propres tests jetables. **Aucun constat n'est réfuté en entier**, et
+tous les numéros de ligne sont exacts. Ce qu'il a fait corriger :
+
+- SY1 : rétrogradé de bloquant à « à corriger ». Affirmation retirée :
+  « l'ADR n'accepte que le cas des gestes simultanés ». L'ADR accepte une
+  limite générale sur les horloges (D2). Lignes de journal précisées
+- SY3 : aggravé. Trois points ajoutés (aucun geste nécessaire et alors aucun
+  avertissement, perte d'un changement par copie privée ignorée, pas de
+  retour après correction de l'horloge). Rejoué ici : confirmé
+- SY4 : c'est une décision écrite de l'ADR 0010, pas un oubli. Gardé pour sa
+  combinaison avec SY2
+- SY5 : variantes ajoutées (appareil resté ouvert, appareil utilisé hors
+  ligne) et un cas protégé reconnu
+- SY7 : l'associativité n'est promise nulle part ; formulation corrigée
+- SY8 : limite écrite et acceptée ; fenêtre mesurée à 1 ou 2 ms sur disque
+  local. L'affirmation « pas quelques millisecondes sur un disque réseau »
+  est retirée faute de mesure
+- SY9 : confiance réduite. Prouvé seulement sur un système de fichiers
+  commun ; l'instance unique l'exclut sur une même machine
+- SY10 : « ni les écritures » était trop large, les archives sont
+  journalisées
+
+Soupçons écartés par mes propres tests avant le rapport : une suppression
+qui ne tiendrait pas face à un écrasement (lignes 2, 3 et 16 du tableau
+5.2), des écritures sans fin entre deux appareils ouverts, une fusion non
+commutative ou non idempotente.
 
 ## 11. Non vérifiable ici : checklist de test manuel
 
