@@ -92,6 +92,8 @@ def _rows(window):
 | UI12 | Détail | Prouvé | `ui/application.py:321-328` | Situation 4 en cours d'exécution : le seul bouton « Close » rouvre un autre message bloquant | Non |
 | UI13 | Détail | À vérifier | `ui/window.py:497`, `ui/window.py:352-364` | Sur une fenêtre fermée, `_perform` qui rencontre un échec de lecture lève `AttributeError` (`get_application()` vaut `None`). Mécanisme prouvé (p6) ; aucun chemin réel trouvé pour l'atteindre | Non |
 | UI14 | Détail | Prouvé | `ui/window.py:366-370`, `ui/reserve_view.py` | Chaque changement venu d'ailleurs reconstruit les quatre vues sur le fil principal, environ 0,5 ms par ligne : 110 ms au volume réaliste, 1,5 s (max 2,8 s) avec une réserve de 2630 éléments | Non |
+| UI15 | À corriger | Prouvé | `ui/application.py:133-163`, `ui/application.py:213`, `ui/application.py:238`, `ui/window.py:331-340`, `ui/window.py:512-528`, `ui/statistics_window.py:72-88` | Des décisions de comportement vivent dans `ui/` : quel message et quelles sorties pour quelle erreur, quoi faire d'une `OSError` à la relecture, quand dire « nouveau jour », quel ouvreur après une jonction, `has_local_data` forcé à faux. Le compagnon Android a dû en recopier quatre. Contredit `ARCHITECTURE.md:309-310` | Non (l'axe 0 décrit le compagnon, pas cette recopie) |
+| UI16 | Détail | Prouvé (code), rendu à vérifier | `ui/application.py:345-378`, `ui/data_folder.py:40-62` | Deux familles de dialogues : les messages de §3.6 en `Gtk.AlertDialog`, sans bouton marqué destructif (« Start Empty »), ceux du dossier en `Adw.AlertDialog`, avec bouton destructif. Aspect et clavier différents d'un message à l'autre | Non |
 
 ## 4. Fiches des constats à corriger
 
@@ -473,6 +475,45 @@ ne pas reconstruire tant qu'un bouton de la liste est enfoncé.
 
 **Effort.** S si traité avec UI1.
 
+### UI15. Des décisions de comportement restent dans `ui/`
+
+**Scénario.** Le compagnon Android (`origin/feat/android-companion`) est
+une deuxième interface sur le même `core`. Pour se comporter comme le
+bureau, il a dû recopier, au lieu de les demander à `App` :
+
+| Décision | Bureau | Compagnon |
+|---|---|---|
+| Erreur de lecture : quel titre, quel détail | `application.py:133-163`, `171-203` | `companion.py:376-408`, mêmes textes |
+| `OSError` à la relecture : avalée, journalisée une fois, sans bannière | `window.py:331-340`, `267-273` | `companion.py:324-330` (« As on the desktop ») |
+| « Nouveau jour » : la date affichée a changé | `window.py:523-528` | `companion.py:335-347` |
+| Bannière d'échec d'écriture : `write_failed` avant et après | `window.py:512-516` | `companion.py:318`, `333` |
+
+Deux autres décisions n'existent que dans `ui/` : `has_local_data=False`
+forcé à la jonction depuis un message (`application.py:213`, cause de
+UI2), et le choix `App.open if preview.has_data else App.start_empty`
+(`application.py:238`). Les totaux de Statistics sont sommés dans
+`statistics_window.py:72-88` (somme simple, §3.14).
+
+**Pourquoi c'est un défaut.** `ARCHITECTURE.md:309-310` : « A graphical
+application can be written calling only `App`: no product-behaviour
+decision is left to make in `ui/`. » La recopie prouve le contraire.
+Ces règles ne sont testées que par `tests/ui`, qui demandent le SDK
+(ADR 0002, CLAUDE.md §6) : UI2 et UI3 en sont nés, hors de portée des
+tests de `core`. Le chemin A ajoute une dizaine d'états (5.3) : sans
+changement, deux machines à états à tenir d'accord à la main.
+
+**Preuve.** Le tableau ci-dessus, lu sur `151a86f` et sur
+`origin/feat/android-companion` (`git show
+origin/feat/android-companion:android/src/rature_android/companion.py`).
+Les textes sont encore identiques ; les sorties diffèrent déjà par choix
+(le compagnon n'offre jamais « Start Empty », `companion.py:9-11`).
+
+**Piste.** `core` rend une situation énumérée (panne, sorties permises,
+patience, nouveau jour, échec d'écriture) que chaque interface traduit en
+textes ; `ui/` ne garde que les mots et les widgets.
+
+**Effort.** M.
+
 ## 5. Livrables de l'axe
 
 ### 5.1 Messages de panne : texte, choix, effet réel
@@ -721,4 +762,58 @@ for _ in range(15):                                 # tick, fichier changé
     window._on_reread_tick(); process_events()
     ticks.append((time.perf_counter() - t0) * 1000)
 med, worst = _ms(lambda: (window._refresh_all(), process_events()), 20)
+```
+
+### 5.5 Logique dans `ui/` et API dépréciées (point 5)
+
+**Logique métier dans `ui/`.** Voir UI15. Ce qui reste dans `ui/` et
+relève bien de l'interface : la cible d'un dépôt (`reorder.py`), le
+maintien de la place et du focus (`list_helpers.py`), le bouton « Save »
+grisé sans texte ni jour (`recurring_form.py:111-114`, que `core` refuse
+aussi), le nettoyage des espaces avant d'envoyer un texte (`core` le
+refait). La priorité de la bannière (`window.py:565-589`) est une règle
+de §3.6, mais d'affichage : acceptable dans `ui/`, à condition que les
+états qu'elle lit viennent de `core` (aujourd'hui, deux sur trois sont
+calculés dans la fenêtre : `_write_failure_active`, `_new_day_pending`).
+
+**API dépréciées.** Méthode : les attributs `deprecated` des GIR de
+conda-forge (GTK 4.24.2, libadwaita 1.10, GLib 2.90) confrontés à chaque
+classe, propriété et signal des 17 fichiers `.ui` (héritage compris), et
+à chaque `Gtk.`, `Adw.`, `Gdk.`, `Gio.`, `GLib.` et nom de méthode du
+Python de `ui/`. Script recopié ci-dessous.
+
+- **`.ui`** : rien de déprécié. `RatureEditableRow` est une classe Python
+  (`editable_row.py:34`, un `Gtk.ListBoxRow`), sa propriété `child` est
+  celle de `GtkListBoxRow`
+- **Python** : une seule classe dépréciée nommée, `Gtk.StyleContext`
+  (dépréciée en 4.10), pour `Gtk.StyleContext.add_provider_for_display`
+  (`application.py:61`). Cette fonction n'est **pas** marquée dépréciée
+  dans le GIR et GTK 4 n'offre pas d'autre moyen de charger une feuille de
+  style globale : écarté (section 9)
+- Les 40 noms de méthode qui recoupent une méthode dépréciée ailleurs
+  (`set_title`, `append`, `set_heading`…) ont été triés à la main : tous
+  appelés sur une classe où ils ne le sont pas (`Adw.AlertDialog` et non
+  `Adw.MessageDialog`, `Gtk.Button.set_icon_name` et non
+  `Adw.ActionRow`, `Gtk.Adjustment.get_value`…). Ni `Adw.MessageDialog`
+  ni `Gtk.UriLauncher` (CLAUDE.md §9) ne sont utilisés
+- **À l'exécution** : la suite `tests/ui` avec `G_ENABLE_DIAGNOSTIC=1`,
+  sans capture et avec `-W always::DeprecationWarning`, n'affiche aucun
+  avertissement de dépréciation. Mais un témoin qui crée un `Gtk.InfoBar`
+  (déprécié) n'en affiche pas non plus : ce contrôle ne prouve rien ici.
+  Seul avertissement vu : `gdk_frame_timings_submitted() called on
+  submitted frame`, propre au moteur X11 sous Xvfb (écarté)
+- Les versions du SDK 51 diffèrent de celles de conda-forge : à refaire
+  une fois dans le SDK (checklist manuelle)
+
+Cœur du script (`check.py`, hors dépôt) :
+
+```python
+for cl in ns_el.findall(f"{C}class"):          # Gtk-4.0, Adw-1, Gdk, Gio, GLib
+    info = {"dep": cl.get("deprecated") == "1", "parent": cl.get("parent"),
+            "props": {p.get("name"): p.get("deprecated") == "1"
+                      for p in cl.findall(f"{C}property")}, ...}
+for ui in (REPO / "data/ui").glob("*.ui"):     # chaque <object>, <property>,
+    walk(ET.parse(ui).getroot(), None)         # <signal>, en remontant l'héritage
+for ref in re.findall(r"\b(Gtk|Adw|Gdk|Gio|GLib)\.(\w+)", code): ...
+for meth in re.findall(r"\.(\w+)\(", code): ...   # recoupements triés à la main
 ```
