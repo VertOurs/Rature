@@ -1,7 +1,5 @@
 # Revue de code, axe 8 : accessibilité, traductions et intégration GNOME
 
-**EN COURS** (checklist 1 à 6 faite ; contre-vérification et version finale à venir)
-
 ## 1. En-tête
 
 - Axe : 8 sur 8, accessibilité, traductions et intégration GNOME
@@ -39,14 +37,19 @@
 
 ## 2. Verdict
 
-À venir (après la contre-vérification).
+Traductions et intégration solides (catalogues complets, validateurs verts, boutons à icône
+nommés) ; l'accessibilité clavier et lecteur d'écran a des trous réels, aucun bloquant.
+Les trois plus graves : **AC1**, au clavier, Tab dans la barre latérale change de vue et
+n'atteint jamais le champ d'ajout ; **AC6**, colonnes des Statistiques décalées dans toutes
+les langues (chiffres sous la mauvaise colonne en allemand) ; **AC2**, l'état « rayé »
+n'est annoncé par aucun état ni nom. Dix constats « à corriger », tous d'effort S ou M.
 
 ## 3. Tableau des constats
 
 | ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà connu |
 |---|---|---|---|---|---|
 | AC1 | À corriger | Prouvé | `data/ui/window.ui:61`, `src/rature/ui/window.py:688` | Au clavier, chaque Tab dans la barre latérale sélectionne la ligne suivante et change de vue ; Tab n'atteint jamais le champ « Add a task… » | Non |
-| AC2 | À corriger | Prouvé | `src/rature/ui/task_row.py:68`, `archive_task_row.py:34` | L'état « rayé » n'existe que visuellement : dans les Archives, une tâche rayée et une non rayée sont identiques pour un lecteur d'écran | Non |
+| AC2 | À corriger | Prouvé (arbre), probable (parole d'Orca) | `src/rature/ui/task_row.py:68`, `archive_task_row.py:34` | L'état « rayé » n'est porté que par un attribut de mise en forme du texte : aucun état, nom ni description ; à la navigation, rayée et non rayée s'annoncent pareil | Non |
 | AC3 | À corriger | Prouvé (arbre), à vérifier (parole d'Orca) | `src/rature/ui/editable_row.py:34`, `archive_task_row.py:21`, `statistics_row.py:16` | Lignes personnalisées sans nom accessible : « Strike through », « More options »… ne disent jamais quelle tâche | Non |
 | AC4 | À corriger | Prouvé | `data/ui/day_view.ui:58`, `tomorrow_view.ui:16`, `reserve_view.ui:14`, `recurring_form.ui:45`, `archives_window.ui:21` | Les cinq champs de saisie n'ont pas de nom accessible, seulement un texte indicatif | Non |
 | AC5 | À corriger | Prouvé | `src/rature/ui/editable_row.py:198` | Réordonner les tâches (Jour, Demain, Réserve) n'est possible qu'au glisser-déposer : aucun chemin clavier | Non |
@@ -65,7 +68,8 @@
   Demain s'affiche ; 2e, Réserve ; 3e, Récurrentes ; ensuite le focus tourne dans
   Récurrentes (« Add a recurring task », la liste, « Main menu », la ligne Recurring) sans
   fin. Le champ « Add a task… » n'est atteignable que par Shift+Tab ×2 depuis le
-  lancement, ce que rien n'indique.
+  lancement, ou par Ctrl+1 puis onze Tab (vu par la contre-vérification), ce que rien
+  n'indique.
 - **Pourquoi c'est un défaut** : dans une `GtkListBox` en sélection simple, poser le focus
   clavier sur une ligne la sélectionne (`gtk_list_box_row_focus` →
   `gtk_list_box_row_set_focus` → `gtk_list_box_update_selection`, GTK `main` comme
@@ -104,16 +108,19 @@
   flèches seules changent de vue ; décider du focus initial (question Q3).
 - **Effort** : S.
 
-### AC2 : l'état « rayé » est invisible pour un lecteur d'écran
+### AC2 : l'état « rayé » n'est annoncé par aucun état ni nom
 
 - **Scénario** : ouvrir les Archives sur un jour qui contient une tâche rayée et une tâche
   non rayée ; parcourir la liste avec Orca.
 - **Pourquoi c'est un défaut** : rayer est le geste central de l'application. L'état n'est
-  porté que par la classe `rature-struck` (`text-decoration-line: line-through`),
-  information purement visuelle. Dans la vue Jour, il ne se devine que par l'étiquette du
+  porté que par la classe `rature-struck` (`text-decoration-line: line-through`). GTK la
+  traduit en attribut de texte (`strikethrough:true`, exposé par l'interface texte
+  d'AT-SPI : vu par la contre-vérification), qu'un lecteur d'écran ne lit qu'à la demande
+  ou selon réglage : à la navigation normale, rayée et non rayée s'annoncent pareil
+  (probable, à écouter). Dans la vue Jour, l'état se devine aussi par l'étiquette du
   bouton voisin (« Undo the strike » au lieu de « Strike through ») ; dans les Archives
-  (aucun bouton, §3.5), il disparaît. Les deux blocs (rayées, actives) sont deux
-  `GtkListBox` sans nom.
+  (aucun bouton, §3.5), il ne reste que l'attribut. Les deux blocs (rayées, actives) sont
+  deux `GtkListBox` sans nom.
 - **Preuve** (banc AT-SPI, Archives puis Jour) :
 
   ```text
@@ -131,7 +138,8 @@
     push button | name='Undo the strike'
   ```
 
-  Aucun état `checked`, aucune description, aucune relation. Code utile (`a11y_dump.py`,
+  Aucun état `checked`, aucune description, aucune relation ; seul l'attribut de texte
+  `strikethrough:true` distingue les deux libellés. Code utile (`a11y_dump.py`,
   lancé pendant que la fenêtre tourne, sous `dbus-run-session`, `at-spi-bus-launcher` et
   Xvfb) :
 
@@ -187,7 +195,8 @@
 - **Pourquoi c'est un défaut** : GTK demande que chaque champ ait la relation
   `LABELLED_BY` vers le libellé qui le décrit (section-accessibility, « Application
   development rules ») ; `placeholder-text` n'entre pas dans le calcul du nom, il n'est
-  exposé que comme attribut.
+  exposé que comme attribut. Orca peut le lire tant que le champ est vide ; ce n'est pas
+  un nom, et il disparaît dès qu'on tape.
 - **Preuve** (banc AT-SPI) :
 
   ```text
@@ -398,7 +407,8 @@ Ctrl+Shift+D (onglet Accessibility, et sa surcouche qui signale les défauts).
 3. [ ] Clavier seul : déplacer une tâche avant une autre (AC5) ; ouvrir puis fermer les
    Archives et les Statistiques (Ctrl+W ? Échap ? Alt+F4 ?).
 4. [ ] Orca, vue Jour : naviguer jusqu'à une tâche rayée. Orca dit-il qu'elle est rayée
-   (AC2) ? Même essai dans les Archives.
+   (AC2) ? Puis demander les attributs du texte (Orca+F, raccourci non vérifié ici).
+   Même essai dans les Archives.
 5. [ ] Orca : Tab sur les boutons d'une ligne. La tâche concernée est-elle annoncée
    (AC3) ? Que dit Orca quand le focus revient sur une ligne après une rayure ?
 6. [ ] Orca : focus dans « Add a task… » et dans la recherche des Archives. Qu'est-ce qui
@@ -482,9 +492,18 @@ Ctrl+Shift+D (onglet Accessibility, et sa surcouche qui signale les défauts).
 
 ## 10. Constats écartés par la contre-vérification
 
-À venir. Déjà écartée par la preuve elle-même : « l'étoile Priority et le bouton ←
-masqués par `set_child_visible(False)` restent annoncés ». Le banc AT-SPI montre qu'ils
-sortent de l'arbre (non mappés).
+Sous-agent neuf, au premier plan, sur AC1 à AC10 : aucun réfuté, neuf confirmés, un
+nuancé.
+
+- **AC2, reformulé** : la version initiale disait l'état « invisible » et les deux tâches
+  « identiques » dans l'arbre. Faux sur un point : le barré est exposé comme attribut de
+  texte (`strikethrough:true`). Constat maintenu sous sa forme exacte : aucun état, nom ni
+  description, donc rien d'annoncé à la navigation normale.
+- Nuances intégrées sans changer la gravité : AC1 (Ctrl+1 puis onze Tab atteignent aussi
+  le champ), AC4 (le texte indicatif peut être lu tant que le champ est vide).
+- Écartée avant contre-vérification, par la preuve elle-même : « l'étoile Priority et le
+  bouton ← masqués par `set_child_visible(False)` restent annoncés ». Le banc AT-SPI montre
+  qu'ils sortent de l'arbre (non mappés).
 
 ## 11. Non vérifiable ici
 
