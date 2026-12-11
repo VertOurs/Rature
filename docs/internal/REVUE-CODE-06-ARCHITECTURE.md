@@ -25,9 +25,250 @@
 
 À écrire en fin de revue.
 
-## 5. Analyse, point par point
+## 3. Tableau des constats
 
-### 5.1 Point 1 : où brancher un stockage distant
+Gravité : **bloquant** (perte de données, plantage, faille), **à
+corriger**, **détail**. Aucun constat bloquant n'est propre à cet axe :
+les pertes de données prouvées sont celles des axes 0 et 1 (C6, SY2,
+SY3), que la structure rend plus ou moins chères à corriger.
+
+| ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà vu |
+|---|---|---|---|---|---|
+| AR1 | À corriger | Prouvé | `ui/window.py:168-175`, `ui/window.py:328`, `core/app.py:961-984`, branche : `android/src/rature_android/view.py:108-120` | `App` fait ses lectures et écritures dans le fil de l'appelant, et les deux faces l'appellent sur leur boucle d'interface ; aucun fil d'exécution dans `src/`. Une requête HTTPS placée dans `App` figerait le bureau et le téléphone le temps de chaque geste et de chaque relecture | Non |
+| AR2 | À corriger | Prouvé | `core/storage.py:228-233`, `core/storage.py:377-390`, 17 fonctions à `data_dir=None` | Le format n'est pas séparé des fichiers : `parse_main` écrit une sauvegarde à côté d'un chemin (le dossier du bureau par défaut) et lève `FileNotFoundError` si ce dossier n'existe pas ; `save` ne rend pas les octets ; `Store` vit dans le module des fichiers. Des octets téléchargés ne se décodent pas sans effet de bord | Non |
+| AR3 | À corriger | Prouvé | `core/app.py:277-314` | L'état du lien avec le fichier (9 attributs, écrits par 2 à 7 méthodes) ne décrit qu'une copie : une empreinte SHA-256, un « écriture en échec » dont la bannière dit « disque ». Le chemin A ajoute une copie distante (jeton pCloud, envoi en attente, réseau absent) que ces attributs ne savent pas porter | En partie : C2 (aveugle sur l'envoi), C7 (copie locale qui ne fait pas foi) |
+| AR4 | À corriger | Prouvé | `core/app.py:321-355`, `core/app.py:922-939`, `core/app.py:423-425` | La patience de 30 s n'a pas de place hors de `poll` : `App.open` est une méthode de classe sans état, `_gesture` ne peut attendre sans figer l'interface (AR1), et `DataFileMissingError` ne porte que le chemin, pas l'indice « une copie privée de ce dossier existe ». Le correctif en cours de SY4 et C5 devra dormir dans `core` ou être écrit dans chaque face | SY4, C5 (le comportement) ; neuf : où le correctif peut vivre |
+| AR6 | À corriger | Prouvé | `ui/window.py:475-537`, `ui/application.py:135-203`, branche : `companion.py:44-61`, `317-408` | L'aiguillage des erreurs de `App` vers l'interface (§3.6) est écrit deux fois : 12 messages sur 15 identiques, même tuple d'erreurs, même règle de journal, même détection du jour. Les deux copies ont déjà divergé : après un échec d'écriture, le compagnon dit le geste fait, le bureau non. Le chemin A ajoute trois issues de plus | En partie : issue #248 (le symptôme) |
+| AR7 | À corriger | Prouvé | branche `feat/android-companion` : `core/app.py` (+54 lignes), `core/storage.py` | Le cœur du compagnon vit sur une branche longue. `git merge-tree` contre `151a86f` : 8 fichiers en conflit, dont `src/rature/core/storage.py`, après 10 commits de `main` seulement. Les deux correctifs en cours et tout découpage touchent `open`, `start_empty` et `_load`, que la branche modifie aussi | En partie : C11 (`_create_new` plus faible sur la branche) |
+| AR8 | Détail | Prouvé | `core/app.py:277-285`, `321-328`, `357-364`, `416-419`, `470-477` | Chaque paramètre de contexte (`data_dir`, `chosen`, `clock`, puis `state_dir` sur la branche) traverse 5 signatures ; le chemin A en ajoute (copie distante, jeton) | Non |
+| AR9 | Détail | Prouvé | `docs/ARCHITECTURE.md:230-233`, `ui/application.py:19`, `ui/data_folder.py:24` | Le document dit que `ui/` n'importe que `rature.core.app` ; `ui/` importe aussi `storage`, `dates` et `migrations` | Non |
+| AR10 | Détail | Prouvé | `core/app.py:509-528`, `core/storage.py:224-225`, `core/session.py:379-383` | `App.search_archives`, `storage.load` et `Session.reorder` ne servent qu'aux tests | Non |
+| AR11 | Détail | Prouvé | `tests/core/test_core_has_no_gtk.py:14` | Le garde de `core` interdit `gi`, `gtk`, `adw`, `gdk`, pas `flet`, `rature_android` ni `rature.ui` : du code partagé qui les importerait passerait la CI | Non |
+| AR12 | Détail | Prouvé | `core/app.py:986-1197` | Pas d'« heure du geste » unique : 35 lectures d'horloge dans 34 enveloppes, 2 ou 3 par geste ; à 04:00 pile, un item de réserve reçoit `created` d'un jour et `modified` du suivant (sans effet visible : `created` suit la journée affichée) | Non |
+| AR13 | Détail | Prouvé | `core/session.py:272-694` (14 sites) | 14 gestes datent un élément ou une trace par l'horloge brute, par 3 mécanismes (`utc(now)` direct, `_stamp(now)`, `_leave` qui ne reçoit pas l'élément) : le correctif de SY1 a 14 endroits à changer | SY1 (la cause) ; neuf : le coût du correctif |
+
+AR5 n'existe pas : le soupçon « la copie privée est nommée par un chemin et
+ne sert qu'au démarrage » recouvrait C7, SY2 et SY10 ; ce qu'il avait de
+neuf est rangé dans AR3.
+
+## 4. Fiches des constats à corriger
+
+### AR1. `App` bloque la boucle de l'interface qui l'appelle
+
+**Scénario.** Le chemin A est écrit au plus simple : `_read_again`
+demande l'empreinte à pCloud, `_save` envoie le fichier après l'écriture
+locale. Sur le téléphone en 4G, une requête prend 300 ms ; sans réseau,
+elle attend le délai de la connexion (plusieurs secondes). Chaque geste
+fait une lecture et une écriture, la relecture tourne toutes les 5 s :
+l'interface se fige à chaque fois, et sans réseau elle ne répond plus.
+Même effet aujourd'hui, en plus faible, si `~/pCloudDrive` doit
+télécharger `data.json` au moment d'une lecture (probable, non mesuré).
+
+**Preuve.** Test jetable `a1` (annexe A) : lecture et écriture
+ralenties de 0,2 s, `app.add` dure 0,40 s et `app.poll` 0,20 s, dans le
+fil du test. Sur le bureau, `poll` part de `GLib.timeout_add_seconds`
+(`window.py:173-175`, `328`) et les gestes des gestionnaires de clic ;
+`App.open` part de `do_activate` (`application.py:81`). Sur le téléphone,
+`_poll_forever` appelle `poll` sans `await` dans la boucle `asyncio`
+(`view.py:108-120`), et `_add` appelle le geste directement
+(`view.py:406-408`). `grep -rn "thread\|asyncio\|Gio.Task" src/rature` ne
+trouve rien.
+
+**Piste.** Couper le cycle en `fetch` (entrées-sorties seules, sans état,
+lancé hors de la boucle par chaque face) et `apply` (décoder, fusionner,
+écrire en local, sur la boucle). Le geste n'attend que l'écriture locale ;
+l'envoi part en arrière-plan (D4).
+
+**Effort.** M.
+
+### AR2. Le format du fichier n'est pas séparé des fichiers
+
+**Scénario.** Le module pCloud télécharge `data.json` écrit par un
+appareil encore en version 4 et appelle `storage.parse_main(contenu)`.
+Sans `data_dir`, la sauvegarde avant migration part dans
+`~/.local/share/rature/` (le dossier par défaut du bureau, qui n'est pas
+celui de l'utilisateur s'il en a choisi un) ; sur Android ou sur un PC où
+ce dossier n'existe pas, le décodage lève `FileNotFoundError`, que `App`
+traite comme un dossier inutilisable (§3.6, situation 4). Avec
+`data_dir=` le dossier local, la sauvegarde des octets distants n'est pas
+faite si celle du fichier local existe déjà (même nom).
+
+**Preuve.** Tests jetables `a2` (sauvegarde créée dans le dossier donné),
+`a3` (`FileNotFoundError` sans dossier, avec ou sans `data_dir`), `a4`
+(seconde source non sauvegardée), `a6` (`save` rend 64 caractères, pas
+les octets). 17 fonctions de `storage.py` ont `data_dir: Path | None =
+None` et se replient en silence sur le dossier du bureau (script `ast`,
+section 5.6). `merge.py:33` importe `Store` depuis `storage`.
+
+**Piste.** Rendre publics et purs `decode_main(bytes) -> (Store, int)` et
+`encode_main(Store) -> bytes` ; `save` les utilise et rend les octets.
+`data_dir` obligatoire dans `storage` : mypy trouve alors chaque appel qui
+l'oublie (D2).
+
+**Effort.** S.
+
+### AR3. L'état de `App` ne décrit qu'une copie du fichier
+
+**Scénario.** Le chemin A garde la copie locale (qui fait foi) et ajoute
+la copie distante. Greffée dans `App` telle quelle, elle demande au moins
+un jeton distant (le `hash` de pCloud ne se compare pas au SHA-256 local),
+un « envoi en attente » qui survit à un redémarrage hors ligne, et un
+« injoignable depuis ». Ce sont quatre attributs de plus, lus et écrits
+par les mêmes méthodes que les neuf actuels. Et l'indicateur unique
+`write_failed` afficherait « Changes could not be saved to disk. » pour
+un simple réseau absent, alors que le geste est écrit en local.
+
+La copie privée actuelle (`_take_private_copy`, `_keep_private_copy`) est
+l'embryon de la copie locale qui fait foi, mais tout l'en sépare : elle est
+nommée par un chemin comparé par `samefile` (pas de chemin pour pCloud,
+test `a5`), n'est lue qu'au démarrage, et sa limite d'âge se calcule sur
+la date du fichier chargé (`app.py:465`), donc n'existe pas quand le
+fichier manque (C7, et la raison pour laquelle le correctif de SY2 devra
+écrire une autre garde).
+
+**Preuve.** Script `app_state.py` (section 5.4) : `_fingerprint` écrit
+par 7 méthodes, `_pending_archives` par 6, `_merge_unsaved` par 5,
+`_write_failed` par 4 ; `join` écrit 8 attributs sur 14. Tests jetables
+`a5` et `a6`.
+
+**Piste.** Un objet « copie » (empreinte, écriture en échec, fusion non
+écrite, lecture en échec depuis) avec `fetch`, `apply` et `write` ; `App`
+en tient une (local) aujourd'hui, deux (local et distant) avec le chemin A
+(D4).
+
+**Effort.** M.
+
+### AR4. La patience au démarrage et avant un geste n'a pas de place
+
+**Scénario.** Le correctif en cours de SY4 et C5 veut patienter quand le
+fichier manque un instant. Au démarrage, `App.open` est une méthode de
+classe : aucune instance ne garde « en échec depuis », et une attente dans
+`open` fige la fenêtre (appelée par `do_activate` sur la boucle GTK) jusqu'à
+30 s. Avant un geste, même chose dans `_gesture`. Reste à reprogrammer un
+nouvel essai depuis l'interface : sur le bureau par un minuteur GLib, sur
+le téléphone dans la boucle `asyncio`, deux fois le même code (AR6). Et
+l'indice qui justifie d'attendre (une copie privée de ce dossier existe,
+donc le fichier existait) n'est connu que de `core` : `DataFileMissingError`
+ne porte que le chemin (`app.py:425`).
+
+**Preuve.** Test jetable `a7` (`App.__dict__["open"]` est un
+`classmethod` ; un fichier absent lève tout de suite). Lecture :
+`_read_failing_since` n'est écrit que par `__init__`, `poll` et `reread`
+(script `app_state.py`).
+
+**Piste.** Pour le correctif en cours : la décision dans `core` (l'erreur
+porte « copie privée présente » et un délai conseillé), le nouvel essai
+programmé par chaque face, jamais un `sleep` dans `core`. À terme, la
+patience vit dans l'objet « copie » de D4.
+
+**Effort.** S.
+
+### AR6. L'aiguillage des erreurs vers l'interface est écrit deux fois
+
+**Scénario.** Le chemin A ajoute trois issues : réseau absent (travail sur
+la copie locale), jeton refusé (se reconnecter), fichier distant absent
+(recréé depuis la copie locale). Chacune doit être ajoutée au tuple
+d'erreurs, à l'aiguillage et aux messages de `window.py`,
+`application.py` et `companion.py`. Une face sera oubliée ou traitée
+autrement, comme c'est déjà arrivé.
+
+**Preuve.** Script `msgids.py` (section 5.5) : 12 des 15 messages de
+`companion.py` sont ceux du bureau mot pour mot. Divergence déjà réelle,
+issue #248 : sur un échec d'écriture, `Companion.perform` rend `True`
+(« Applied is not written », branche, `companion.py:357-366`), le bureau
+rend `False` (`window.py:487-489`), d'où un champ de saisie qui se vide
+sur le téléphone et pas sur le bureau. `window._perform` est la seule
+fonction de `src/` au-dessus du seuil de complexité (C901, 12).
+
+**Piste.** `core/outcomes.py`, sans `gi` ni `flet` : une fonction qui
+classe une exception de `App` en issue (bloquer, bannière, message bref,
+journal) avec titre et détail traduits. Chaque face ne fait plus que
+l'afficher (D6).
+
+**Effort.** M.
+
+### AR7. Le cœur du compagnon diverge sur une branche longue
+
+**Scénario.** Les correctifs SY2/C6 et SY4/C5 se font sur `main`, dans
+`start_empty`, `open` et `_load`. La branche Android a changé les
+signatures de ces mêmes fonctions (`state_dir`) et réécrit `_create_new`.
+Chaque découpage de `app.py` ou `storage.py` fait sur `main` avant de
+remonter ce cœur ajoute un conflit dans le code le plus délicat du dépôt,
+et la résolution peut reprendre la version faible de `_create_new` (C11).
+
+**Preuve.** `git merge-tree --write-tree --name-only 151a86f
+origin/feat/android-companion` : conflits dans `CONTRIBUTING.md`,
+`docs/ARCHITECTURE.md`, ADR 0009, `SPECIFICATION.md`, `STATE.md`,
+`po/POTFILES.in`, **`src/rature/core/storage.py`**,
+`tests/static/test_translations.py`. `git diff --stat` sur `src/rature/core` :
+4 fichiers, 114 lignes ajoutées, 65 retirées. Divergence de `main` depuis
+la base commune : 10 commits.
+
+**Piste.** Remonter d'abord le cœur seul (`state_dir`, `dates.py`) en une
+pull request, en gardant le `_create_new` de `main` ; découper ensuite
+(D1). C'est la « PR cœur » déjà prévue par `CADRAGE-REVUE.md`, avancée
+avant tout découpage.
+
+**Effort.** S.
+
+## 5. Livrables de l'axe
+
+### 5.1 Schéma de l'architecture visée pour le chemin A
+
+Modules nouveaux marqués `[+]`, modifiés `[~]`, inchangés sans marque.
+Une flèche se lit « appelle ».
+
+```text
+FACES (une par plateforme ; seul endroit avec gi ou flet)
+  ui/ [~]  window.py, application.py      android/ [~]  view.py, companion.py
+           connexion OAuth, garde du jeton               connexion OAuth, jeton privé
+           fil de synchro + GLib.idle_add                 asyncio.to_thread
+     |                       |                               |              |
+     | gestes, lectures      | fetch hors boucle             | gestes       | fetch hors boucle
+     v (boucle d'interface)  v                               v              v
+CORE (sans gi ni flet ; copié tel quel dans l'APK par android/stage.py)
+  outcomes.py [+]  <- les deux faces : exception de App -> issue, titre, détail
+  app.py [~]       App : gestes, archives, textes d'affichage, une heure par geste
+     |   \
+     |    +-> session.py          règles et passage du jour (inchangé)
+     v
+  replica.py [+]   objet « copie » : fetch (octets, jeton) / apply (fusion, état) / write
+     |   \
+     |    +-> merge.py            fusion pure (inchangée)
+     |
+     +-> LocalCopy  -> storage.py [~]  dossier privé : écriture atomique, archives,
+     |                                 decode_main / encode_main purs, data_dir obligatoire
+     +-> RemoteCopy -> remote.py [+]   Remote : fingerprint / download / upload
+                                       PCloudRemote : urllib, json, ssl (stdlib)
+  folder.py [+]    examen et confirmation d'un dossier (Syncthing, Filen), si gardé
+```
+
+Qui appelle qui, sur un geste : la face appelle `App.add` sur sa boucle ;
+`App` applique la règle de `Session`, écrit la copie locale
+(`LocalCopy.write`, rapide) et marque l'envoi en attente. La face lance
+ensuite `RemoteCopy.fetch` puis `upload` hors de la boucle ; le résultat
+revient sur la boucle par `App.apply_remote`, qui fusionne avec `merge.py`
+si le jeton distant a changé, écrit en local, et redemande un envoi si la
+fusion diffère de la version distante. Hors ligne, rien ne bloque : la
+copie locale fait foi, l'envoi attend.
+
+### 5.2 Découpages à faire avant le chemin A, dans l'ordre
+
+| Ordre | ID | Quoi | Pourquoi à ce rang | Effort |
+|---|---|---|---|---|
+| 1 | D1 | Remonter le cœur de la branche Android sur `main`, `_create_new` de `main` gardé | Tout le reste touche les mêmes fonctions (AR7). Si les correctifs SY2/C6 et SY4/C5 arrivent avant, D1 se rebase sur eux | S |
+| 2 | D2 | Format pur dans `storage` (`decode_main`, `encode_main`, `save` qui rend les octets), `data_dir` obligatoire | Préalable à tout code qui manipule des octets venus d'ailleurs (AR2) ; mécanique, protégé par 107 tests | S |
+| 3 | D3 | `core/folder.py`, partie pure (108 lignes) réexportée par `app.py` | Sort de `app.py` ce que le chemin A ne touche pas ; `join` reste | S |
+| 4 | D5 | Une fonction de datation dans `Session` | Indépendant du chemin A ; rend SY1 corrigeable en un endroit (AR13) | S |
+| 5 | D6 | `core/outcomes.py`, et le garde de `core` étendu à `flet`, `rature_android`, `rature.ui` | Avant que le chemin A n'ajoute trois issues aux deux faces (AR6, AR11) | M |
+| 6 | D4 | Objet « copie » et coupe `fetch` / `apply` | Premier pas du chemin A, une fois l'essai de l'axe 0 (5.5) concluant ; avant, il ne sert qu'à SY4 et SY8 | M |
+
+Total avant la première ligne de code pCloud : quatre efforts S, deux
+efforts M. D5 peut se faire à tout moment ; D4 n'a de sens que si
+l'essai de l'API pCloud confirme le chemin A.
+
+
+### 5.3 Point 1 : où brancher un stockage distant
 
 **Ce que le code suppose aujourd'hui.** `App` ne connaît qu'une source de
 vérité partagée : le fichier `data.json` d'un dossier, désigné par un
@@ -138,7 +379,7 @@ dossier, l'appel hors de la boucle de l'interface.
 - `a7` : `App.open` est une méthode de classe : au démarrage, aucune
   instance ne peut garder « en échec depuis » pour patienter (AR4).
 
-### 5.2 Point 2 : responsabilités de `app.py` et `session.py`
+### 5.4 Point 2 : responsabilités de `app.py` et `session.py`
 
 **`core/app.py`, 1197 lignes, dont 714 de code** (le reste : 258 de
 docstrings, 91 de commentaires, 171 vides ; script `sloc.py`, annexe B).
@@ -215,7 +456,7 @@ microseconde ») touche ces 14 endroits, par 3 mécanismes différents.
   `test_core_rollover_deterministic`) protègent l'existant tel quel ;
 - déplacer `Day` dans `models.py` : propre, mais rien ne l'attend.
 
-### 5.3 Point 3 : ce que le bureau et le compagnon partagent ou dupliquent
+### 5.5 Point 3 : ce que le bureau et le compagnon partagent ou dupliquent
 
 Lu sur `origin/feat/android-companion` (`ca152f3`) :
 `android/src/rature_android/companion.py`, et pour le contexte `view.py`
@@ -284,7 +525,7 @@ temps de la requête (AR1).
    dans `ui/`), et l'ordonnancement de `fetch` hors de la boucle
    (`threading` puis `GLib.idle_add` sur le bureau, `asyncio.to_thread`
    dans Flet). `core` reçoit le jeton en paramètre, jamais l'inverse.
-4. Un module `core/outcomes.py` (sans `gi` ni `flet`, avec `_()` comme
+4. Un module `core/outcomes.py` (D6, sans `gi` ni `flet`, avec `_()` comme
    `core/dates.py`) qui classe une exception de `App` en une issue (bloquer,
    bannière, message bref, journal) avec son titre et son détail : la table
    aujourd'hui écrite deux fois (AR6).
@@ -293,7 +534,7 @@ temps de la requête (AR1).
    `from rature.ui import …` passent (test jetable `b3`). À étendre avant
    d'ajouter du code partagé (AR11).
 
-### 5.4 Point 4 : graphe des imports et complexité
+### 5.6 Point 4 : graphe des imports et complexité
 
 Script jetable `imports.py` (module `ast`, annexe B), imports à
 l'exécution, `TYPE_CHECKING` à part :
@@ -329,7 +570,7 @@ exceptions que le compagnon recopie (AR6). Aucune alerte dans `app.py`,
 `session.py`, `storage.py` ni `merge.py`. Le compagnon (`companion.py`,
 `view.py`) passe les mêmes règles sans alerte.
 
-### 5.5 Point 5 : code mort, paramètres inutilisés, écarts avec les documents
+### 5.7 Point 5 : code mort, paramètres inutilisés, écarts avec les documents
 
 **Paramètres inutilisés.** `ruff check --select ARG src/` : aucun. Le
 compagnon (`companion.py`, `view.py`) non plus.
