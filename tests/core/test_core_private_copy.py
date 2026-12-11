@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from rature.core import storage
-from rature.core.app import App
+from rature.core.app import App, DataFileMissingError, StartupOutcome
 from rature.core.migrations import CURRENT_VERSION
 from rature.core.storage import load, load_archive
 
@@ -241,6 +241,149 @@ def test_a_copy_in_an_older_format_is_migrated_then_merged(
     texts = _texts(reopened.session.day.tasks)
     assert "from the laptop" in texts
     assert "prepare the slides 2" in texts
+
+
+# The ways out of a missing or unreadable file (SPECIFICATION.md §3.6).
+
+
+def _file_lost_while_closed(data_dir: Path) -> None:
+    """A laptop's gestures, then a folder left without its data file."""
+    laptop = _device(data_dir)
+    laptop.add("only on the laptop")
+    laptop.add_to_reserve("in the laptop's reserve")
+    (data_dir / "data.json").unlink()
+
+
+def test_start_empty_merges_the_copy_into_the_file_it_writes(data_dir: Path) -> None:
+    _file_lost_while_closed(data_dir)
+    with pytest.raises(DataFileMissingError):
+        _device(data_dir, hour=11)
+
+    restarted = App.start_empty(data_dir, clock=_on(MONDAY, 11))
+
+    assert restarted.startup is StartupOutcome.STARTED_EMPTY
+    assert not restarted.write_failed
+    assert _texts(restarted.session.day.tasks) == ["only on the laptop"]
+    written = load(data_dir=data_dir)
+    assert _texts(written.day.tasks) == ["only on the laptop"]
+    assert _texts(written.reserve) == ["in the laptop's reserve"]
+    assert storage.read_private_copy().store == written
+
+
+def test_start_empty_merges_the_copy_after_setting_a_file_aside(
+    data_dir: Path,
+) -> None:
+    _file_lost_while_closed(data_dir)
+    (data_dir / "data.json").write_text("{ half written")
+
+    restarted = App.start_empty(data_dir, clock=_on(MONDAY, 11))
+
+    assert _texts(load(data_dir=data_dir).day.tasks) == ["only on the laptop"]
+    assert _texts(restarted.session.reserve) == ["in the laptop's reserve"]
+    assert len(list(data_dir.glob("data.json.*.bak"))) == 1
+
+
+def test_start_empty_with_a_copy_from_an_earlier_day_archives_that_day(
+    data_dir: Path,
+) -> None:
+    _file_lost_while_closed(data_dir)
+    tuesday = MONDAY + timedelta(days=1)
+
+    restarted = App.start_empty(data_dir, clock=_on(tuesday))
+
+    assert restarted.session.day.date == tuesday
+    assert _texts(load_archive(MONDAY, data_dir=data_dir).tasks) == [
+        "only on the laptop"
+    ]
+    assert _texts(load(data_dir=data_dir).reserve) == [
+        "in the laptop's reserve",
+        "only on the laptop",
+    ]
+
+
+def test_what_start_empty_brought_back_merges_with_the_file_that_returns(
+    data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    laptop = _device(data_dir)
+    laptop.add("seen by the other device")
+    delivered = _main_bytes(data_dir)
+    laptop.clock = _on(MONDAY, 11)
+    laptop.add("never synced")
+    (data_dir / "data.json").unlink()
+    restarted = App.start_empty(data_dir, clock=_on(MONDAY, 12))
+
+    (data_dir / "data.json").write_bytes(delivered)
+    restarted.poll()
+
+    expected = ["never synced", "seen by the other device"]
+    assert _texts(restarted.session.day.tasks) == expected
+    assert _texts(load(data_dir=data_dir).day.tasks) == expected
+
+
+def test_start_empty_ignores_the_copy_of_another_folder(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    first, second = tmp_path / "first", tmp_path / "second"
+    _device(first).add("in the first folder")
+    second.mkdir()
+
+    with caplog.at_level(logging.INFO, logger="rature.core.app"):
+        started = App.start_empty(second, clock=_on(MONDAY, 11))
+
+    assert started.session.day.tasks == []
+    assert load(data_dir=second).day.tasks == []
+    assert "ignored the private copy of another data folder" in caplog.text
+
+
+def test_start_empty_ignores_a_copy_older_than_the_traces(
+    data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _file_lost_while_closed(data_dir)
+    later = MONDAY + timedelta(days=31)
+
+    with caplog.at_level(logging.INFO, logger="rature.core.app"):
+        started = App.start_empty(data_dir, clock=_on(later))
+
+    assert started.session.day.tasks == []
+    assert load(data_dir=data_dir).reserve == []
+    assert "ignored a private copy older than 30 days" in caplog.text
+
+
+def test_a_copy_start_empty_cannot_write_stays_in_memory_and_on_disk(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _file_lost_while_closed(data_dir)
+    kept = storage.read_private_copy()
+    save = storage.save
+    monkeypatch.setattr(storage, "save", _disk_full)
+
+    restarted = App.start_empty(data_dir, clock=_on(MONDAY, 11))
+
+    assert restarted.write_failed  # §3.6 situation 3, the banner
+    assert _texts(restarted.session.day.tasks) == ["only on the laptop"]
+    assert not (data_dir / "data.json").exists()
+    assert storage.read_private_copy() == kept
+    monkeypatch.setattr(storage, "save", save)
+    restarted.add("first gesture")
+    assert not restarted.write_failed
+    assert _texts(load(data_dir=data_dir).day.tasks) == [
+        "first gesture",
+        "only on the laptop",
+    ]
+
+
+def test_save_device_data_loses_nothing_the_copy_holds(data_dir: Path) -> None:
+    # Memory already holds it: the copy is what memory last wrote, and a
+    # copy older than memory was merged into it at startup.
+    _overwritten_while_closed(data_dir)
+    laptop = _device(data_dir, hour=12)
+    (data_dir / "data.json").unlink()
+
+    laptop.save_device_data()
+
+    expected = ["from the laptop", "overwritten while closed"]
+    assert _texts(load(data_dir=data_dir).day.tasks) == expected
+    assert storage.read_private_copy().store == load(data_dir=data_dir)
 
 
 # Joining a folder.

@@ -12,6 +12,14 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- "Start Empty" no longer discards what this computer had not synced yet.
+  When the data file was missing or unreadable at startup, choosing "Start
+  Empty" wrote an empty day and replaced the computer's private copy with
+  it, so its latest changes were lost for good. The private copy is now
+  merged into the day "Start Empty" writes, and the confirmation says so.
+
 ## [2.4.1] - 2026-12-06
 
 Rature 2.4.0 could not start in a synced folder that refuses hard links.
