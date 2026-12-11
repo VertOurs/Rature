@@ -764,9 +764,14 @@ repartir de zéro. Les archives n'ont pas de copie privée.
 - « Plus de 30 jours » se compte de la date d'écriture de la copie à la
   date de la journée du fichier, comme la purge des traces, jamais à
   l'horloge (règle 2)
-- La copie ne se fusionne qu'avec un fichier qui se charge : au premier
-  lancement, ou sur un fichier disparu ou illisible, « Start Empty » et
-  « Save This Device's Data » gardent leur sens
+- La copie se fusionne avec un fichier qui se charge, ou avec la journée
+  qu'écrit « Start Empty » (§3.6), aux mêmes conditions : même dossier,
+  30 jours au plus avant la date de cette journée. Ce que l'appareil a
+  écrit en dernier revient donc tout de suite, au lieu d'être remplacé
+  par la journée vide (décision du 11 décembre 2026, ADR 0010). Rien ne
+  s'ouvre depuis la copie seule, sans confirmation : un fichier disparu
+  ou illisible reste un message bloquant. « Save This Device's Data »
+  écrit la mémoire, qui contient déjà ce que contient la copie
 - Une copie illisible, ou d'une version plus récente, est ignorée avec un
   avertissement au journal. Une copie qui ne peut pas s'écrire est
   journalisée, sans bannière : `data.json` est écrit, seul le filet du
@@ -1454,8 +1459,12 @@ sans rien écrire, et une porte de sortie explicite :
 Repartir d'une journée vide demande une confirmation, qui dit que les
 changements des autres appareils synchronisés reviendront à leur prochaine
 synchronisation : ils fusionnent le fichier avec ce qu'ils détiennent
-(§2.9, additif A7 de `CADRAGE-FUSION.md`). Rien
-n'est écrit avant cette confirmation. Une fois confirmée, la journée vide
+(§2.9, additif A7 de `CADRAGE-FUSION.md`). Au démarrage, elle dit aussi
+que Rature ramène ce que cet appareil a enregistré en dernier, s'il en
+garde une copie : la copie privée de ce dossier est fusionnée dans la
+journée écrite, jamais remplacée par elle (§2.9). La journée n'est donc
+vide que sans copie utilisable. Rien
+n'est écrit avant cette confirmation. Une fois confirmée, la journée
 s'écrit tout de suite, sans attendre un geste : la confirmation est le
 geste de l'utilisateur (§2.9). Attendre laisserait le dossier sans
 `data.json`, et un lancement sans geste retomberait sur
@@ -1617,7 +1626,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Message bloquant, fichier illisible | `The data file cannot be read.`, `It may still be syncing, or it may be damaged: %s`, `Try Again`, `Set Aside and Start Empty`, `Quit` |
 | Message bloquant, fichier disparu | `The data file is missing.`, `No data file was found in this folder: %s`, `Try Again`, `Start Empty`, `Quit` |
 | Message bloquant, dossier inaccessible | `Rature cannot reach its data folder.`, `It may have been moved or deleted, or access to it removed: %s`, `Try Again`, `Choose a Folder…`, `Quit` |
-| Confirmation de journée vide | `Start from an empty day?`, `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Start Empty`. En rejoignant un dossier sans donnée locale (§3.17), plus la ligne d'attente de la première synchronisation du dialogue pour rejoindre |
+| Confirmation de journée vide | `Start from an empty day?`, `Rature brings back what this device last saved, if it still holds a copy.` (au démarrage seulement, avant la phrase suivante), `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Start Empty`. En rejoignant un dossier sans donnée locale (§3.17), plus la ligne d'attente de la première synchronisation du dialogue pour rejoindre |
 | Message bloquant en cours d'exécution, fichier illisible | mêmes titre et détail qu'au démarrage, `Try Again`, `Set Aside and Save This Device's Data`, `Quit` |
 | Message bloquant en cours d'exécution, fichier disparu | mêmes titre et détail qu'au démarrage, `Try Again`, `Save This Device's Data`, `Quit` |
 | Confirmation d'écriture des données de l'appareil | `Save this device's data?`, `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Save This Device's Data` |

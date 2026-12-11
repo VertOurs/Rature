@@ -760,6 +760,15 @@ msgstr "Повторить"
 msgid "Start from an empty day?"
 msgstr "Начать с пустого дня?"
 
+#. App.start_empty merges this folder's private copy
+#. into the day it writes (docs/adr/0010).
+#: src/rature/ui/application.py:290
+msgid ""
+"Rature brings back what this device last saved, if it still holds a copy."
+msgstr ""
+"Rature вернёт то, что это устройство сохранило последним, если у него ещё "
+"есть копия."
+
 #: src/rature/ui/application.py:281 src/rature/ui/application.py:288
 #: src/rature/ui/data_folder.py:175
 msgid ""

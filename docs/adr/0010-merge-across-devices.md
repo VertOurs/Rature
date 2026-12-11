@@ -304,10 +304,36 @@ Settled at step E5:
   a missing or unreadable file, "Start Empty" and "Save This Device's
   Data" keep their meaning; the copy waits for the next startup on a
   file. Rejected: restoring from the copy on its own, a new recovery path
-  the scoping sheet does not ask for.
+  the scoping sheet does not ask for. *Amended on 11 December 2026, see
+  below: the copy never reached that next startup.*
 - A copy that does not load, or from a newer version, is ignored with a
   warning. A copy that cannot be written is logged and nothing more: the
   data file is written, only the next startup's safety net is missing.
+
+Amended on 11 December 2026, after the code review of that day (finding
+SY2): "the copy waits for the next startup on a file" did not hold. "Start
+Empty" wrote the empty day, and that write, like every successful write,
+replaced the copy with what it had just written: the changes this device
+had not synced were gone before any file could load. VertOurs decided the
+same day:
+
+- "Start Empty" merges the copy into the day it writes, with the rules of
+  a copy merged at startup (same folder, at most 30 days before that
+  day's date). The new file is the next file the copy was waiting for.
+  What this device wrote last comes back at once, a day that ended since
+  goes to the archives, and the file another device still holds merges
+  with the result when it arrives. A deletion made elsewhere after the
+  copy comes back with that file's trace; until then the item may show
+  again (rule 1).
+- "Start Empty" therefore starts from an empty day only when there is no
+  copy to merge: another folder's, too old, unreadable or absent. Its
+  confirmation says that what this device last saved is brought back.
+  The button keeps its name.
+- "Save This Device's Data" needed no change: it writes memory, which
+  already holds what the copy holds. A test now says so.
+- Still rejected: opening from the copy without the user's confirmation.
+  A missing or unreadable file stays a blocking message, and nothing is
+  written before "Start Empty" is confirmed.
 
 ### When the merge writes
 

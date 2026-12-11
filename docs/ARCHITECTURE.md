@@ -212,10 +212,11 @@ that does not exist is a first launch, an empty day in memory: the folder and
 `data.json` raises `DataFileMissingError`, a file that does not load raises
 `DataFileUnreadableError`, and the interface blocks on a message: only the
 user's confirmation, through `App.start_empty`, sets a file aside
-(`storage.set_aside`) and writes an empty day. The interface opens through
-`Opening`, which gives such a file 30 seconds to arrive before either error
-goes up, and raises `DataFileNotReadyError` meanwhile (ADR 0010, "Automatic
-re-read"). `App.open` lets
+(`storage.set_aside`) and writes an empty day, this folder's private copy
+merged into it. The interface opens through `Opening`, which gives such a
+file 30 seconds to arrive before either error goes up, and raises
+`DataFileNotReadyError` meanwhile (ADR 0010, "Automatic re-read").
+`App.open` lets
 `migrations.FutureVersionError` pass through without building anything for a
 future version. It also lets any other `OSError` pass through (folder or file
 out of reach, backup impossible); the interface then alerts and quits, as for
@@ -273,8 +274,10 @@ After every successful write, `App` keeps a private copy of what it wrote
 (`storage.keep_private_copy`, in `$XDG_STATE_HOME/rature/`, never synced). At
 startup, `App.open` merges it with the data file it loaded, when the copy
 belongs to the same folder and is at most 30 days older than the file's day:
-a change the sync tool overwrote while Rature was closed comes back. Joining
-a folder removes the copy.
+a change the sync tool overwrote while Rature was closed comes back.
+`App.start_empty` merges it the same way into the day it writes, so a lost
+data file never costs what this device wrote last. Joining a folder removes
+the copy.
 
 When the window regains focus, and every 5 seconds, focused or not, the
 window calls `App.poll`: it reads the file again, merges it, and detects a

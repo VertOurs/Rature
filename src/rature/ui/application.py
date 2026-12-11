@@ -327,9 +327,19 @@ class RatureApplication(Adw.Application):
 
         if window is None:
             message = _("Start from an empty day?")
-            detail = _(
-                "Changes made on your other synced devices "
-                "will come back at their next sync."
+            detail = "\n\n".join(
+                [
+                    # App.start_empty merges this folder's private copy
+                    # into the day it writes (docs/adr/0010).
+                    _(
+                        "Rature brings back what this device last saved, "
+                        "if it still holds a copy."
+                    ),
+                    _(
+                        "Changes made on your other synced devices "
+                        "will come back at their next sync."
+                    ),
+                ]
             )
             confirm_label = _("Start Empty")
         else:
