@@ -9,9 +9,9 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 - **11 décembre 2026 : deux correctifs de protection des données**,
   issus de la revue de code du même jour (constats SY2 et C6, SY4 et C5 ;
   rapports sur les branches `review/01-synchro` et `ccr-4722c313-vvypqp`).
-  Une branche et une pull request par correctif, parties de `main`,
-  aucune fusionnée :
-  - `fix/keep-private-copy-on-start-empty` (bloquant) : « Start Empty »
+  Une branche et une pull request par correctif, parties de `main` :
+  - `fix/keep-private-copy-on-start-empty` (bloquant), fusionnée le
+    11 décembre 2026 (PR #259, squash `482a41d`) : « Start Empty »
     écrivait un jour vide et remplaçait la copie privée de l'appareil par
     ce jour vide, avant qu'aucun fichier ait pu la reprendre.
     `App.start_empty` fusionne désormais la copie privée dans le jour
@@ -19,23 +19,22 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
     30 jours au plus). Texte de confirmation corrigé (une chaîne
     nouvelle, six catalogues). « Save This Device's Data » n'avait rien à
     corriger : un test le dit. ADR 0010 amendé, §2.9, §3.6 et §3.8 à jour
-  - `fix/wait-for-missing-file` : seule la relecture automatique
+  - `fix/wait-for-missing-file` (PR #260, ouverte, remise à jour sur
+    `main` le 11 décembre 2026) : seule la relecture automatique
     attendait 30 secondes un fichier absent ou illisible. La même
     attente, avec la même constante, vaut maintenant au démarrage
     (`Opening`, relecture chaque seconde sur une minuterie GLib), avant
     un geste (toast, geste non écrit), au retour du focus et sur « Try
     Again ». Décision de VertOurs du 11 décembre 2026. ADR 0010 amendé
     (« The same 30 seconds for every read »), §3.1, §3.6 et §3.8 à jour
-    sur cette branche-là
 
   Version : deux `fix`, donc un correctif, `2.4.2`.
-  **Ordre de fusion conseillé** : `fix/keep-private-copy-on-start-empty`
-  d'abord. La seconde branche devra alors reprendre `main` (le ruleset
-  l'exige de toute façon) : conflit de texte attendu dans `CHANGELOG.md`
-  (deux entrées « Fixed »), et le test
-  `test_start_empty_brings_back_what_this_device_last_saved` de
-  `tests/ui/test_startup_dialogs.py` devra lancer l'application par
-  `startup.launch()` au lieu de `do_activate()`.
+  **Reprise de `main` dans la PR #260** : conflits de texte réglés dans
+  `CHANGELOG.md` et `docs/ARCHITECTURE.md` (les deux côtés gardés), et le
+  test `test_start_empty_brings_back_what_this_device_last_saved` de
+  `tests/ui/test_startup_dialogs.py` lance désormais l'application par
+  `startup.launch()` : « Start Empty » n'apparaît qu'après les 30
+  secondes.
   **Vérifié en session** : `ruff`, `mypy`, `pytest --cov` hors `tests/ui`
   (100 %), catalogues (`msgfmt`), et `tests/ui` sur GTK 4.14 et
   libadwaita 1.5, à défaut du SDK GNOME : le job `ui` de la CI reste

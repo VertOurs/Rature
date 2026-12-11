@@ -20,10 +20,12 @@ from rature.core import storage  # noqa: E402
 from rature.core.app import (  # noqa: E402
     App,
     DataFileMissingError,
+    DataFileNotReadyError,
     DataFileUnreadableError,
     DataFolderUnreachableError,
     FolderChangedError,
     FolderPreview,
+    Opening,
     confirm_folder,
     examine_folder,
 )
@@ -35,6 +37,10 @@ from rature.ui.statistics_window import StatisticsWindow  # noqa: E402
 from rature.ui.window import RatureWindow  # noqa: E402
 
 _logger = logging.getLogger(__name__)
+
+# docs/adr/0010, "Automatic re-read": how often startup reads again a data
+# file that is missing or does not load, for the 30 seconds of Opening.
+_OPEN_AGAIN_INTERVAL_SECONDS = 1
 
 
 class RatureApplication(Adw.Application):
@@ -73,12 +79,13 @@ class RatureApplication(Adw.Application):
 
     def do_activate(self) -> None:
         # SPECIFICATION.md §3.1: App is built once, before any window, and
-        # kept; nothing else calls App.open. A second launch while a startup
-        # dialog is up must not start a second loop of dialogs.
+        # kept; nothing else opens the data. A second launch while a startup
+        # dialog is up, or while startup waits for the file, must not start
+        # a second loop of dialogs.
         if self._app is not None:
             self._present_window()
         elif not self._held_for_dialogs:
-            self._open_data(App.open)
+            self._open_data()
 
     def _present_window(self) -> None:
         # Only a main window: a dialog shown without a parent (§3.17) has a
@@ -123,10 +130,21 @@ class RatureApplication(Adw.Application):
             return Path(chosen), True
         return storage.xdg_data_dir(), False
 
-    def _open_data(self, opener: Callable[..., App]) -> None:
+    def _open_data(self) -> None:
+        # A new Opening each time: at startup, on Try Again and after
+        # another folder was chosen, its 30 seconds start again.
+        folder, chosen = self._setting_folder()
+        opening = Opening(folder, chosen=chosen)
+
+        def attempt() -> None:
+            self._app = opening.attempt()
+
+        self._settle(attempt)
+
+    def _start_empty(self) -> None:
         def attempt() -> None:
             folder, chosen = self._setting_folder()
-            self._app = opener(folder, chosen=chosen)
+            self._app = App.start_empty(folder, chosen=chosen)
 
         self._settle(attempt)
 
@@ -134,6 +152,8 @@ class RatureApplication(Adw.Application):
         data_dir = self._data_folder()
         try:
             attempt()
+        except DataFileNotReadyError:
+            self._wait_for_file(attempt)
         except FutureVersionError:
             # SPECIFICATION.md §3.6 situation 1.
             self._show_error_and_quit(
@@ -160,11 +180,35 @@ class RatureApplication(Adw.Application):
                 self._present_window()
             else:
                 window, self._failing_window = self._failing_window, None
-                window.data_recovered()
+                window.read_failure_closed()
+
+    def _wait_for_file(self, attempt: Callable[[], object]) -> None:
+        # docs/adr/0010, "Automatic re-read": a file missing or unreadable
+        # for less than 30 seconds may still be arriving. No message yet.
+        window = self._failing_window
+        if window is not None:
+            # Try Again while running: the message closes, and the window's
+            # timer reads again, with the same 30 seconds (App.poll).
+            self._failing_window = None
+            window.read_failure_closed()
+            return
+        # At startup nothing reads on its own, and no window keeps the
+        # process alive.
+        self._hold_without_window()
+        self._settle_later(attempt)
+
+    def _settle_later(self, attempt: Callable[[], object]) -> None:
+        # A timeout, never a sleep: the main loop stays free (CLAUDE.md §6
+        # keeps the 30 seconds themselves in core/, behind its clock).
+        def again() -> bool:
+            self._settle(attempt)
+            return GLib.SOURCE_REMOVE
+
+        GLib.timeout_add_seconds(_OPEN_AGAIN_INTERVAL_SECONDS, again)
 
     def _try_again(self) -> None:
         if self._failing_window is None:
-            self._open_data(App.open)
+            self._open_data()
         else:
             self._settle(self._failing_window.app.try_again)
 
@@ -226,16 +270,17 @@ class RatureApplication(Adw.Application):
         # While running, what this window held is left behind, as Quit would
         # leave it: its folder is out of reach. The windows go, held so the
         # process outlives them, and the chosen folder opens as at startup.
-        if not self._held_for_dialogs:
-            self.hold()
-            self._held_for_dialogs = True
+        self._hold_without_window()
         self._failing_window = None
         self._app = None
         for window in list(self.get_windows()):
             window.close()
         # §3.6: a folder without data.json starts from the confirmed empty
         # day, written at once.
-        self._open_data(App.open if preview.has_data else App.start_empty)
+        if preview.has_data:
+            self._open_data()
+        else:
+            self._start_empty()
         return None
 
     def _show_blocking_message(
@@ -276,7 +321,7 @@ class RatureApplication(Adw.Application):
             if choice != confirm:
                 show_again()
             elif window is None:
-                self._open_data(App.start_empty)
+                self._start_empty()
             else:
                 self._settle(window.app.save_device_data)
 
@@ -362,15 +407,9 @@ class RatureApplication(Adw.Application):
         default_button: int,
         on_choice: Callable[[int], None],
     ) -> None:
-        # At startup no window exists yet, so hold() is what keeps the process
-        # alive while a dialog shows: without it GApplication would shut down
-        # the moment do_activate returns. One hold for the whole loop of
-        # dialogs, released only once the window is open or on Quit, or the
-        # process could end between two dialogs.
         parent = self._failing_window
-        if parent is None and not self._held_for_dialogs:
-            self.hold()
-            self._held_for_dialogs = True
+        if parent is None:
+            self._hold_without_window()
         dialog = Gtk.AlertDialog()
         dialog.set_message(message)
         dialog.set_detail(detail)
@@ -386,6 +425,16 @@ class RatureApplication(Adw.Application):
             on_choice(choice)
 
         dialog.choose(parent, None, on_response)
+
+    def _hold_without_window(self) -> None:
+        # At startup no window exists yet, so hold() is what keeps the process
+        # alive while a dialog shows or the file is waited for: without it
+        # GApplication would shut down the moment do_activate returns. One
+        # hold for the whole loop, released only once the window is open or
+        # on Quit, or the process could end between two dialogs.
+        if not self._held_for_dialogs:
+            self.hold()
+            self._held_for_dialogs = True
 
     def _release_after_dialogs(self) -> None:
         if self._held_for_dialogs:

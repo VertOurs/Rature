@@ -905,6 +905,10 @@ msgstr "Desfazer o risco"
 msgid "Strike through"
 msgstr "Riscar"
 
+#: src/rature/ui/window.py:507
+msgid "The data file is not ready yet. Try again in a moment."
+msgstr "O arquivo de dados ainda não está pronto. Tente novamente em instantes."
+
 #: src/rature/ui/window.py:446
 msgid "This task changed on another device."
 msgstr "Esta tarefa mudou em outro dispositivo."

@@ -213,7 +213,10 @@ that does not exist is a first launch, an empty day in memory: the folder and
 `DataFileUnreadableError`, and the interface blocks on a message: only the
 user's confirmation, through `App.start_empty`, sets a file aside
 (`storage.set_aside`) and writes an empty day, this folder's private copy
-merged into it. It lets
+merged into it. The interface opens through `Opening`, which gives such a
+file 30 seconds to arrive before either error goes up, and raises
+`DataFileNotReadyError` meanwhile (ADR 0010, "Automatic re-read").
+`App.open` lets
 `migrations.FutureVersionError` pass through without building anything for a
 future version. It also lets any other `OSError` pass through (folder or file
 out of reach, backup impossible); the interface then alerts and quits, as for
@@ -254,7 +257,11 @@ written. On unchanged data, business errors (`LockedError`, `KeyError`,
 mid-mutation does not undo the in-memory mutation, a deliberate decision
 documented on the class itself (`SPECIFICATION.md` §2.9).
 
-A re-read that fails raises what `App.open` raises, and nothing is written. The
+A re-read that fails raises what `App.open` raises, and nothing is written. A
+file missing or unreadable gets the same 30 seconds first, one wait held by
+`App` for every read: the timer and the return of focus keep quiet, a gesture
+raises `DataFileNotReadyError` and the window says so in a toast, and
+`App.try_again` starts the wait again. Past it, the
 interface shows the startup messages on the main window, with one difference:
 memory holds the last successful read, so the way out is
 `App.save_device_data`, which writes it, rather than an empty day. The same
@@ -272,11 +279,11 @@ a change the sync tool overwrote while Rature was closed comes back.
 data file never costs what this device wrote last. Joining a folder removes
 the copy.
 
-When the window regains focus, `App.catch_up` reads the file again, merges
-it, and detects a due rollover, in memory. An unchanged file with no rollover
-rebuilds nothing. Every 5 seconds, focused or not, the window's timer calls
-`App.poll`, the same read with 30 seconds of patience for a file the sync
-tool is still writing (ADR 0010, "Automatic re-read").
+When the window regains focus, and every 5 seconds, focused or not, the
+window calls `App.poll`: it reads the file again, merges it, and detects a
+due rollover, in memory, with 30 seconds of patience for a file the sync
+tool is still writing (ADR 0010, "Automatic re-read"). An unchanged file
+with no rollover rebuilds nothing.
 While a row's menu or rename is open, the catch-up waits for it to close, so
 that no row is destroyed under the user's hands (ADR 0007, "Withdrawal"). The
 timer skips its tick instead, as during a drag or behind a read-failure

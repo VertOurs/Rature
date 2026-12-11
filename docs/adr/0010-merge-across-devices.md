@@ -393,7 +393,8 @@ for them to close, like the reload on focus return (ADR 0009, ADR 0007).
 A file found unreadable or missing by this timer is retried silently for
 30 seconds, the time for the sync tool to finish writing, before the
 blocking message of ADR 0009. The reads before a gesture and on focus
-return do not change.
+return do not change. *Amended on 11 December 2026, see "The same 30
+seconds for every read" below: they wait too, and so does startup.*
 
 No file watching: notifications do not cross the Flatpak portal (spike of
 31 October 2026, ADR 0009).
@@ -427,6 +428,43 @@ Settled at step E6:
   rolls over too, so it is mostly redundant: it still rolls over when a
   read fails or during a drag. Removing it is left for later (noted in
   `docs/internal/ROADMAP.md`).
+
+#### The same 30 seconds for every read
+
+Amended on 11 December 2026, after the code review of that day (finding
+SY4). Only the timer waited. At startup, before a gesture, on focus return
+and on Try Again, a file missing for an instant brought the blocking
+message at once, and at startup that message offers "Start Empty". VertOurs
+decided the same day: the same patience, with the same constant, for every
+read, and the message only once it is over.
+
+- While running, the 30 seconds are one wait, held by `App`. It starts at
+  the first read that fails, whoever made it, and ends with a read that
+  succeeds. The timer and the return of focus keep quiet meanwhile: both
+  go through `App.poll`. This replaces the E6 note above that a catch-up
+  when a menu closes has no 30 seconds.
+- A gesture made during the wait is not written and not replayed: writing
+  would replace a file that may be arriving. A toast says that the data
+  file is not ready yet, and a text being added stays in its entry. In
+  `core/` the gesture raises `DataFileNotReadyError`, and past the 30
+  seconds the error it raised before, which brings the message. Rejected:
+  queueing the gesture until the file is back, which would apply it to
+  rows the user no longer sees as they were.
+- Try Again starts the 30 seconds again: the user asks to wait once more.
+  The message closes, and comes back if the file still does not load once
+  they are over.
+- At startup there is no `App` and no window yet. `Opening`, in `core/`,
+  holds the same wait around `App.open`, behind the same injected clock.
+  The interface calls it again every second from a GLib timeout, never a
+  sleep, so the main loop stays free, and shows nothing meanwhile. A
+  second launch during the wait starts nothing more. Try Again starts a
+  new `Opening`.
+- Not waited for, as before: a folder out of reach or that refuses
+  access, and a file from a newer version. "Start Empty" and "Save This
+  Device's Data" do not wait either: the user has decided.
+
+**Known limit**: at startup, a data file that is really gone shows nothing
+for 30 seconds, then the message. No waiting window was asked for.
 
 ### Conflict copies
 
