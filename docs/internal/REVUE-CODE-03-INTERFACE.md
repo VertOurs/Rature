@@ -534,3 +534,79 @@ Bilan : la relecture n'écrase aucun geste (un geste relit avant d'écrire,
 SY8 mis à part), et n'applique jamais un geste à un autre élément que
 celui qu'il vise **dans le code**. Le défaut est en amont du code : ce que
 l'utilisateur vise à l'écran peut changer sous lui (UI1, UI7, UI11).
+
+### 5.3 Ce que le chemin A demandera à l'interface
+
+Hypothèse de départ (axe 0, chemin A, à confirmer par l'essai de
+VertOurs) : une copie locale fait foi ; Rature lit et écrit le fichier de
+pCloud par son API, en tâche de fond. Aucune maquette ici, seulement les
+états que l'interface devra distinguer et dire.
+
+**États à afficher.** « Bloquant » veut dire un message qui arrête tout ;
+tous les autres laissent travailler sur la copie locale.
+
+| État | Quand | Ce que l'interface doit dire | Bloquant ? | Remplace aujourd'hui |
+|---|---|---|---|---|
+| Jamais connecté | premier lancement, aucun jeton | « Connect to pCloud » ou « Use on this device only » | oui, une fois | dossier par défaut implicite, « Data Folder… » |
+| Connexion en cours | navigateur ouvert pour l'autorisation | attente, avec « Cancel » | oui, le temps de la connexion | sans équivalent |
+| Premier téléchargement | appareil neuf, copie locale vide | « Getting your data from pCloud… » ; **ne jamais montrer une journée vide** pendant ce temps | oui, court | « The data file is missing. » + « Start Empty » (cause de l'incident du Dell, SY4/C5) |
+| À jour | dernière lecture et dernier envoi réussis | rien, ou l'heure du dernier échange dans un menu | non | rien |
+| Envoi en attente | un geste écrit en local, pas encore envoyé | indice discret (nombre de changements, ou icône) ; disparaît à l'envoi | non | sans équivalent (C2 : sur `~/pCloudDrive`, rien ne le montre) |
+| Hors ligne | réseau absent ou pCloud injoignable | « Offline. Changes are kept on this device and sent later. » | non | « Rature cannot reach its data folder. » bloquant (UI2, UI3) |
+| Fichier absent dans pCloud | supprimé ou jamais envoyé | le recréer depuis la copie locale, et le dire après coup (Keepass2Android, C7) | non | « The data file is missing. » + « Start Empty » |
+| Fichier illisible dans pCloud | envoi coupé, autre outil | garder la copie locale, mettre le distant de côté, le dire | non, sauf si la copie locale manque aussi | « The data file cannot be read. » + « Set Aside and… » |
+| Version plus récente dans pCloud | autre appareil mis à jour | « Update Rature » ; envois suspendus, la copie locale reste utilisable | à trancher (question 3) | situation 1, « Quit » seul (UI9) |
+| Connexion expirée ou retirée | jeton refusé par l'API | « Reconnect to pCloud » ; changements gardés | non | sans équivalent |
+| Envoi refusé | quota plein, erreur serveur | « Changes could not be sent to pCloud » ; nouvel essai plus tard | non | bannière « Changes could not be saved to disk. » (sens différent) |
+| Écriture locale ratée | disque plein, droits | « Changes could not be saved on this device. » | non (bannière actuelle) | bannière actuelle, inchangée |
+| Fusion faite | un autre appareil a écrit | rien (les lignes changent) ; ne pas reconstruire sous le pointeur (UI1) | non | relecture de 5 s |
+| Horloge douteuse | date du fichier très en avance (SY3) | « This device's clock looks wrong » avant de fusionner | à trancher | une ligne `WARNING` au journal |
+| Déconnexion volontaire | « Sign out » | ce qui reste sur l'appareil, ce qui reste dans pCloud | confirmation | « Choose a Folder… », jonction |
+
+**Ce qui resservira.**
+
+- La bannière unique et sa fonction de priorité (`window.py:565-589`) :
+  « hors ligne », « envoi en attente » et « reconnecter » sont des
+  bannières de plus dans la même file, pas des fenêtres
+- L'enrobage unique `_perform` (`window.py:475-537`) : le seul endroit qui
+  traduit une erreur de `core` en état affiché
+- Le toast « This task changed on another device. » et
+  `GestureRefusedError`
+- Les gardes « menu ouvert, renommage, glisser » de la minuterie, et
+  `take_reloaded` : une fusion venue de l'API reconstruira par le même
+  chemin
+- Les dialogues de jonction (`data_folder.py`), pour « ce compte pCloud a
+  déjà des données : les prendre ou envoyer les miennes »
+
+**Ce qui deviendra inutile.**
+
+- Le message « cannot reach » et son « Choose a Folder… », la clé
+  GSettings `data-folder`, le portail de documents, `examine_folder`,
+  `confirm_folder` (sauf mode « sur cet appareil seulement »)
+- La bannière des copies de conflit : l'API n'en crée pas
+- « Start Empty » et « Save This Device's Data » : la copie locale fait
+  foi, il n'y a plus rien à recommencer à vide
+- Les 30 s de patience pour un fichier « à moitié livré » : un
+  téléchargement par API rend un contenu entier ou une erreur
+
+**Ce qui gênera.**
+
+- **Les lectures et écritures sont faites dans les gestionnaires GLib**,
+  sur le fil de l'interface (minuterie, retour du focus, chaque geste). Un
+  appel réseau à cet endroit gèlerait la fenêtre le temps de la requête
+  (point 4). Il faudra un échange en tâche de fond qui rend la main par
+  `GLib.idle_add`, et `App` devra séparer « écrire la copie locale »
+  (synchrone, rapide) de « envoyer » (asynchrone)
+- **Le modèle « message bloquant »** de §3.6 suppose que le fichier
+  partagé fait foi. Avec la copie locale qui fait foi, presque tous ces
+  messages deviennent des états non bloquants : c'est une refonte de §3.6,
+  pas un changement de textes
+- **La correspondance « erreur, message, sortie » vit dans `ui/`**, deux
+  fois : `application.py:133-163` pour le bureau,
+  `companion.py:382-406` sur la branche Android (mêmes textes, logique
+  recopiée). Le chemin A ajoute une dizaine d'états ; les décrire une
+  fois dans `core` (un état énuméré que chaque interface affiche) évitera
+  deux machines à états qui divergent
+- **La reconstruction complète des lignes** (UI1) : avec des échanges plus
+  fréquents en tâche de fond, elle tomberait plus souvent sous le
+  pointeur
