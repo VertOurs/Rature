@@ -74,11 +74,14 @@ fichier entier) :
 PARIS = timezone(timedelta(hours=1))
 START = datetime(2026, 12, 7, 9, 0, tzinfo=PARIS)
 
+
 class World:
     def __init__(self, root, monkeypatch):
         self.root, self.now, self.monkeypatch = root, START, monkeypatch
+
     def tick(self, **kwargs):
         self.now += timedelta(**kwargs)
+
 
 class Device:
     def __init__(self, world, name, *, skew=timedelta(0)):
@@ -86,30 +89,39 @@ class Device:
         self.data_dir = world.root / name / "data"
         self.state_home = world.root / name / "state"
         self.app = None
+
     def clock(self):
         return self.world.now + self.skew
+
     def use(self):  # its own private copy
         self.world.monkeypatch.setenv("XDG_STATE_HOME", str(self.state_home))
+
     def open(self):
         self.use()
         self.app = App.open(self.data_dir, clock=self.clock)
+
     def close(self):
         self.app = None
+
     def do(self, gesture):
         self.use()
         return gesture(self.app)
+
     def poll(self):
         self.use()
         self.app.poll()
+
     def texts(self, key="tasks"):
         store = Store.from_session(self.app.session).to_dict()
         return [item["text"] for item in store[key]]
+
 
 def deliver(source, target, name="data.json"):
     """The sync tool overwrites target's file with source's."""
     path = target.data_dir / name
     path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source.data_dir / name, path)
+
 
 def pair(world, *, skew=timedelta(0)):
     """PC and phone sharing one file with tasks a, b, c."""
@@ -121,6 +133,7 @@ def pair(world, *, skew=timedelta(0)):
     deliver(pc, phone)
     phone.open()
     return pc, phone
+
 
 def task_id(device, text):
     return next(t.id for t in device.app.session.day.tasks if t.text == text)
@@ -167,8 +180,10 @@ def test_trace(world, skew_s, capsys):
     phone.poll()
     world.tick(seconds=2)
     phone.do(lambda app: app.delete(task_id(phone, "d")))
-    deliver(phone, pc); pc.poll()
-    deliver(pc, phone); phone.poll()
+    deliver(phone, pc)
+    pc.poll()
+    deliver(pc, phone)
+    phone.poll()
     print(skew_s, pc.texts(), phone.texts())
 ```
 
@@ -305,7 +320,7 @@ def test_f3_a_date_from_the_future(world, caplog):
     deliver(pc, other)
     other.open()
     other.do(lambda app: app.add("from the future"))
-    deliver_all(other, pc)   # data.json and the archives
+    deliver_all(other, pc)  # data.json and the archives
     pc.poll()
     assert pc.app.session.day.date == pc.clock().date()
 ```
@@ -352,23 +367,27 @@ ce même dossier existe, donc le fichier existait.
 
 ```python
 def test_f2_a_file_absent_for_an_instant_at_startup(world):
-    pc = Device(world, "pc"); pc.open()
-    pc.do(lambda app: app.add("a")); pc.close()
+    pc = Device(world, "pc")
+    pc.open()
+    pc.do(lambda app: app.add("a"))
+    pc.close()
     (pc.data_dir / "data.json").unlink()
     pc.use()
     with pytest.raises(DataFileMissingError):
-        App.open(pc.data_dir, clock=pc.clock)      # passes: no retry
+        App.open(pc.data_dir, clock=pc.clock)  # passes: no retry
+
 
 def test_f2b_a_file_absent_for_an_instant_before_a_gesture(world):
-    pc = Device(world, "pc"); pc.open()
+    pc = Device(world, "pc")
+    pc.open()
     pc.do(lambda app: app.add("a"))
     (pc.data_dir / "data.json").unlink()
-    pc.poll()                                       # quiet for 30 s
+    pc.poll()  # quiet for 30 s
     with pytest.raises(DataFileMissingError):
-        pc.do(lambda app: app.add("b"))             # passes: not quiet
+        pc.do(lambda app: app.add("b"))  # passes: not quiet
     (pc.data_dir / "data.json").write_bytes(b"")
     with pytest.raises(DataFileUnreadableError):
-        pc.do(lambda app: app.catch_up())           # passes: not quiet
+        pc.do(lambda app: app.catch_up())  # passes: not quiet
 ```
 
 Les deux tests passent : ils constatent le comportement.
@@ -465,7 +484,8 @@ def test_f5_rollover_duplicate_against_an_item_renamed_elsewhere(world):
     a, b = Device(world, "a"), Device(world, "b")
     a.open()
     a.do(lambda app: app.add_to_reserve("call the bank"))
-    deliver(a, b); b.open()
+    deliver(a, b)
+    b.open()
     world.tick(minutes=5)
     a.do(lambda app: app.add("call the bank"))
     world.tick(minutes=5)
@@ -571,15 +591,19 @@ dossier rejoint, plus de 30 jours, état effacé), la perte est définitive.
 ```python
 def test_f6b_same_with_the_phone_closed_and_no_private_copy(world, monkeypatch):
     pc, phone = Device(world, "pc"), Device(world, "phone")
-    pc.open(); pc.do(lambda app: app.add("a"))
-    deliver(pc, phone); phone.open()
+    pc.open()
+    pc.do(lambda app: app.add("a"))
+    deliver(pc, phone)
+    phone.open()
     phone.do(lambda app: app.add("from the phone"))
     phone.close()
     (phone.state_home / "rature" / "private-copy.json").unlink()
     real_save = storage.save
+
     def save_after_a_delivery(store, **kwargs):
-        deliver(phone, pc)        # lands after the read, before the replace
+        deliver(phone, pc)  # lands after the read, before the replace
         return real_save(store, **kwargs)
+
     monkeypatch.setattr(storage, "save", save_after_a_delivery)
     pc.do(lambda app: app.add("from the pc"))
     monkeypatch.setattr(storage, "save", real_save)
@@ -632,13 +656,16 @@ machines. `~/pCloudDrive` en est-il un pour ces fichiers ? Non vérifié ici
 ```python
 def test_g1_startup_removes_the_other_devices_temp_file(world, monkeypatch):
     first, second = Device(world, "first"), Device(world, "second")
-    second.data_dir = first.data_dir          # one folder, two devices
-    first.open(); first.do(lambda app: app.add("a"))
+    second.data_dir = first.data_dir  # one folder, two devices
+    first.open()
+    first.do(lambda app: app.add("a"))
     real_replace = os.replace
+
     def replace_after_the_other_starts(src, dst):
         if str(dst).endswith("data.json") and "state" not in str(dst):
-            second.open()                     # starts during the write
+            second.open()  # starts during the write
         return real_replace(src, dst)
+
     monkeypatch.setattr(os, "replace", replace_after_the_other_starts)
     first.use()
     first.app.add("b")

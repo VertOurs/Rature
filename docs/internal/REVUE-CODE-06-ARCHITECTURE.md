@@ -917,7 +917,11 @@ def _guard():
 
 def test_b3_the_core_guard_lets_flet_and_ui_through():
     guard = _guard()
-    for source in ("import flet", "from rature.ui import window", "import rature_android"):
+    for source in (
+        "import flet",
+        "from rature.ui import window",
+        "import rature_android",
+    ):
         roots = guard._imported_roots(ast.parse(source))
         assert not roots & guard.FORBIDDEN_ROOTS, source
 ```
@@ -974,7 +978,10 @@ MODIFY = {
         s.set_tomorrow_priority(s.tomorrow[0].id, priority=True, now=NOW),
         s.tomorrow[0],
     ),
-    "edit_recurring": lambda s: (None, s.edit_recurring(s.recurring[0].id, text="x", now=NOW)),
+    "edit_recurring": lambda s: (
+        None,
+        s.edit_recurring(s.recurring[0].id, text="x", now=NOW),
+    ),
 }
 
 
@@ -986,7 +993,10 @@ def test_c1_a_change_is_dated_before_the_version_it_changes(name):
 
 
 REMOVE = {
-    "delete": lambda s: (s.delete(s.day.tasks[0].id, now=NOW), s.day.deletions[0].deleted_at),
+    "delete": lambda s: (
+        s.delete(s.day.tasks[0].id, now=NOW),
+        s.day.deletions[0].deleted_at,
+    ),
     "delete_from_reserve": lambda s: (
         s.delete_from_reserve(s.reserve[0].id, now=NOW),
         s.removed[-1].at,
@@ -1104,8 +1114,10 @@ Lancés avec `.venv/bin/python <script> <fichier>` depuis le dépôt ; gardés h
 
 ```python
 """Which App methods write and read each self._attribute (throwaway)."""
+
 import ast, sys
 from collections import defaultdict
+
 src = open(sys.argv[1]).read()
 tree = ast.parse(src)
 app = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "App")
@@ -1114,7 +1126,11 @@ for fn in app.body:
     if not isinstance(fn, (ast.FunctionDef,)):
         continue
     for node in ast.walk(fn):
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("self", "app"):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in ("self", "app")
+        ):
             name = node.attr
             if name.startswith("__"):
                 continue
@@ -1123,7 +1139,12 @@ for fn in app.body:
         # list mutations: self._x.append / clear / del self._x[0]
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             v = node.func.value
-            if isinstance(v, ast.Attribute) and isinstance(v.value, ast.Name) and v.value.id == "self" and node.func.attr in ("append", "clear", "pop", "sort", "remove"):
+            if (
+                isinstance(v, ast.Attribute)
+                and isinstance(v.value, ast.Name)
+                and v.value.id == "self"
+                and node.func.attr in ("append", "clear", "pop", "sort", "remove")
+            ):
                 writes[v.attr].add(fn.name)
         if isinstance(node, ast.Delete):
             for t in node.targets:
@@ -1135,19 +1156,25 @@ print(f"{len(methods)} methods in App")
 for attr in state:
     if attr in methods:
         continue
-    print(f"{attr:22} written by {len(writes[attr]):2}: {', '.join(sorted(writes[attr]))}")
+    print(
+        f"{attr:22} written by {len(writes[attr]):2}: {', '.join(sorted(writes[attr]))}"
+    )
 ```
 
 ### `imports.py` : graphe des imports et cycles
 
 ```python
 """Import graph of rature (throwaway): edges, cycles, layers."""
+
 import ast, sys
 from pathlib import Path
+
 root = Path(sys.argv[1])
 mods = {}
 for p in sorted(root.rglob("*.py")):
-    name = ".".join(p.relative_to(root.parent).with_suffix("").parts).removesuffix(".__init__")
+    name = ".".join(p.relative_to(root.parent).with_suffix("").parts).removesuffix(
+        ".__init__"
+    )
     mods[name] = p
 edges = {m: set() for m in mods}
 typing_only = {m: set() for m in mods}
@@ -1156,37 +1183,67 @@ for m, p in mods.items():
     tc_nodes = set()
     for n in ast.walk(tree):
         if isinstance(n, ast.If) and "TYPE_CHECKING" in ast.unparse(n.test):
-            for c in ast.walk(n): tc_nodes.add(id(c))
+            for c in ast.walk(n):
+                tc_nodes.add(id(c))
     for n in ast.walk(tree):
         targets = []
-        if isinstance(n, ast.Import): targets = [a.name for a in n.names]
+        if isinstance(n, ast.Import):
+            targets = [a.name for a in n.names]
         elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
             targets = [n.module] + [f"{n.module}.{a.name}" for a in n.names]
         for t in targets:
             if t in mods and t != m:
                 (typing_only if id(n) in tc_nodes else edges)[m].add(t)
+
+
 # cycles via DFS on runtime edges
 def cycles(g):
     out, stack, on, seen = [], [], set(), set()
+
     def dfs(v):
-        stack.append(v); on.add(v); seen.add(v)
+        stack.append(v)
+        on.add(v)
+        seen.add(v)
         for w in g[v]:
-            if w in on: out.append(stack[stack.index(w):] + [w])
-            elif w not in seen: dfs(w)
-        stack.pop(); on.discard(v)
+            if w in on:
+                out.append(stack[stack.index(w) :] + [w])
+            elif w not in seen:
+                dfs(w)
+        stack.pop()
+        on.discard(v)
+
     for v in g:
-        if v not in seen: dfs(v)
+        if v not in seen:
+            dfs(v)
     return out
+
+
 core = sorted(m for m in mods if m.startswith("rature.core"))
 print("core runtime edges:")
 for m in core:
-    deps = sorted(d.removeprefix("rature.core.") for d in edges[m] if d.startswith("rature.core") and d != "rature.core")
-    if deps: print(f"  {m.removeprefix('rature.core.'):11} -> {', '.join(deps)}")
+    deps = sorted(
+        d.removeprefix("rature.core.")
+        for d in edges[m]
+        if d.startswith("rature.core") and d != "rature.core"
+    )
+    if deps:
+        print(f"  {m.removeprefix('rature.core.'):11} -> {', '.join(deps)}")
 print("runtime cycles:", cycles(edges) or "none")
 both = {m: edges[m] | typing_only[m] for m in mods}
 print("cycles counting TYPE_CHECKING imports:", cycles(both) or "none")
-ui_core = sorted({d for m in mods if m.startswith("rature.ui") for d in edges[m] if d.startswith("rature.core")})
-print("core modules imported at runtime by ui/:", [d.removeprefix("rature.core.") for d in ui_core])
+ui_core = sorted(
+    {
+        d
+        for m in mods
+        if m.startswith("rature.ui")
+        for d in edges[m]
+        if d.startswith("rature.core")
+    }
+)
+print(
+    "core modules imported at runtime by ui/:",
+    [d.removeprefix("rature.core.") for d in ui_core],
+)
 ```
 
 ### `msgids.py` : messages communs au compagnon et au bureau
@@ -1195,18 +1252,30 @@ Lancé sur `companion.py` extrait de la branche par `git show`, contre `ui/appli
 
 ```python
 import ast, sys
+
+
 def ids(path):
     out = set()
     for n in ast.walk(ast.parse(open(path).read())):
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_" and n.args and isinstance(n.args[0], ast.Constant):
+        if (
+            isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Name)
+            and n.func.id == "_"
+            and n.args
+            and isinstance(n.args[0], ast.Constant)
+        ):
             out.add(n.args[0].value)
     return out
+
+
 desk = set().union(*(ids(p) for p in sys.argv[2:]))
 comp = ids(sys.argv[1])
 both = comp & desk
 print(f"companion.py: {len(comp)} messages, {len(both)} identical on the desktop")
-for m in sorted(both): print("  =", m)
-for m in sorted(comp - desk): print("  only companion:", m)
+for m in sorted(both):
+    print("  =", m)
+for m in sorted(comp - desk):
+    print("  only companion:", m)
 ```
 
 ### Autres scripts

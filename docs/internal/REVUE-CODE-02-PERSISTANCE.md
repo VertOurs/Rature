@@ -125,12 +125,12 @@ def test_a_failed_gesture_is_not_retried_by_the_timer(data_dir, monkeypatch):
         mp.setattr(os, "replace", fail(errno.ENOSPC))
         with pytest.raises(OSError):
             app.add("B")
-    for _ in range(12):                 # one minute of polls, disk healthy again
+    for _ in range(12):  # one minute of polls, disk healthy again
         clock.tick(seconds=5)
         app.poll()
     assert app.write_failed
     assert texts(storage.load(data_dir=data_dir)) == ["A"]
-    assert texts(App.open(data_dir, clock=clock)) == ["A"]    # passes: B is lost
+    assert texts(App.open(data_dir, clock=clock)) == ["A"]  # passes: B is lost
 ```
 
 Le test passe : il constate le comportement. Même résultat pour les quatre
@@ -511,14 +511,22 @@ Harnais commun aux tests jetables :
 PARIS = timezone(timedelta(hours=1))
 START = datetime(2026, 12, 7, 9, 0, tzinfo=PARIS)
 
+
 class Clock:
-    def __init__(self): self.now = START
-    def __call__(self): return self.now
-    def tick(self, **kwargs): self.now += timedelta(**kwargs)
+    def __init__(self):
+        self.now = START
+
+    def __call__(self):
+        return self.now
+
+    def tick(self, **kwargs):
+        self.now += timedelta(**kwargs)
+
 
 def fail(code):
     def raiser(*_a, **_k):
         raise OSError(code, os.strerror(code))
+
     return raiser
 ```
 
@@ -549,10 +557,10 @@ def test_a_failed_gesture_write_at_each_step(step, data_dir, monkeypatch):
     app = App.open(data_dir, clock=clock)
     app.add("A")
     with monkeypatch.context() as mp:
-        STEPS[step](mp)           # monkeypatch of os.replace, os.fsync, os.open…
+        STEPS[step](mp)  # monkeypatch of os.replace, os.fsync, os.open…
         with pytest.raises(OSError):
             app.add("B")
-    disk = storage.load(data_dir=data_dir)            # readable at every step
+    disk = storage.load(data_dir=data_dir)  # readable at every step
     clock.tick(seconds=5)
     app.poll()
     reopened = App.open(data_dir, clock=clock)
@@ -585,16 +593,18 @@ Pannes pendant l'écriture des archives (passage du jour en attente) :
 
 ```python
 def test_every_prefix_of_a_real_file_is_refused(data_dir):
-    full = real_v5(data_dir)            # a real file, every kind of entry
+    full = real_v5(data_dir)  # a real file, every kind of entry
     storage.forget_private_copy()
     results = Counter(outcome(data_dir, full[:size]) for size in range(len(full)))
     assert results == {"unreadable": len(full) - 1, "loaded": 1}
 
+
 def test_every_field_with_every_wrong_type(data_dir):
     full = json.loads(real_v5(data_dir))
-    for path in _paths(full):           # every key and index, recursively
+    for path in _paths(full):  # every key and index, recursively
         for value in VALUES:
-            data = copy.deepcopy(full); _set(data, path, value)
+            data = copy.deepcopy(full)
+            _set(data, path, value)
             assert not outcome(data_dir, json.dumps(data).encode()).startswith("CRASH")
 ```
 
@@ -650,6 +660,7 @@ def test_an_unreadable_copy_is_ignored_then_overwritten(data_dir, state_dir):
     assert copy.read_bytes() != damaged
     assert sorted(p.name for p in state_dir.iterdir()) == ["private-copy.json"]
 
+
 def test_a_kill_while_keeping_the_copy_leaves_its_temp_file_for_good(tmp_path):
     # Sub-process: os.replace sends SIGKILL when its target is the copy.
     ...
@@ -680,28 +691,35 @@ def test_save_device_data_with_the_write_refused(damage, data_dir, monkeypatch):
     app.add("kept on this device")
     main = data_dir / "data.json"
     main.unlink() if damage == "missing" else main.write_bytes(b"{half")
-    clock.tick(seconds=31); app.poll()
+    clock.tick(seconds=31)
+    app.poll()
     clock.tick(seconds=31)
     with pytest.raises((DataFileMissingError, DataFileUnreadableError)):
-        app.poll()                       # the message of §3.6
+        app.poll()  # the message of §3.6
     with monkeypatch.context() as mp:
         mp.setattr(storage, "_atomic_write_json", fail(errno.EACCES))
-        app.save_device_data()           # no exception
+        app.save_device_data()  # no exception
         for _ in range(12):
             clock.tick(seconds=5)
-            app.poll()                   # silent: no message any more
+            app.poll()  # silent: no message any more
         with pytest.raises(OSError):
             app.add("after the way out")
     assert app._fingerprint is None
 
-def test_start_empty_with_the_write_refused_keeps_the_private_copy(data_dir, monkeypatch):
-    app = App.open(data_dir, clock=clock); app.add("only here")
+
+def test_start_empty_with_the_write_refused_keeps_the_private_copy(
+    data_dir, monkeypatch
+):
+    app = App.open(data_dir, clock=clock)
+    app.add("only here")
     (data_dir / "data.json").unlink()
     with monkeypatch.context() as mp:
         mp.setattr(storage, "_atomic_write_json", fail(errno.EACCES))
         empty = App.start_empty(data_dir, clock=clock)
     assert empty.write_failed and texts(empty) == []
-    assert [t.text for t in storage.read_private_copy().store.day.tasks] == ["only here"]
+    assert [t.text for t in storage.read_private_copy().store.day.tasks] == [
+        "only here"
+    ]
     with pytest.raises(DataFileMissingError):
         App.open(data_dir, clock=clock)  # next launch: the same message
 ```
@@ -750,16 +768,17 @@ programmation courant, mais ne disent pas laquelle des cinq est arrivée.
 ### A.7 Divers
 
 ```python
-def test_the_first_write_replaces_the_link(tmp_path):      # PE13
+def test_the_first_write_replaces_the_link(tmp_path):  # PE13
     App.open(elsewhere, clock=clock).add("written in the cloud folder")
     (data_dir / "data.json").symlink_to(elsewhere / "data.json")
     App.open(data_dir, clock=clock).add("after the link")
     # is_symlink() False; the target still holds only the first task
 
-def test_lone_surrogate_loads_then_every_write_fails(data_dir):   # PE8
+
+def test_lone_surrogate_loads_then_every_write_fails(data_dir):  # PE8
     text = json.dumps(full).replace('"call"', '"call \\ud83d"')
     (data_dir / "data.json").write_text(text, encoding="utf-8")
     app = App.open(data_dir, clock=clock)
-    with pytest.raises(UnicodeEncodeError):        # a ValueError
+    with pytest.raises(UnicodeEncodeError):  # a ValueError
         app.add("new")
 ```

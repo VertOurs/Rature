@@ -96,7 +96,10 @@ n'est annoncé par aucun état ni nom. Dix constats « à corriger », tous d'ef
 
   ```python
   def press(key):
-      subprocess.Popen(["xdotool", "key", key]); spin(0.15)
+      subprocess.Popen(["xdotool", "key", key])
+      spin(0.15)
+
+
   subprocess.Popen(["xdotool", "search", "--name", "FocusProbe", "windowfocus"])
   for n in range(1, 13):
       press("Tab")
@@ -145,10 +148,18 @@ n'est annoncé par aucun état ni nom. Dix constats « à corriger », tous d'ef
 
   ```python
   def walk(acc, depth=0):
-      print("  " * depth, acc.getRoleName(), repr(acc.name), acc.description,
-            [r.getRelationType() for r in acc.getRelationSet()], acc.getAttributes())
+      print(
+          "  " * depth,
+          acc.getRoleName(),
+          repr(acc.name),
+          acc.description,
+          [r.getRelationType() for r in acc.getRelationSet()],
+          acc.getAttributes(),
+      )
       for i in range(acc.childCount):
           walk(acc.getChildAtIndex(i), depth + 1)
+
+
   for app in pyatspi.Registry.getDesktop(0):
       for win in app:
           if win.name == "A11yProbe":
@@ -267,10 +278,17 @@ n'est annoncé par aucun état ni nom. Dix constats « à corriger », tous d'ef
   Code utile :
 
   ```python
-  locale.bindtextdomain("rature", str(tmp / "locale")); locale.textdomain("rature")
-  win = StatisticsWindow(app=core); win.present()   # après un jour archivé
+  locale.bindtextdomain("rature", str(tmp / "locale"))
+  locale.textdomain("rature")
+  win = StatisticsWindow(app=core)
+  win.present()  # après un jour archivé
+
+
   def right(w):
-      ok, b = w.compute_bounds(win); return round(b.get_x() + b.get_width())
+      ok, b = w.compute_bounds(win)
+      return round(b.get_x() + b.get_width())
+
+
   for header, cell in zip(headers[1:], cells[1:]):
       print(header.get_label(), right(header), right(cell), right(cell) - right(header))
   ```
@@ -387,7 +405,10 @@ n'est annoncé par aucun état ni nom. Dix constats « à corriger », tous d'ef
   def leave():
       win.set_default_size(1111, 777)
       self.activate_action("quit", None) if WAY == "quit" else win.close()
-  GLib.timeout_add(1000, leave); app.run([])
+
+
+  GLib.timeout_add(1000, leave)
+  app.run([])
   print(Gio.Settings.new(APP_ID).get_int("window-width"))
   ```
 

@@ -65,11 +65,14 @@ relecture), `test_x_real_click.py` (x0 à x4, vrais clics),
 (z1, vraies touches). Harnais commun des fiches :
 
 ```python
-def _other(app):            # un autre appareil sur le même fichier
+def _other(app):  # un autre appareil sur le même fichier
     return App.open(app.data_dir, clock=app.clock)
 
-def _tick(window):          # la minuterie de 5 s, appelée à la main
-    window._on_reread_tick(); process_events()
+
+def _tick(window):  # la minuterie de 5 s, appelée à la main
+    window._on_reread_tick()
+    process_events()
+
 
 def _rows(window):
     return list(list_helpers.rows(window.day_view.active_list))
@@ -156,17 +159,26 @@ tâche ou pas du tout.
 def test_x4_aimed_at_b_after_a_tick(window, app, nudge):
     for text in ("A", "B", "C"):
         type_into(window.day_view.entry, text)
-    rows = _rows(window); wait_for_layout(rows[1])
+    rows = _rows(window)
+    wait_for_layout(rows[1])
     x, y = _screen_point(window, rows[1].strike_button)
-    _xdo("mousemove", "--sync", str(x), str(y)); _spin(0.2)
+    _xdo("mousemove", "--sync", str(x), str(y))
+    _spin(0.2)
     other = _other(app)
     other.delete(next(t.id for t in other.session.day.tasks if t.text == "A"))
-    window._on_reread_tick(); _spin(0.4)
+    window._on_reread_tick()
+    _spin(0.4)
     if nudge:
-        _xdo("mousemove", "--sync", str(x + nudge), str(y)); _spin(0.2)
-    _xdo("mousedown", "1"); _spin(0.15); _xdo("mouseup", "1"); _spin(0.3)
-    print(f"nudge={nudge}: aimed at B, struck:",
-          [t.text for t in app.session.day.tasks if t.done])
+        _xdo("mousemove", "--sync", str(x + nudge), str(y))
+        _spin(0.2)
+    _xdo("mousedown", "1")
+    _spin(0.15)
+    _xdo("mouseup", "1")
+    _spin(0.3)
+    print(
+        f"nudge={nudge}: aimed at B, struck:",
+        [t.text for t in app.session.day.tasks if t.done],
+    )
 ```
 
 ```text
@@ -278,9 +290,12 @@ locale lisible ») prescrit ce chemin et ce texte : non relu ici
 trancher dans la spec. Relevé en **bloquant**.
 
 ```python
-shutil.rmtree(folder); _tick(window)               # message dès la 1re minuterie
-msg.press("Choose a Folder…"); FakeFileDialog.shown[-1].pick(empty)
-assert offer.get_heading() == "Start from an empty day?"; offer.press("Start Empty")
+shutil.rmtree(folder)
+_tick(window)  # message dès la 1re minuterie
+msg.press("Choose a Folder…")
+FakeFileDialog.shown[-1].pick(empty)
+assert offer.get_heading() == "Start from an empty day?"
+offer.press("Start Empty")
 dump = json.dumps(data) + json.dumps(copy_after)  # data.json neuf + copie privée
 assert "only on this device" not in dump and "reserve item" not in dump
 ```
@@ -557,12 +572,17 @@ def test_x1_a_real_click_during_a_rename_on_a_changed_file_is_lost(window, app):
         type_into(window.day_view.entry, text)
     row_a, row_b = _rows(window)
     x, y = _screen_point(window, row_b.strike_button)
-    row_a.rename_button.emit("clicked"); process_events()
+    row_a.rename_button.emit("clicked")
+    process_events()
     row_a.rename_entry.set_text("A renamed")
     _other(app).add("from the other device")
-    window._on_reread_tick()                       # skipped: rename open
-    _xdo("mousemove", "--sync", str(x), str(y)); _spin(0.2)
-    _xdo("mousedown", "1"); _spin(0.15); _xdo("mouseup", "1"); _spin(0.3)
+    window._on_reread_tick()  # skipped: rename open
+    _xdo("mousemove", "--sync", str(x), str(y))
+    _spin(0.2)
+    _xdo("mousedown", "1")
+    _spin(0.15)
+    _xdo("mouseup", "1")
+    _spin(0.3)
 ```
 
 ```text
@@ -873,12 +893,13 @@ Cœur du test jetable (p2 à p4) :
 
 ```python
 app = App.open(folder, clock=clock)
-med, worst = _ms(app.poll, 200)                     # tick, fichier inchangé
-for _ in range(15):                                 # tick, fichier changé
+med, worst = _ms(app.poll, 200)  # tick, fichier inchangé
+for _ in range(15):  # tick, fichier changé
     App.open(folder, clock=clock).add("other device")
     now[0] += timedelta(seconds=1)
     t0 = time.perf_counter()
-    window._on_reread_tick(); process_events()
+    window._on_reread_tick()
+    process_events()
     ticks.append((time.perf_counter() - t0) * 1000)
 med, worst = _ms(lambda: (window._refresh_all(), process_events()), 20)
 ```

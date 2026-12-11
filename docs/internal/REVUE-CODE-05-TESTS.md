@@ -456,14 +456,24 @@ def test_s1_s2_save_syncs_the_file_before_the_rename_and_the_folder_after(
     storage.save(Store(day=Day(date=MONDAY)), data_dir=data_dir)
     main = str(data_dir / "data.json")
     kinds = [
-        (kind, "tmp" if path.endswith(".tmp") else "dir" if path == str(data_dir)
-         else "main" if path == main else path)
+        (
+            kind,
+            "tmp"
+            if path.endswith(".tmp")
+            else "dir"
+            if path == str(data_dir)
+            else "main"
+            if path == main
+            else path,
+        )
         for kind, path in events
     ]
     assert kinds == [("fsync", "tmp"), ("replace", "main"), ("fsync", "dir")]
 
 
-def test_env_a_test_without_data_dir_reaches_the_real_data_folder(tmp_path: Path) -> None:
+def test_env_a_test_without_data_dir_reaches_the_real_data_folder(
+    tmp_path: Path,
+) -> None:
     assert storage.main_file_path().is_relative_to(tmp_path.parents[2]), (
         storage.main_file_path()
     )
