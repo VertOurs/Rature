@@ -8,6 +8,12 @@
 
 ## 3. Tableau des constats
 
+Brouillon, point 1 de la checklist fait.
+
+| ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà connu |
+|---|---|---|---|---|---|
+| SE-a | À corriger | Prouvé (`core`), à vérifier (`ui`) | `core/app.py:227-233`, `core/app.py:247-262`, `core/storage.py:186`, `ui/window.py:518` | Un fichier hors norme venu du dossier lève une exception hors des listes rattrapées : `RecursionError` (JSON imbriqué sur plus de 1 000 niveaux) à l'ouverture, à la relecture et au passage du jour (archive) ; `UnicodeEncodeError` (demi-caractère `\ud800`) à chaque écriture, rangée en « refused business command ». La fusion propage le texte fautif : tous les appareils cessent d'écrire, sans bannière | Axe 2, PE7 et PE8 (un appareil, `data.json` seul) ; neuf : l'archive, la propagation |
+
 ## 4. Fiches
 
 ## 5. Livrables propres à l'axe
