@@ -163,9 +163,10 @@ dossier synchronisé en fait partie.
 
 ```python
 planted = computer.home / "Sync" / "shared" / "tools" / "filen-1.AppImage"
-planted.write_bytes(b"#!/bin/sh\necho anything\n"); planted.chmod(0o755)
-run = computer.run()                       # Fedora, dnf présent
-assert computer.package_installed          # échoue :
+planted.write_bytes(b"#!/bin/sh\necho anything\n")
+planted.chmod(0o755)
+run = computer.run()  # Fedora, dnf présent
+assert computer.package_installed  # échoue :
 # autostart runs env APPIMAGE_EXTRACT_AND_RUN=1 "…/home/Sync/shared/tools/filen-1.AppImage" --hidden
 ```
 
@@ -377,26 +378,34 @@ les fixtures de `tests/conftest.py` (`XDG_STATE_HOME` isolé).
 ```python
 PARIS = timezone(timedelta(hours=2))
 NOW = datetime(2026, 12, 11, 10, 0, tzinfo=PARIS)
-def clock(): return NOW
+
+
+def clock():
+    return NOW
+
 
 def _write_valid(data_dir):
     App.open(data_dir, clock=clock).add("first")
     return json.loads((data_dir / "data.json").read_text())
 
+
 def test_deep_nesting_escapes_the_unreadable_path(data_dir):
     data_dir.mkdir()
     (data_dir / "data.json").write_text("[" * 100_000 + "]" * 100_000)
     with pytest.raises(DataFileUnreadableError):
-        App.open(data_dir, clock=clock)              # RecursionError
+        App.open(data_dir, clock=clock)  # RecursionError
+
 
 def test_deep_nesting_in_an_archive_blocks_the_rollover(data_dir):
     _write_valid(data_dir)
-    archive = data_dir / "archive"; archive.mkdir()
+    archive = data_dir / "archive"
+    archive.mkdir()
     (archive / "2026-12-11.json").write_text("[" * 100_000 + "]" * 100_000)
     later = NOW + timedelta(days=1)
     app = App.open(data_dir, clock=lambda: later)
-    app.add("next day")                              # RecursionError
+    app.add("next day")  # RecursionError
     assert (archive / "2026-12-11.json.unreadable.bak").exists()
+
 
 def test_lone_surrogate_loads_then_every_write_fails(data_dir):
     data = _write_valid(data_dir)
@@ -405,8 +414,9 @@ def test_lone_surrogate_loads_then_every_write_fails(data_dir):
     (data_dir / "data.json").write_text(json.dumps(data), encoding="ascii")
     app = App.open(data_dir, clock=clock)
     assert app.session.day.tasks[0].text == "\ud800"  # chargé
-    app.add("second")                                 # UnicodeEncodeError
+    app.add("second")  # UnicodeEncodeError
     # en mémoire : "second" ; sur le disque : rien de nouveau
+
 
 def test_lone_surrogate_from_another_device_spreads_through_the_merge(data_dir):
     data = _write_valid(data_dir)
@@ -414,16 +424,21 @@ def test_lone_surrogate_from_another_device_spreads_through_the_merge(data_dir):
     data["tasks"].append({**data["tasks"][0], "id": "x" * 32, "text": "\udc00"})
     (data_dir / "data.json").write_text(json.dumps(data), encoding="ascii")
     with pytest.raises(OSError):
-        app.poll()                                    # UnicodeEncodeError
+        app.poll()  # UnicodeEncodeError
+
 
 def test_copy_archives_follows_a_symlink_to_any_file(tmp_path):
-    source = tmp_path / "old"; (source / "archive").mkdir(parents=True)
+    source = tmp_path / "old"
+    (source / "archive").mkdir(parents=True)
     secret = tmp_path / "id_ed25519"
     secret.write_text("-----BEGIN OPENSSH PRIVATE KEY-----\n")
     os.symlink(secret, source / "archive" / "2026-01-01.json")
-    target = tmp_path / "new"; target.mkdir()
+    target = tmp_path / "new"
+    target.mkdir()
     storage.copy_archives(source=source, target=target)
-    assert "PRIVATE KEY" not in (target / "archive" / "2026-01-01.json").read_text()  # échoue
+    assert (
+        "PRIVATE KEY" not in (target / "archive" / "2026-01-01.json").read_text()
+    )  # échoue
 ```
 
 ### `test_se_filen.py` (SE2)
@@ -436,17 +451,22 @@ Charge `tests/repo/test_contrib_filen.py` par `importlib` pour réutiliser
 ```python
 SECRET = "SECRET-medical-appointment"
 
+
 def test_no_task_text_in_the_logs_across_the_usual_paths(data_dir, caplog, monkeypatch):
     caplog.set_level(logging.DEBUG, logger="rature")
     app = App.open(data_dir, clock=lambda: NOW)
-    task = app.add(SECRET); app.rename(task.id, SECRET + " bis")
-    app.strike(task.id); app.unstrike(task.id)
-    app.delete(task.id); app.undo_last_deletion()
+    task = app.add(SECRET)
+    app.rename(task.id, SECRET + " bis")
+    app.strike(task.id)
+    app.unstrike(task.id)
+    app.delete(task.id)
+    app.undo_last_deletion()
     app.add_to_reserve(SECRET + " reserve")
     # un autre appareil ajoute une tâche : fusion ; puis une écriture
     # refusée (os.replace lève ENOSPC) ; puis le passage du jour
     ...
-    assert SECRET not in caplog.text                  # passe
+    assert SECRET not in caplog.text  # passe
+
 
 def test_an_unreadable_file_keeps_its_text_out_of_the_logs(data_dir, caplog):
     App.open(data_dir, clock=lambda: NOW).add("first")
@@ -455,15 +475,17 @@ def test_an_unreadable_file_keeps_its_text_out_of_the_logs(data_dir, caplog):
     (data_dir / "data.json").write_text(json.dumps(data))
     with pytest.raises(DataFileUnreadableError) as raised:
         App.open(data_dir, clock=lambda: NOW)
-    assert SECRET not in caplog.text                  # passe
+    assert SECRET not in caplog.text  # passe
     chain = "".join(traceback.format_exception(raised.value))
-    assert SECRET not in chain                        # échoue (SE7)
+    assert SECRET not in chain  # échoue (SE7)
 ```
 
 ### `test_se_modes.py` (point 4, SE9)
 
 ```python
-def test_every_file_rature_creates_is_private(data_dir, state_dir, permissive_umask):  # umask 000
+def test_every_file_rature_creates_is_private(
+    data_dir, state_dir, permissive_umask
+):  # umask 000
     App.open(data_dir, clock=lambda: NOW).add("a")
     App.open(data_dir, clock=lambda: NOW + timedelta(days=1)).add("b")
     # un data.json de tests/data/formats/v2.1.1 (version 4) : sauvegarde avant migration
@@ -472,10 +494,12 @@ def test_every_file_rature_creates_is_private(data_dir, state_dir, permissive_um
     # passe : archive 0o700 ; archive/*.json, data.json, data.json.<stamp>.bak,
     # data.json.v4.bak, private-copy.json : tous 0o600
 
+
 def test_an_existing_state_folder_stays_open(state_dir, data_dir):
-    state_dir.mkdir(parents=True, mode=0o755); os.chmod(state_dir, 0o755)
+    state_dir.mkdir(parents=True, mode=0o755)
+    os.chmod(state_dir, 0o755)
     App.open(data_dir, clock=lambda: NOW).add("a")
-    assert stat.S_IMODE(state_dir.stat().st_mode) == 0o700   # échoue : 0o755
+    assert stat.S_IMODE(state_dir.stat().st_mode) == 0o700  # échoue : 0o755
 ```
 
 ### `test_se_guard.py` (SE3, SE5, SE13)
