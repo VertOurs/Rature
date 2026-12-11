@@ -540,12 +540,16 @@ Script jetable `imports.py` (module `ast`, annexe B), imports à
 l'exécution, `TYPE_CHECKING` à part :
 
 ```text
-validation  <-  models  <-  recurrence  <-  session  <-  storage  <-  merge  <-  app
-                  ^            (models)       ^            ^           ^
-                  +-- stats                   |            |           |
-migrations  <-------------------------------- storage      |           |
-dates  <-  export                                          +-- merge --+
-app -> export, merge, migrations, models, recurrence, search, session, stats, storage
+couche 0  validation, migrations, dates, search      (aucun import de core)
+couche 1  models      -> validation
+couche 2  recurrence  -> models
+          stats       -> models
+          export      -> dates
+couche 3  session     -> models, recurrence, validation
+couche 4  storage     -> migrations, models, session, validation
+couche 5  merge       -> models, session, storage
+couche 6  app         -> export, merge, migrations, models, recurrence,
+                         search, session, stats, storage
 ```
 
 - **Aucun cycle**, ni à l'exécution ni en comptant les imports de
@@ -601,3 +605,64 @@ Les renvois à l'ADR 0011 depuis `main` (`STATE.md`, `ROADMAP.md`,
 `ADR 0010`) annoncent un document à venir, sans lien : l'ADR existe sur
 la branche Android (`docs/adr/0011-android-companion.md`). Pas un lien
 mort au sens de la règle 11.
+
+## 6. Points forts à ne pas casser
+
+- **La séparation `core` et `ui` tient, et elle paie.** Aucun `gi` dans
+  `core/`, gardé par un test ; le compagnon Android reprend `core/` tel
+  quel (`android/stage.py`) et fait tourner la même fusion. C'est ce qui
+  rend le chemin A possible avec un seul code pour les deux appareils.
+- **Aucun cycle d'imports**, des couches qui vont du pur vers l'impur, et
+  une seule horloge lue dans tout le dépôt (`app._default_clock`) : tout le
+  reste reçoit `now` en paramètre.
+- **Peu de complexité** : une seule alerte C901 dans tout `src/`, aucune
+  dans `core/`. Aucun paramètre inutilisé.
+- **Des tests qui permettent de découper** : 322 tests passent par l'API
+  publique de `App` et de `storage` sur de vrais dossiers, un seul touche un
+  attribut privé. Couverture 100 %, mypy vert.
+- **`session.py` et `merge.py` purs et identiques sur les deux branches** :
+  le chemin A n'a pas à y toucher.
+- **Chaque règle cite sa source** (section de la spec, ADR) dans le code :
+  on retrouve pourquoi une ligne existe.
+
+## 7. Questions pour VertOurs
+
+1. Ordre des travaux : les correctifs SY2/C6 et SY4/C5 d'abord, puis la
+   remontée du cœur Android (D1) rebasée sur eux, ou l'inverse ? Les deux
+   touchent `open`, `start_empty` et `_load`. Mon avis : correctifs
+   d'abord, puisqu'ils sont en cours.
+2. Correctif SY4/C5 : la patience décidée par `core` et le nouvel essai
+   programmé par chaque face (recommandé, AR4), ou une attente dans `core`
+   (fenêtre figée jusqu'à 30 s) ?
+3. Archives dans le chemin A : locales à chaque appareil (l'interface
+   `Remote` reste à trois opérations sur un fichier), ou envoyées aussi
+   (interface par fichier, plus large) ? Lié à l'issue #242 et à la
+   question Q5 de l'axe 0.
+4. Le parcours « rejoindre un dossier » (§3.17) reste-t-il après le chemin
+   A, pour Syncthing ou Filen, ou disparaît-il ? Cela décide si D3 suffit
+   ou si `join` s'efface.
+5. Jeton pCloud sur le bureau : fichier `0o600` dans le dossier d'état
+   (simple, dans `core`), ou trousseau GNOME (dans `ui/`, par `gi`) ?
+6. Des chaînes traduites dans `core/outcomes.py` (comme `core/dates.py`
+   aujourd'hui) : acceptable ?
+7. Le compagnon importe `LockedError` depuis `session` et `main_file_path`
+   depuis `storage` : lui appliquer la règle « `rature.core.app`
+   seulement » de `ui/` ?
+
+## 8. Vu en passant, hors de cet axe
+
+- Axe 3 : `App.open` tourne sur la boucle GTK au lancement
+  (`application.py:81`). Sur `~/pCloudDrive` lent, la fenêtre tarde
+  d'autant (probable, non mesuré).
+- Axe 3 : issue #248 (champ de saisie qui garde le texte après un échec
+  d'écriture) est le symptôme visible de AR6.
+- Axe 5 : aucun test ne fait tourner `App` avec une source lente, ni ne
+  vérifie que les faces restent réactives ; les tests du compagnon ne sont
+  pas dans la CI (déjà dans `CADRAGE-REVUE.md`).
+- Axe 1 : un seul nom de sauvegarde avant migration par dossier
+  (`data.json.v4.bak`) ; une seconde source d'octets version 4 n'est pas
+  sauvegardée (test `a4`). Sans conséquence avec un seul fichier par
+  dossier.
+- Axe 0 : dans le chemin A, le dossier local devient privé à l'appli :
+  SY9 et C4 (fichiers temporaires vus par les autres appareils) tombent
+  d'eux-mêmes.
