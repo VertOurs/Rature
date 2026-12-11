@@ -4,10 +4,14 @@
 
 Gtk.AlertDialog stays real for everything it is told, only its answer is
 played here: choose() opens a window on the display that a test cannot click
-through broadway.
+through broadway. The 30 seconds a missing or unreadable file is waited
+for (docs/adr/0010) are played too: the clock is the test's, and so is the
+moment the retry timer fires.
 """
 
 from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +26,7 @@ from ui_helpers import (
 )
 
 from rature.core import storage
-from rature.core.app import App
+from rature.core.app import App, Opening
 from rature.ui import APP_ID
 from rature.ui.application import RatureApplication
 
@@ -34,10 +38,30 @@ class _Startup:
         self.holds = 0
         self.releases = 0
         self.quits = 0
+        self.now = datetime.now().astimezone()
+        # What the retry timer would run, at most one at a time.
+        self.retries: list[Callable[[], object]] = []
 
     @property
     def dialog(self) -> FakeAlertDialog:
         return FakeAlertDialog.shown[-1]
+
+    def retry(self, *, after: int) -> None:
+        """The retry timer fires, ``after`` seconds later by the clock."""
+        self.now += timedelta(seconds=after)
+        (attempt,) = self.retries
+        self.retries.clear()
+        self.application._settle(attempt)
+
+    def launch(self) -> None:
+        """Activate on a file that does not load, and wait the 30 seconds."""
+        self.application.do_activate()
+        self.retry(after=30)
+
+    def try_again(self) -> None:
+        """Try Again on a file that still does not load, 30 seconds again."""
+        self.dialog.press("Try Again")
+        self.retry(after=30)
 
     def message(self) -> str:
         return self.dialog.get_message()
@@ -67,6 +91,10 @@ def startup(
     monkeypatch.setattr(application, "hold", count("holds"))
     monkeypatch.setattr(application, "release", count("releases"))
     monkeypatch.setattr(application, "quit", count("quits"))
+    monkeypatch.setattr(application, "_settle_later", state.retries.append)
+    monkeypatch.setattr(
+        "rature.ui.application.Opening", partial(Opening, clock=lambda: state.now)
+    )
     application._app = None
     application._held_for_dialogs = False
     yield state
@@ -96,12 +124,12 @@ def test_a_first_launch_opens_the_window_and_creates_nothing(startup: _Startup) 
 def test_the_unreadable_file_path_through_every_button(startup: _Startup) -> None:
     path = _unreadable(startup)
 
-    startup.application.do_activate()
+    startup.launch()
     assert startup.message() == "The data file cannot be read."
     assert str(path) in startup.dialog.get_detail()
 
-    startup.dialog.press("Try Again")
-    startup.dialog.press("Try Again")
+    startup.try_again()
+    startup.try_again()
     assert startup.message() == "The data file cannot be read."
 
     startup.dialog.press("Set Aside and Start Empty")
@@ -130,12 +158,12 @@ def test_the_unreadable_file_path_through_every_button(startup: _Startup) -> Non
 def test_the_missing_file_path_through_every_button(startup: _Startup) -> None:
     startup.folder.mkdir()
 
-    startup.application.do_activate()
+    startup.launch()
     assert startup.message() == "The data file is missing."
     assert str(startup.folder) in startup.dialog.get_detail()
 
-    startup.dialog.press("Try Again")
-    startup.dialog.press("Try Again")
+    startup.try_again()
+    startup.try_again()
     startup.dialog.press("Start Empty")
     assert startup.message() == "Start from an empty day?"
     startup.dialog.press("Cancel")
@@ -152,7 +180,7 @@ def test_the_missing_file_path_through_every_button(startup: _Startup) -> None:
 
 def test_try_again_finds_a_file_delivered_in_the_meantime(startup: _Startup) -> None:
     path = _unreadable(startup)
-    startup.application.do_activate()
+    startup.launch()
 
     App.open(startup.folder.parent / "elsewhere").add("delivered")
     delivered = (startup.folder.parent / "elsewhere" / "data.json").read_bytes()
@@ -164,12 +192,72 @@ def test_try_again_finds_a_file_delivered_in_the_meantime(startup: _Startup) -> 
     assert path.read_bytes() == delivered
 
 
+@pytest.mark.parametrize("missing", [True, False])
+def test_a_file_that_does_not_load_is_given_thirty_seconds(
+    startup: _Startup, *, missing: bool
+) -> None:
+    # docs/adr/0010, "Automatic re-read": the same wait as while running.
+    if missing:
+        startup.folder.mkdir()
+    else:
+        _unreadable(startup)
+
+    startup.application.do_activate()
+    startup.retry(after=29)
+
+    assert FakeAlertDialog.shown == []
+    assert startup.windows() == []
+    assert (startup.holds, startup.releases, startup.quits) == (1, 0, 0)
+
+    startup.retry(after=1)
+
+    assert startup.message() == (
+        "The data file is missing." if missing else "The data file cannot be read."
+    )
+    assert startup.retries == []
+    assert startup.holds == 1
+
+
+def test_a_file_delivered_while_startup_waits_opens_the_window(
+    startup: _Startup,
+) -> None:
+    path = _unreadable(startup)
+    startup.application.do_activate()
+    App.open(startup.folder.parent / "elsewhere").add("delivered")
+    delivered = (startup.folder.parent / "elsewhere" / "data.json").read_bytes()
+    path.write_bytes(delivered)
+
+    startup.retry(after=1)
+
+    assert FakeAlertDialog.shown == []
+    assert len(startup.windows()) == 1
+    assert (startup.holds, startup.releases) == (1, 1)
+    assert startup.retries == []
+    assert path.read_bytes() == delivered
+
+
+def test_try_again_waits_thirty_seconds_again(startup: _Startup) -> None:
+    startup.folder.mkdir()
+    startup.launch()
+    first = startup.dialog
+
+    startup.dialog.press("Try Again")
+    startup.retry(after=29)
+    assert startup.dialog is first
+
+    startup.retry(after=1)
+
+    assert startup.dialog is not first
+    assert startup.message() == "The data file is missing."
+    assert list(startup.folder.iterdir()) == []
+
+
 @pytest.mark.parametrize("leave", ["press", "dismiss"])
 def test_leaving_the_message_quits_without_writing(
     startup: _Startup, leave: str
 ) -> None:
     path = _unreadable(startup)
-    startup.application.do_activate()
+    startup.launch()
 
     if leave == "press":
         startup.dialog.press("Quit")
@@ -183,7 +271,7 @@ def test_leaving_the_message_quits_without_writing(
 
 def test_dismissing_the_confirmation_is_a_cancel(startup: _Startup) -> None:
     _unreadable(startup)
-    startup.application.do_activate()
+    startup.launch()
     startup.dialog.press("Set Aside and Start Empty")
 
     startup.dialog.dismiss()
@@ -197,7 +285,13 @@ def test_a_second_activation_does_not_start_a_second_loop(startup: _Startup) -> 
     startup.application.do_activate()
     startup.application.do_activate()
 
+    # While the file is waited for, then while the message is up.
+    assert len(startup.retries) == 1
+    startup.retry(after=30)
+    startup.application.do_activate()
+
     assert len(FakeAlertDialog.shown) == 1
+    assert startup.retries == []
     assert startup.holds == 1
 
 
@@ -211,7 +305,7 @@ def test_a_refused_set_aside_alerts_then_quits(
         raise PermissionError("no access")
 
     monkeypatch.setattr(storage, "set_aside", refuse)
-    startup.application.do_activate()
+    startup.launch()
     startup.dialog.press("Set Aside and Start Empty")
     startup.dialog.press("Start Empty")
 
@@ -232,7 +326,7 @@ def test_a_failed_write_of_the_empty_day_opens_the_window_with_the_banner(
         raise OSError("disk full")
 
     monkeypatch.setattr(storage, "save", refuse)
-    startup.application.do_activate()
+    startup.launch()
     startup.dialog.press("Start Empty")
     startup.dialog.press("Start Empty")
     process_events()
@@ -296,7 +390,7 @@ def test_an_empty_chosen_folder_is_a_missing_file(
 ) -> None:
     chosen_folder.mkdir(parents=True)
 
-    startup.application.do_activate()
+    startup.launch()
 
     assert startup.message() == "The data file is missing."
     assert str(chosen_folder) in startup.dialog.get_detail()

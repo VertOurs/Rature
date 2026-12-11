@@ -18,6 +18,7 @@ from rature.core import storage
 from rature.core.app import (
     App,
     DataFileMissingError,
+    DataFileNotReadyError,
     DataFileUnreadableError,
     GestureRefusedError,
 )
@@ -311,9 +312,10 @@ def test_a_file_that_vanished_stops_the_gesture_unwritten(data_dir: Path) -> Non
     laptop.add("from the laptop")
     (data_dir / "data.json").unlink()
 
-    with pytest.raises(DataFileMissingError):
+    with pytest.raises(DataFileNotReadyError) as stopped:
         laptop.add("never written")
 
+    assert isinstance(stopped.value.__cause__, DataFileMissingError)
     assert not (data_dir / "data.json").exists()
 
 
@@ -324,9 +326,10 @@ def test_a_file_that_no_longer_loads_stops_the_gesture_unwritten(
     laptop.add("from the laptop")
     (data_dir / "data.json").write_text("not json")
 
-    with pytest.raises(DataFileUnreadableError):
+    with pytest.raises(DataFileNotReadyError) as stopped:
         laptop.add("never written")
 
+    assert isinstance(stopped.value.__cause__, DataFileUnreadableError)
     assert (data_dir / "data.json").read_text() == "not json"
 
 
@@ -345,10 +348,12 @@ def test_an_unreadable_file_stops_every_read_until_set_aside(data_dir: Path) -> 
     path.write_text("half delivered")
 
     for _ in range(2):
-        with pytest.raises(DataFileUnreadableError):
+        with pytest.raises(DataFileNotReadyError):
             laptop.add("never written")
-    with pytest.raises(DataFileUnreadableError):
+    with pytest.raises(DataFileNotReadyError):
         laptop.try_again()
+    with pytest.raises(DataFileUnreadableError):
+        laptop.catch_up()
     assert path.read_text() == "half delivered"
 
     laptop.save_device_data()

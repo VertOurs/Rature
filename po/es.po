@@ -899,6 +899,10 @@ msgstr "Deshacer el tachado"
 msgid "Strike through"
 msgstr "Tachar"
 
+#: src/rature/ui/window.py:507
+msgid "The data file is not ready yet. Try again in a moment."
+msgstr "El archivo de datos aún no está listo. Inténtelo de nuevo en un momento."
+
 #: src/rature/ui/window.py:446
 msgid "This task changed on another device."
 msgstr "Esta tarea cambió en otro dispositivo."

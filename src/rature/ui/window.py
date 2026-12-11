@@ -17,6 +17,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 from rature.core.app import (  # noqa: E402
     App,
     DataFileMissingError,
+    DataFileNotReadyError,
     DataFileUnreadableError,
     DataFolderUnreachableError,
     FolderChangedError,
@@ -265,8 +266,10 @@ class RatureWindow(Adw.ApplicationWindow):
         self._perform(self._catch_up, clear_banner_on_success=False)
 
     def _catch_up(self) -> None:
+        # docs/adr/0010, "Automatic re-read": the timer's read, with the
+        # same 30 seconds for a file still arriving.
         try:
-            self.app.catch_up()
+            self.app.poll()
         except OSError:
             # No gesture was lost, so the write-failure banner would be wrong.
             # The next gesture meets the same error and shows it.
@@ -310,8 +313,7 @@ class RatureWindow(Adw.ApplicationWindow):
         # docs/adr/0010, "Automatic re-read": as on return of focus, but
         # never under an open menu or rename, nor during a drag, which a
         # rebuild would cut short, nor behind a message of §3.6, which
-        # reads again on its own terms. The next tick reads, with the 30
-        # seconds of App.poll that a catch-up on closing would not have.
+        # reads again on its own terms. The next tick reads.
         if self._left_application():
             self._reread_id = 0
             return GLib.SOURCE_REMOVE
@@ -496,6 +498,17 @@ class RatureWindow(Adw.ApplicationWindow):
             # SPECIFICATION.md §3.6: the gesture stays unwritten.
             self.get_application().report_read_failure(self, error)
             success = False
+        except DataFileNotReadyError:
+            # docs/adr/0010, "Automatic re-read": the file may still be
+            # arriving, so no message for 30 seconds. The gesture stays
+            # unwritten, and a row may show a rename that was never made.
+            self.toast_overlay.add_toast(
+                Adw.Toast.new(
+                    _("The data file is not ready yet. Try again in a moment.")
+                )
+            )
+            self._refresh_soon()
+            success = False
         except GestureRefusedError:
             # SPECIFICATION.md §3.17: expected, so caught before the bugs.
             self.toast_overlay.add_toast(
@@ -536,11 +549,12 @@ class RatureWindow(Adw.ApplicationWindow):
         self._update_banner()
         return success
 
-    def data_recovered(self) -> None:
-        """The read failure's message closed on readable or rewritten data.
+    def read_failure_closed(self) -> None:
+        """The read failure's message closed, with nothing left to ask.
 
-        Rebuilds even on an unchanged file: a row may still show a rename
-        that was never written.
+        On readable or rewritten data, or on Try Again while the file is
+        waited for again (docs/adr/0010). Rebuilds even on an unchanged
+        file: a row may still show a rename that was never written.
         """
         self._write_failure_active = self.app.write_failed
         self._perform(lambda: None, clear_banner_on_success=False)

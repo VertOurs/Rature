@@ -18,7 +18,7 @@ import pytest
 from rature.core import storage
 from rature.core.app import (
     App,
-    DataFileUnreadableError,
+    DataFileNotReadyError,
     DataFolderUnreachableError,
     FolderChangedError,
     JoinOutcome,
@@ -421,7 +421,8 @@ def test_a_failed_read_of_the_previous_folder_writes_nothing(
     app = App.open(local, clock=_on(MONDAY))
     (local / "data.json").write_text("{not json")
 
-    with pytest.raises(DataFileUnreadableError):
+    # Like a gesture: the file may still be arriving (docs/adr/0010).
+    with pytest.raises(DataFileNotReadyError):
         _join(app, folder)
 
     assert _listing(folder) == set()

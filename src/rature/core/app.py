@@ -45,8 +45,10 @@ _logger = logging.getLogger(__name__)
 # future a time can be before the technical log notes it.
 _CLOCK_TOLERANCE = timedelta(minutes=5)
 
-# docs/adr/0010, "Automatic re-read": how long the timer keeps quiet about
-# a file it cannot read, the time for the sync tool to finish writing it.
+# docs/adr/0010, "Automatic re-read": how long every read waits for a file
+# that is missing or does not load, the time for the sync tool to finish
+# writing it. One constant for startup, the timer, the return of focus, a
+# gesture and Try Again.
 _QUIET_READ_FAILURE = timedelta(seconds=30)
 
 
@@ -73,6 +75,16 @@ class DataFileMissingError(Exception):
 
 class DataFileUnreadableError(Exception):
     """data.json exists but does not load: it may still be arriving (§3.6)."""
+
+
+class DataFileNotReadyError(Exception):
+    """data.json has been missing or unreadable for less than 30 seconds.
+
+    It may still be arriving (docs/adr/0010, "Automatic re-read"): nothing
+    was written, no message is due yet, and the read is to be made again.
+    Its cause is the DataFileMissingError or DataFileUnreadableError that
+    the same read raises once the 30 seconds are over.
+    """
 
 
 class DataFolderUnreachableError(Exception):
@@ -263,6 +275,27 @@ def _check_reachable(data_dir: Path) -> None:
         raise DataFolderUnreachableError(data_dir) from error
 
 
+class _Patience:
+    """The 30 seconds a missing or unreadable data.json is waited for.
+
+    docs/adr/0010, "Automatic re-read": they count from the first read that
+    failed, by this device's clock, and start again after a read that
+    succeeds or when the user asks to try again.
+    """
+
+    def __init__(self) -> None:
+        self._failing_since: datetime | None = None
+
+    def start_again(self) -> None:
+        self._failing_since = None
+
+    def lasts(self, now: datetime) -> bool:
+        """Whether a read that just failed, at now, is still waited for."""
+        if self._failing_since is None:
+            self._failing_since = now
+        return now - self._failing_since < _QUIET_READ_FAILURE
+
+
 class App:
     """Coordinates a Session with storage, behind a single injectable clock.
 
@@ -302,8 +335,8 @@ class App:
         # The failed write was a merge's, outside a gesture: the next read
         # tries it again (docs/adr/0010, "When the merge writes").
         self._merge_unsaved = False
-        # The automatic re-read first found the file unreadable or missing.
-        self._read_failing_since: datetime | None = None
+        # How long a re-read has found the file unreadable or missing.
+        self._patience = _Patience()
         # Fresh data was merged into memory since take_reloaded last ran.
         self._reloaded = False
         # Identifiers of this device's deletions since launch, most recent
@@ -666,10 +699,10 @@ class App:
         the caller (§3.1, §3.6).
 
         A read that succeeds, whoever asked for it, starts the 30 seconds
-        of poll again.
+        again that poll, a gesture and Try Again wait for a file.
         """
         changed = self._read_again()
-        self._read_failing_since = None
+        self._patience.start_again()
         return changed
 
     def _read_again(self) -> bool:
@@ -819,7 +852,7 @@ class App:
         a later write stops the join there and goes up; nothing before it is
         undone.
         """
-        self.try_again()
+        self._read_before_writing()
         try:
             preview, contents = self._preview(shown.folder, shown.examined_at)
         except JoinRefusedError as refused:
@@ -895,46 +928,61 @@ class App:
             _logger.warning("local archives stayed in %s", self.data_dir)
         return JoinOutcome(set_aside=None)
 
-    def try_again(self) -> bool:
-        """Read again before a gesture, or on Try Again while running (§3.6).
+    def _read_before_writing(self) -> bool:
+        """Read again before a gesture or a join (§2.9, §3.6).
 
-        As reread, except that a folder refusing access is out of reach:
-        before a gesture, nothing failed to write, so the write-failure
-        banner would be wrong; on Try Again, the message the user can quit
-        from comes back.
+        As reread, with two differences. A file missing or unreadable for
+        less than 30 seconds raises DataFileNotReadyError: the same wait as
+        poll, counted from the same first failure, and nothing is written
+        meanwhile. A folder refusing access is out of reach: nothing failed
+        to write, so the write-failure banner would be wrong.
         """
         try:
             return self.reread()
+        except (DataFileUnreadableError, DataFileMissingError) as error:
+            if self._patience.lasts(self.clock()):
+                raise DataFileNotReadyError(*error.args) from error
+            raise
         except OSError as error:
             _logger.warning("cannot reach the data folder %s", self.data_dir)
             raise DataFolderUnreachableError(self.data_dir) from error
 
+    def try_again(self) -> bool:
+        """Read again on Try Again while running (§3.6).
+
+        The user asks to wait for the file once more: the 30 seconds start
+        again, so a file still missing or unreadable raises
+        DataFileNotReadyError, and the message comes back only once they are
+        over. A folder refusing access is out of reach at once: the message
+        the user can quit from comes back.
+        """
+        self._patience.start_again()
+        return self._read_before_writing()
+
     def catch_up(self) -> None:
-        """Take what changed elsewhere and a due rollover, on return of focus.
+        """Take what changed elsewhere and a due rollover: poll's read.
 
         Writes only a merge that differs from the file (docs/adr/0010): an
         unchanged file with no rollover due leaves memory untouched, so
         nothing needs rebuilding, and a due rollover waits for a gesture.
+        Without poll's patience: a file missing or unreadable raises at once.
         """
         self.reread()
         self.ensure_day()
 
     def poll(self) -> None:
-        """The automatic re-read, every few seconds (docs/adr/0010).
+        """Read again without a gesture (docs/adr/0010, "Automatic re-read").
 
-        As catch_up, except that a file found unreadable or missing is
-        ignored for 30 seconds, by this device's clock, the time for the
-        sync tool to finish writing it. Past that, the error goes up as
-        from catch_up, at every call, until a read succeeds again: a poll,
-        a gesture, a return of focus or Try Again (reread).
+        Every few seconds, and on return of focus. As catch_up, except that
+        a file found unreadable or missing is ignored for 30 seconds, by
+        this device's clock, the time for the sync tool to finish writing
+        it. Past that, the error goes up as from catch_up, at every call,
+        until a read succeeds again (reread) or the user asks to try again.
         """
         try:
             self.catch_up()
         except (DataFileUnreadableError, DataFileMissingError):
-            now = self.clock()
-            if self._read_failing_since is None:
-                self._read_failing_since = now
-            if now - self._read_failing_since < _QUIET_READ_FAILURE:
+            if self._patience.lasts(self.clock()):
                 return
             raise
 
@@ -961,6 +1009,8 @@ class App:
     def _gesture[T](self, apply: Callable[[Session], T]) -> T:
         """One gesture (§2.9): read again, apply once, write.
 
+        A file missing or unreadable for less than 30 seconds stops the
+        gesture with DataFileNotReadyError, unwritten (_read_before_writing).
         Refused on data that changed, the gesture raises GestureRefusedError
         and memory is exactly the data as merged: the gesture is not written,
         the merge was if it differed from the file (docs/adr/0010). On data
@@ -970,7 +1020,7 @@ class App:
         """
         # SPECIFICATION.md §3.6 situation 2: a read refused before a gesture
         # is out of reach, not a failed write.
-        fresh = copy.deepcopy(self.session) if self.try_again() else None
+        fresh = copy.deepcopy(self.session) if self._read_before_writing() else None
         try:
             result = apply(self.session)
         except (LockedError, KeyError, ValueError) as error:
@@ -1195,3 +1245,37 @@ class App:
         self._gesture(
             lambda session: session.delete_recurring(item_id, now=self.clock())
         )
+
+
+class Opening:
+    """The data folder being opened at startup, a file given time to arrive.
+
+    docs/adr/0010, "Automatic re-read": App.open says at once that data.json
+    is missing or does not load, and App.start_empty relies on it. The
+    interface opens through attempt instead, and calls it again while it
+    raises DataFileNotReadyError: for 30 seconds from the first attempt
+    that failed, by this device's clock, the wait of App.poll. Past them
+    the failure itself goes up, at every call. A new Opening starts the 30
+    seconds again, for Try Again.
+    """
+
+    def __init__(
+        self,
+        data_dir: Path | None = None,
+        *,
+        chosen: bool = False,
+        clock: Callable[[], datetime] = _default_clock,
+    ) -> None:
+        self._data_dir = data_dir
+        self._chosen = chosen
+        self._clock = clock
+        self._patience = _Patience()
+
+    def attempt(self) -> App:
+        """App.open, a missing or unreadable file waited for. Writes nothing."""
+        try:
+            return App.open(self._data_dir, chosen=self._chosen, clock=self._clock)
+        except (DataFileUnreadableError, DataFileMissingError) as error:
+            if self._patience.lasts(self._clock()):
+                raise DataFileNotReadyError(*error.args) from error
+            raise

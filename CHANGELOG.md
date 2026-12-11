@@ -12,6 +12,15 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- A data file that is missing or cannot be read for a moment no longer
+  brings the error message at once. Only the automatic re-read waited 30
+  seconds for the sync tool to finish; Rature now waits the same 30 seconds
+  at startup, before a change, when its window regains focus and on "Try
+  Again". A change made meanwhile is not saved, and a short notice says
+  that the data file is not ready yet.
+
 ## [2.4.1] - 2026-12-06
 
 Rature 2.4.0 could not start in a synced folder that refuses hard links.

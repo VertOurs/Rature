@@ -971,8 +971,10 @@ ou un glisser-déposer : elle attend leur fermeture. Attendre un
 glisser-déposer est nouveau : le retour du focus n'attend aujourd'hui qu'un
 menu ou un renommage. Un fichier illisible ou absent pendant une relecture automatique
 est ignoré en silence pendant 30 secondes, le temps que l'outil de
-synchronisation finisse d'écrire ; passé ce délai, il suit §3.6. Les
-relectures avant un geste et au retour du focus ne changent pas. Pas de
+synchronisation finisse d'écrire ; passé ce délai, il suit §3.6. Depuis le
+11 décembre 2026, la même attente vaut pour toute lecture : démarrage,
+geste, retour du focus et « Réessayer » (§3.6, « Attente de 30
+secondes »). Pas de
 surveillance de fichier : elle ne traverse pas le portail Flatpak
 (ADR 0009).
 
@@ -1408,6 +1410,34 @@ cas, un seul message bloquant, sans rien écrire :
   reste en situation 4 ; au retour du focus, elle ne va qu'au journal
   (§3.1)
 
+**Attente de 30 secondes.** Pour les deux premiers cas (fichier illisible
+ou disparu), le message ne sort qu'après 30 secondes : le fichier est
+peut-être en cours de livraison par l'outil de synchronisation. La même
+attente, avec la même constante, vaut partout (décision du 11 décembre
+2026, ADR 0010, « Automatic re-read ») :
+
+- au démarrage : Rature relit chaque seconde, sans fenêtre ni message,
+  et s'ouvre dès que le fichier se charge. Un second lancement pendant
+  l'attente ne démarre rien de plus
+- pendant l'exécution : une seule attente, tenue par `App`, qui part de
+  la première lecture en échec (relecture automatique, retour du focus ou
+  geste) et s'arrête à la première lecture réussie. La relecture
+  automatique et le retour du focus restent silencieux pendant ce temps
+- un geste fait pendant l'attente n'est ni écrit ni rejoué : un toast dit
+  que le fichier de données n'est pas encore prêt, et le texte en cours
+  d'ajout reste dans le champ. Passé les 30 secondes, le geste suivant,
+  ou la relecture automatique, affiche le message
+- « Réessayer » relance 30 secondes : le message se ferme, et revient si
+  le fichier ne se charge toujours pas à leur terme
+- ne sont pas attendus, comme avant : un dossier inaccessible, un dossier
+  qui refuse l'accès, un fichier d'une version future. Les portes de
+  sortie confirmées par l'utilisateur écrivent tout de suite
+
+Les 30 secondes se comptent dans `core/`, à l'horloge injectée ;
+l'interface ne fait que relire sur une minuterie, sans jamais bloquer la
+boucle principale. Limite connue : au démarrage, un fichier réellement
+disparu ne montre rien pendant 30 secondes.
+
 Le message donne le chemin concerné et propose « Réessayer », qui relit
 sans rien écrire, et une porte de sortie explicite :
 
@@ -1583,6 +1613,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Bannière de conflit | `Two devices changed the data at the same time. Both versions were kept.`, bouton `Open Folder` |
 | Bannière de nouveau jour | `A new day has started.` |
 | Toast du rejeu refusé | `This task changed on another device.` |
+| Toast du fichier pas encore prêt | `The data file is not ready yet. Try again in a moment.` |
 | Message bloquant, fichier illisible | `The data file cannot be read.`, `It may still be syncing, or it may be damaged: %s`, `Try Again`, `Set Aside and Start Empty`, `Quit` |
 | Message bloquant, fichier disparu | `The data file is missing.`, `No data file was found in this folder: %s`, `Try Again`, `Start Empty`, `Quit` |
 | Message bloquant, dossier inaccessible | `Rature cannot reach its data folder.`, `It may have been moved or deleted, or access to it removed: %s`, `Try Again`, `Choose a Folder…`, `Quit` |

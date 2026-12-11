@@ -309,14 +309,44 @@ def test_a_merge_that_cannot_be_written_shows_the_write_failure(
     assert _texts(window) == ["buy bread", "call the plumber"]
 
 
+def test_a_file_still_arriving_is_given_thirty_seconds_on_return_of_focus(
+    window: RatureWindow,
+    app: App,
+    now: list[datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # docs/adr/0010, "Automatic re-read": the same wait as the timer's.
+    FakeAlertDialog._real_class = Gtk.AlertDialog
+    FakeAlertDialog.shown = []
+    monkeypatch.setattr(Gtk, "AlertDialog", FakeAlertDialog)
+    _add(window, "buy bread")
+    (app.data_dir / "data.json").write_text("half delivered")
+
+    _regain_focus(window, monkeypatch)
+    now[0] += timedelta(seconds=29)
+    _regain_focus(window, monkeypatch)
+    assert FakeAlertDialog.shown == []
+
+    now[0] += timedelta(seconds=1)
+    _regain_focus(window, monkeypatch)
+
+    assert FakeAlertDialog.shown[-1].get_message() == "The data file cannot be read."
+    window.get_application()._failing_window = None
+
+
 def test_a_message_already_open_does_not_open_a_second_one(
-    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+    window: RatureWindow,
+    app: App,
+    now: list[datetime],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     FakeAlertDialog._real_class = Gtk.AlertDialog
     FakeAlertDialog.shown = []
     monkeypatch.setattr(Gtk, "AlertDialog", FakeAlertDialog)
     _add(window, "buy bread")
     (app.data_dir / "data.json").write_text("half delivered")
+    _regain_focus(window, monkeypatch)
+    now[0] += timedelta(seconds=30)
 
     _regain_focus(window, monkeypatch)
     assert FakeAlertDialog.shown[-1].get_message() == "The data file cannot be read."
