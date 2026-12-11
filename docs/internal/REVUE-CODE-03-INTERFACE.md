@@ -1,7 +1,8 @@
 # Revue de code 03 : interface GTK et état affiché
 
-> **EN COURS.** Ce rapport est rempli point par point de la checklist ; il
-> n'est pas encore relu ni contre-vérifié.
+> Rapport terminé le 11 décembre 2026, contre-vérifié par un sous-agent
+> neuf (voir 1.4). Lecture seule : aucun fichier du dépôt n'a changé en
+> dehors de ce rapport.
 
 ## 1. En-tête
 
@@ -74,33 +75,50 @@ def _rows(window):
     return list(list_helpers.rows(window.day_view.active_list))
 ```
 
+### 1.4 Contre-vérification
+
+Un sous-agent neuf, sans accès à mes tests ni au rapport, a tenté de
+réfuter UI1 à UI7 et UI15 à partir du code, avec 8 tests à lui
+(`refute_ui_verifier.py`, `refute_core_verifier.py`, 8 passés, relancés
+par moi). Résultat : **aucun constat réfuté**. UI2 relevé en bloquant
+(perte prouvée quand l'ancien dossier n'existe plus). UI3 et UI5
+rétrogradés en détail : leur comportement est celui que §3.6 décrit,
+vérifié par moi dans §3.6. UI1, UI4, UI6, UI7 et UI15 nuancés ou
+précisés, détails dans chaque fiche. Le sous-agent a lu §3.17 de la
+spec, hors des sections permises à cette revue : ce qui ne repose que
+sur cette section est marqué « non relu ».
+
 ## 2. Verdict
 
-*Écrit en fin de revue.*
+1. La relecture de 5 s n'écrase aucun geste et n'en applique aucun deux fois ni à une autre tâche : les gestes visent un identifiant, et `_perform` est le seul point de traduction des erreurs.
+2. **Un bloquant (UI2)** : pendant l'exécution, « Choose a Folder… » depuis le message « cannot reach » propose une journée vide et remplace la copie privée ; si l'ancien dossier n'existe plus, les données de l'appareil sont perdues. Le correctif de SY2 ne le couvre pas.
+3. **Cinq à corriger** : la reconstruction complète des lignes perd un clic et déplace le focus (UI1, UI7), une mise de côté que le message n'annonce pas (UI4), un « Save » muet (UI6), des décisions de comportement restées dans `ui/` et déjà recopiées, avec un écart, sur Android (UI15).
+4. Coût : moins d'1 ms par relecture sans changement, environ 110 ms de gel quand le fichier a changé ailleurs, plus d'1 s avec une réserve de 2630 éléments ; aucune API dépréciée. Mesures sous Xvfb, à confirmer sur `~/pCloudDrive`.
+5. Chemin A : la bannière, `_perform` et le toast resserviront ; les messages bloquants de §3.6, « Choose a Folder… » et « Start Empty » deviendront inutiles ; les lectures et écritures faites dans les gestionnaires, et la logique restée dans `ui/`, gêneront.
 
 ## 3. Tableau des constats
 
 | ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà vu |
 |---|---|---|---|---|---|
-| UI1 | À corriger | Prouvé | `ui/window.py:309-329`, `ui/window.py:352-366`, `ui/day_view.py:80-97`, `ui/list_helpers.py:41-68` | La relecture de 5 s reconstruit toutes les lignes sous le pointeur. Un clic visé sur une tâche est perdu (pointeur immobile) ou tombe sur la voisine (pointeur qui bouge d'un pixel) ; le focus clavier passe à une autre tâche | Non |
-| UI2 | À corriger | Prouvé | `ui/application.py:205-239` (ligne 213), `ui/data_folder.py:163-181` | Pendant l'exécution, « Choose a Folder… » depuis le message « cannot reach » abandonne la mémoire, propose « Start from an empty day? » au lieu de copier les données, et la copie privée de l'ancien dossier est remplacée | Non (C9 ne traite que le démarrage et le libellé) |
-| UI3 | À corriger | Prouvé | `ui/window.py:331-340`, `ui/window.py:267-273`, `core/app.py:675-686` | Panne muette ou immédiate selon l'erreur : dossier qui refuse l'accès (pCloud déconnecté), rien ne s'affiche tant qu'aucun geste ; dossier choisi disparu (pCloud arrêté), message bloquant dès la minuterie, sans les 30 s de patience | En partie : C9 (les deux erreurs de pCloud), SY4 (patience) |
-| UI4 | À corriger | Prouvé | `core/app.py:374-380`, `core/app.py:396-402`, `ui/application.py:183-192` | Message « fichier absent », mais si un fichier à moitié livré arrive avant la confirmation, il est mis de côté sans que rien ne l'ait annoncé, puis la journée vide est écrite | Non |
-| UI5 | À corriger | Prouvé | `core/app.py:408-414`, `ui/application.py:279`, `ui/window.py:571-574` | « Start Empty » accepté dont l'écriture échoue : la fenêtre s'ouvre sur une journée vide avec la bannière, rien n'est écrit, et le même message revient au lancement suivant. Reproduit le symptôme « refusé plusieurs fois puis accepté, sans effet » | Hypothèse de l'axe 1 (§5.1, §9) et de l'axe 0 (§5.2), prouvée ici côté interface |
-| UI6 | À corriger | Prouvé | `ui/recurring_form.py:117-139`, `ui/recurring_form.py:31-35`, `ui/window.py:505-507` | Formulaire d'une récurrente supprimée ailleurs : « Save » ne fait rien, sans message, à chaque clic (journalisé comme bogue). La minuterie a fusionné avant, donc le refus prévu (toast) ne sort jamais | En partie : ROADMAP chantier 10 (« n'attend pas les dialogues »), sans cette conséquence |
-| UI7 | À corriger | Prouvé | `ui/inline_rename.py:52`, `ui/editable_row.py:94-100`, `ui/window.py:352-366` | Un clic sur un autre bouton pendant un renommage est perdu quand le fichier a changé pendant ce renommage : la validation fusionne et reconstruit les lignes entre l'appui et le relâchement | Non |
-| UI8 | Détail | Prouvé | `ui/application.py:171-181`, `ui/application.py:283-296` | Fichier illisible : la confirmation ne parle pas de mise de côté (bouton « Start Empty » ou « Save This Device's Data »), et rien ne dit ensuite où le fichier est parti | Non |
+| UI1 | À corriger | Prouvé | `ui/window.py:309-329`, `ui/window.py:352-370`, `ui/day_view.py:80-97`, `ui/list_helpers.py:41-68` | Quand le fichier a changé ailleurs, la relecture de 5 s reconstruit toutes les lignes. Un clic dont l'appui et le relâchement encadrent la reconstruction est perdu (le bouton est détruit entre les deux) ; le focus clavier passe à une autre tâche (rendu par numéro de ligne, pas par identifiant). Fenêtre étroite pour la souris, systématique pour le focus | Non |
+| UI2 | Bloquant | Prouvé | `ui/application.py:205-239` (ligne 213), `ui/data_folder.py:163-181`, `core/app.py:462` | Pendant l'exécution, « Choose a Folder… » depuis le message « cannot reach » abandonne la mémoire, propose « Start from an empty day? » au lieu de copier les données (texte « before copying ») et remplace la copie privée. Si l'ancien dossier n'existe plus, les données de l'appareil sont perdues : ni le nouveau `data.json` ni la copie privée ne les gardent | En partie : C9 (pCloud pousse à rechoisir un dossier), SY2/C6 (copie privée remplacée). Le correctif de SY2 ne couvre pas ce cas : autre dossier, écarté par `_same_folder` |
+| UI3 | Détail | Prouvé | `ui/window.py:331-340`, `ui/window.py:267-273`, `core/app.py:675-686` | Panne muette ou immédiate selon l'erreur : dossier qui refuse l'accès (pCloud déconnecté), rien ne s'affiche avant un geste ; dossier choisi disparu (pCloud arrêté), message bloquant dès la minuterie, sans les 30 s de patience. Conforme à §3.6 et à l'ADR 0010 : écart de décision, pas de code. Dangereux surtout parce qu'il mène à UI2 | En partie : C9, SY4 (patience) |
+| UI4 | À corriger | Prouvé | `core/app.py:374-380`, `core/app.py:396-402`, `ui/application.py:171-192`, `ui/application.py:283-296` | Une mise de côté que le message n'annonce pas. Après « fichier absent », un fichier à moitié livré avant la confirmation est mis de côté, puis la journée vide est écrite. Après « fichier illisible », la confirmation ne parle pas de mise de côté et rien ne dit ensuite où le fichier est parti (ancien UI8). Rien n'est perdu : fichier daté, journalisé | Non |
+| UI5 | Détail | Prouvé | `core/app.py:408-414`, `ui/application.py:279`, `ui/window.py:571-574` | « Start Empty » accepté dont l'écriture échoue : journée vide à l'écran avec la bannière, rien d'écrit, même message au lancement suivant. Conforme à §3.6 (situation 3, bannière au démarrage). Restent : la bannière ne dit pas que la question reviendra, et le journal ne garde pas l'erreur système (pas d'errno) | Symptôme supposé par les axes 0 et 1, prouvé ici ; le journal recoupe SY10 |
+| UI6 | À corriger | Prouvé | `ui/recurring_form.py:117-139`, `ui/recurring_row.py:77-79`, `ui/window.py:505-507` | Formulaire d'une récurrente supprimée ailleurs : « Save » ne fait rien, sans message, à chaque clic (journalisé comme bogue). La minuterie tourne sous le formulaire (`editor_open` ne regarde que le menu) et fusionne avant, donc le refus prévu (toast) ne sort jamais. §3.6, « Refus métier » : un `KeyError` arrivé là est un bogue, la commande aurait dû être rendue impossible | En partie : ROADMAP chantier 10 (« n'attend pas les dialogues »), sans cette conséquence |
+| UI7 | À corriger | Prouvé | `ui/inline_rename.py:52`, `ui/editable_row.py:94-100`, `ui/window.py:275-286`, `ui/window.py:352-366` | Un clic sur un autre bouton pendant un renommage est perdu quand le fichier a changé pendant ce renommage : la validation fusionne et reconstruit les lignes entre l'appui et le relâchement. Déterministe : la relecture est suspendue pendant le renommage, les changements s'accumulent, l'appui déclenche la reconstruction | Non |
+| UI8 | Fondu dans UI4 | | | Voir UI4 (fichier illisible : mise de côté non annoncée) | |
 | UI9 | Détail | Prouvé | `ui/application.py:137-146`, `ui/application.py:330-343` | Version future en cours d'exécution avec un changement non écrit (bannière d'échec) : seule sortie « Quit », qui le perd sans le dire. Conforme à la spec | Non |
 | UI10 | Détail | Prouvé | `ui/day_view.py:113` | L'autre appareil fige la liste pendant qu'on tape : le champ d'ajout devient insensible et perd le focus, le texte reste | Non |
 | UI11 | Détail | Prouvé | `ui/editable_row.py:187-199` | Un dépôt pendant lequel l'autre appareil a réordonné atterrit ailleurs : la cible vient de l'écran figé par le glisser | Non |
 | UI12 | Détail | Prouvé | `ui/application.py:321-328` | Situation 4 en cours d'exécution : le seul bouton « Close » rouvre un autre message bloquant | Non |
 | UI13 | Détail | À vérifier | `ui/window.py:497`, `ui/window.py:352-364` | Sur une fenêtre fermée, `_perform` qui rencontre un échec de lecture lève `AttributeError` (`get_application()` vaut `None`). Mécanisme prouvé (p6) ; aucun chemin réel trouvé pour l'atteindre | Non |
 | UI14 | Détail | Prouvé | `ui/window.py:366-370`, `ui/reserve_view.py` | Chaque changement venu d'ailleurs reconstruit les quatre vues sur le fil principal, environ 0,5 ms par ligne : 110 ms au volume réaliste, 1,5 s (max 2,8 s) avec une réserve de 2630 éléments | Non |
-| UI15 | À corriger | Prouvé | `ui/application.py:133-163`, `ui/application.py:213`, `ui/application.py:238`, `ui/window.py:331-340`, `ui/window.py:512-528`, `ui/statistics_window.py:72-88` | Des décisions de comportement vivent dans `ui/` : quel message et quelles sorties pour quelle erreur, quoi faire d'une `OSError` à la relecture, quand dire « nouveau jour », quel ouvreur après une jonction, `has_local_data` forcé à faux. Le compagnon Android a dû en recopier quatre. Contredit `ARCHITECTURE.md:309-310` | Non (l'axe 0 décrit le compagnon, pas cette recopie) |
+| UI15 | À corriger | Prouvé | `ui/application.py:133-163`, `ui/application.py:213`, `ui/application.py:238`, `ui/window.py:331-340`, `ui/window.py:512-528`, `ui/statistics_window.py:72-88` | Des décisions de comportement vivent dans `ui/` : quel message et quelles sorties pour quelle erreur, quoi faire d'une `OSError` à la relecture, quand dire « nouveau jour », quel ouvreur après une jonction, `has_local_data` forcé à faux. Le compagnon Android a dû en recopier quatre, et les copies divergent déjà (`>` sur le bureau, `!=` sur le compagnon). Contredit `ARCHITECTURE.md:309-310` | Non (l'axe 0 décrit le compagnon, pas cette recopie) |
 | UI16 | Détail | Prouvé (code), rendu à vérifier | `ui/application.py:345-378`, `ui/data_folder.py:40-62` | Deux familles de dialogues : les messages de §3.6 en `Gtk.AlertDialog`, sans bouton marqué destructif (« Start Empty »), ceux du dossier en `Adw.AlertDialog`, avec bouton destructif. Aspect et clavier différents d'un message à l'autre | Non |
 | UI17 | Détail | Prouvé | `ui/window.py:197-204`, `ui/window.py:224` | `Ctrl+Z` pendant la frappe dans le champ d'ajout restaure la dernière tâche supprimée, au lieu d'annuler la frappe : le raccourci d'application passe avant l'annulation du champ (vraies touches, xdotool). Conformité à §3.11 non vérifiée (section non lue, consigne) | Non |
 
-## 4. Fiches des constats à corriger
+## 4. Fiches des constats bloquants et à corriger
 
 ### UI1. La relecture reconstruit les lignes sous le pointeur
 
@@ -162,6 +180,17 @@ Témoin (`test_x0`) : le même clic, sans relecture entre-temps, raye bien B.
 Focus clavier (`test_g2`) : focus mis sur le bouton « rayer » de B, A
 supprimée ailleurs, une minuterie : `focus now on TaskRow C`.
 
+**Contre-vérification.** Confirmé en partie, avec de vrais événements
+X : un clic dont l'appui et le relâchement encadrent la relecture d'un
+fichier changé ne raye rien (le bouton est détruit entre les deux), et le
+focus passe de B à la ligne C quand l'autre appareil supprime A. Nuancé :
+« tomber sur la voisine » est le décalage ordinaire de toute mise à jour
+en direct, que la mise à jour en place ne supprimerait pas à elle seule ;
+le focus arrive sur la ligne, pas sur un bouton, donc une action
+involontaire demande d'autres touches ; pour la souris, il faut un appui
+d'environ 100 ms à cheval sur une minuterie qui trouve un changement.
+Gravité maintenue, sans perte de données.
+
 **Piste.** Mettre à jour les lignes en place, par identifiant, au lieu de
 tout reconstruire ; à défaut, retenir la reconstruction tant que le
 pointeur bouge dans la liste ou qu'un bouton est enfoncé, et rendre le
@@ -169,7 +198,7 @@ focus par identifiant de tâche.
 
 **Effort.** M (vues de listes, `list_helpers`, tests d'interface).
 
-### UI2. « Choose a Folder… » en cours d'exécution abandonne la mémoire
+### UI2. « Choose a Folder… » en cours d'exécution abandonne la mémoire (bloquant)
 
 **Scénario.** Rature tourne sur `~/pCloudDrive/Rature`, journée, réserve
 et Demain remplis. pCloud s'arrête (dossier disparu). Au geste suivant,
@@ -201,7 +230,7 @@ pensé pour le démarrage où il n'y a pas de mémoire. Ce qui est perdu pour
 de bon : le geste qui a déclenché le message (texte tapé dans la fenêtre
 fermée), tout changement resté en mémoire après un échec d'écriture, et le
 filet de la copie privée. Les données déjà écrites dans l'ancien dossier y
-restent. L'écran, lui, montre une journée vide : exactement ce qui fait
+restent, **tant que ce dossier existe** (voir la contre-vérification). L'écran, lui, montre une journée vide : exactement ce qui fait
 croire à une perte, comme sur le Dell.
 
 **Preuve.**
@@ -231,6 +260,31 @@ def test_m5_runtime_unreachable_then_empty_folder_drops_memory(...):
 
 Le test passe : chaque assertion constate le comportement.
 
+**Contre-vérification.** Confirmé et aggravé. Test du sous-agent :
+dossier choisi supprimé pendant l'exécution, message dès la première
+minuterie, « Choose a Folder… », dossier vide, « Start Empty ». Ni le
+nouveau `data.json` ni la copie privée ne contiennent la tâche ni
+l'élément de réserve de l'appareil, et la copie privée désigne désormais
+le nouveau dossier. Si l'ancien dossier existe encore (pCloud arrêté),
+ses données y restent ; s'il a disparu (suppression propagée par la
+synchro), plus rien ne les garde. La confirmation dit seulement que les
+changements *des autres appareils* reviendront. Le correctif prévu pour
+SY2 (fusionner la copie privée du même dossier dans `start_empty`) ne
+couvrirait pas ce cas : `_take_private_copy` écarte la copie d'un autre
+dossier (`core/app.py:462`). Selon le sous-agent, §3.17 (« Sans donnée
+locale lisible ») prescrit ce chemin et ce texte : non relu ici
+(consigne). S'il dit vrai, le code suit §3.17 et contredit l'esprit de
+§3.6 (« la sortie écrit ces données, jamais une journée vide ») : à
+trancher dans la spec. Relevé en **bloquant**.
+
+```python
+shutil.rmtree(folder); _tick(window)               # message dès la 1re minuterie
+msg.press("Choose a Folder…"); FakeFileDialog.shown[-1].pick(empty)
+assert offer.get_heading() == "Start from an empty day?"; offer.press("Start Empty")
+dump = json.dumps(data) + json.dumps(copy_after)  # data.json neuf + copie privée
+assert "only on this device" not in dump and "reserve item" not in dump
+```
+
 **Piste.** Pendant l'exécution, offrir le choix du menu principal : copier
 la mémoire dans le dossier choisi (une méthode de `core` qui n'exige pas
 de relire l'ancien dossier, injoignable), ou dire en clair que la mémoire
@@ -238,7 +292,7 @@ sera abandonnée. Corriger les deux textes.
 
 **Effort.** M (`core/app.py`, `application.py`, tests d'interface).
 
-### UI3. Panne muette, ou immédiate, selon l'erreur
+### UI3. Panne muette, ou immédiate, selon l'erreur (rétrogradé en détail)
 
 **Scénario.** Deux pannes de pCloud, deux comportements (C9 les décrit
 côté système de fichiers) :
@@ -284,6 +338,17 @@ def test_m6_tick_on_an_unmounted_drive_has_no_patience(...):
 ```
 
 Les deux passent.
+
+**Contre-vérification.** Rétrogradé en détail. La moitié « droits » est
+conforme : §3.6 range l'erreur de droits pendant l'exécution en
+situation 2 « à la relecture avant un geste ou sur Réessayer », et
+« au retour du focus, elle ne va qu'au journal » ; l'ADR 0010
+(« Automatic re-read ») fait de même pour la minuterie, et
+`tests/ui/test_automatic_reread.py:179` comme
+`tests/ui/test_focus_return.py:275` le vérifient. La moitié « patience »
+est confirmée par test, mais l'ADR 0010 n'accorde les 30 s qu'à un
+fichier illisible ou absent : lacune de la décision, pas erreur de code.
+Le danger vient de ce qu'elle mène droit à UI2 (question 9).
 
 **Piste.** Un même état « données injoignables » pour les deux erreurs :
 bandeau non bloquant (« Rature cannot reach its data folder, changes are
@@ -333,13 +398,24 @@ def test_m2_missing_then_half_delivered_is_set_aside_without_being_said(startup)
 ['data.json', 'data.json.20261211-131138.bak']
 ```
 
+**Contre-vérification.** Confirmé par un test de `core` : fichier
+absent, puis `data.json` à moitié écrit, puis `start_empty` : renommé
+`data.json.20260824-100000.bak`, journée vide écrite ; même chose en
+cours d'exécution par `save_device_data`. Nuancé : rien n'est perdu, le
+fichier est gardé et journalisé. Le défaut reste l'écart entre ce que le
+message annonce et ce qui est fait (§3.6 : « renommer un fichier en cours
+d'arrivée, c'est déjà écrire »). Atteignable surtout à cause de SY4
+(aucune patience au démarrage). L'ancien UI8 (fichier illisible : la
+confirmation ne dit pas la mise de côté) relève du même remède et y est
+fondu.
+
 **Piste.** Quand la relecture de confirmation ne trouve plus la situation
 annoncée (absent devenu illisible), revenir au message de la nouvelle
 situation au lieu d'agir.
 
 **Effort.** S.
 
-### UI5. « Start Empty » accepté, écriture ratée : rien ne change, en boucle
+### UI5. « Start Empty » accepté, écriture ratée : rien ne change, en boucle (rétrogradé en détail)
 
 **Scénario.** Démarrage, fichier absent. L'utilisateur refuse plusieurs
 fois (« Try Again » trois fois, « Start Empty » puis « Cancel » deux
@@ -382,6 +458,15 @@ def test_m3_refused_many_times_then_accepted_with_a_failed_write_loops(startup, 
 ```text
 dialogs 9 holds 1 releases 1
 ```
+
+**Contre-vérification.** Rétrogradé en détail. §3.6 décrit ce
+comportement : « Un échec de cette écriture relève de la situation 3 »
+et « Au démarrage, l'application s'ouvre avec la bannière ». Revenir au
+même message au lancement suivant, sans geste réussi entre-temps, en
+découle. Restent deux points : la bannière ne dit pas que la question
+reviendra, et le journal n'a pas d'errno (recoupe SY10). La reproduction
+garde sa valeur : « accepté, sans effet » peut venir d'une écriture
+refusée, ce que le journal actuel ne permet pas de distinguer.
 
 **Piste.** Après une confirmation dont l'écriture échoue, le dire dans un
 message (avec l'erreur système et le chemin) plutôt que d'ouvrir une
@@ -432,6 +517,17 @@ toasts [] closed [] errors ['refused business command',
 Sans minuterie entre la suppression et le premier clic (`test_g3b`) : un
 toast, puis le chemin « bogue » au clic suivant.
 
+**Contre-vérification.** Confirmé par test : la minuterie de 5 s tourne
+sous le formulaire ouvert, car `editor_open` ne regarde que le menu de
+la ligne (`recurring_row.py:77-79`) ; après la fusion, deux « Save »
+donnent deux lignes `ERROR refused business command` avec la trace du
+`KeyError`, sans toast, et le formulaire reste ouvert. Précision : le
+commentaire `recurring_form.py:31-35` dit vrai (le `KeyError` est avalé)
+mais il est périmé, il parle encore de la minuterie de 60 s. L'écart réel
+est avec §3.6, « Refus métier » : un `KeyError` arrivé là est un bogue.
+Nuancé : la suppression faite ailleurs l'emporte, seul le texte tapé dans
+le formulaire est perdu.
+
 **Piste.** À la reconstruction de la vue des récurrentes, fermer le
 formulaire dont l'élément a disparu en le disant (toast), ou désactiver
 « Save » ; même règle pour tout widget qui survit à une relecture.
@@ -475,6 +571,16 @@ after a real click on B's strike button:
 control, file unchanged: [('A renamed', False), ('B', True)]
 ```
 
+**Contre-vérification.** Confirmé avec de vrais événements X, témoin
+compris (sans changement ailleurs, B est rayée). Déterministe, pas une
+affaire de chance : la relecture est suspendue pendant le renommage, les
+changements s'accumulent, et l'appui lui-même déclenche la
+reconstruction, dans une idle, avant le relâchement. Second chemin, lu et
+non testé : texte inchangé, mais `_catch_up_waiting` posé par la
+minuterie de 60 s ; le rattrapage différé (`window.py:275-286`)
+reconstruit de la même façon. UI1 et UI7 ont une même cause et un même
+remède.
+
 **Piste.** Même remède que UI1 (lignes mises à jour en place) ; à défaut,
 ne pas reconstruire tant qu'un bouton de la liste est enfoncé.
 
@@ -513,6 +619,14 @@ origin/feat/android-companion:android/src/rature_android/companion.py`).
 Les textes sont encore identiques ; les sorties diffèrent déjà par choix
 (le compagnon n'offre jamais « Start Empty », `companion.py:9-11`).
 
+**Contre-vérification.** Confirmé. Les copies divergent déjà : le
+bureau dit « nouveau jour » si la date affichée avance (`window.py:525`,
+`>`), le compagnon si elle change (`companion.py:343`, `!=`). Le
+sous-agent relève une recopie de plus, le classement des exceptions dans
+`perform` (depuis `window.py:485-507`). Atténuation : l'ADR 0010 a
+délibérément placé dans la fenêtre la politique « journaliser une fois »
+de l'`OSError`.
+
 **Piste.** `core` rend une situation énumérée (panne, sorties permises,
 patience, nouveau jour, échec d'écriture) que chaque interface traduit en
 textes ; `ui/` ne garde que les mots et les widgets.
@@ -534,7 +648,7 @@ relevés par les tests (`test_m1`, `test_m9`), pas recopiés du code.
 | | | **Start Empty**, puis « Start from an empty day? » / « Changes made on your other synced devices will come back at their next sync. » [Cancel (défaut, Échap), Start Empty] | relit (`app.py:374-377`) ; toujours absent : journée vide écrite, copie privée remplacée ; devenu illisible : **mis de côté** puis journée vide ; devenu lisible : ouvert tel quel, sans un mot (`test_m4`) | SY2/C6 (en cours) ; **UI4** ; écriture ratée : **UI5** |
 | | | **Quit** (Échap) | quitte, rien d'écrit | aucun |
 | Démarrage, `data.json` illisible | « The data file cannot be read. » / « It may still be syncing, or it may be damaged: ‹chemin› » | Try Again | relit | « may still be syncing » sans aucune attente automatique (SY4) |
-| | | **Set Aside and Start Empty**, puis la même confirmation, bouton « Start Empty » | `set_aside` sous `data.json.‹date›.bak`, journée vide écrite (`app.py:378-383`) | **UI8** : la confirmation et la suite ne disent ni la mise de côté ni le nom |
+| | | **Set Aside and Start Empty**, puis la même confirmation, bouton « Start Empty » | `set_aside` sous `data.json.‹date›.bak`, journée vide écrite (`app.py:378-383`) | **UI4** : la confirmation et la suite ne disent ni la mise de côté ni le nom |
 | | | Quit (Échap) | quitte | aucun |
 | Démarrage, dossier choisi injoignable | « Rature cannot reach its data folder. » / « It may have been moved or deleted, or access to it removed: ‹dossier› » | Try Again | relit | pCloud pas prêt ressemble à un dossier perdu (C9) |
 | | | **Choose a Folder…** | sélecteur du portail ; dossier avec données : « Use the data in this folder? » ; sans : « Start from an empty day? » + « …wait until its first sync has finished before copying. » puis journée vide écrite (`application.py:217-239`) | « before copying » alors que rien n'est copié (**UI2**) |
@@ -544,7 +658,7 @@ relevés par les tests (`test_m1`, `test_m9`), pas recopiés du code.
 | Exécution, `data.json` absent | mêmes textes | **Try Again** (défaut, Échap) | `App.try_again` ; le geste n'est pas rejoué | aucun |
 | | | **Save This Device's Data**, puis « Save this device's data? » / même détail | relit ; toujours absent : écrit la mémoire ; devenu illisible : **mis de côté** puis mémoire écrite (`app.py:396-406`) | **UI4** (même mécanisme) |
 | | | Quit | quitte, la mémoire part avec | voulu (clic volontaire, Échap protège) |
-| Exécution, `data.json` illisible | mêmes textes | **Set Aside and Save This Device's Data**, puis « Save this device's data? » | mise de côté, puis mémoire écrite | **UI8** |
+| Exécution, `data.json` illisible | mêmes textes | **Set Aside and Save This Device's Data**, puis « Save this device's data? » | mise de côté, puis mémoire écrite | **UI4** |
 | Exécution, dossier injoignable | mêmes textes que le démarrage | Try Again (défaut, Échap) | relit | `EACCES` : pas de message avant un geste ; dossier disparu : message dès la minuterie, sans patience (**UI3**) |
 | | | **Choose a Folder…** | fenêtre fermée, **mémoire abandonnée**, dossier vide : journée vide (`application.py:205-239`) | **UI2** |
 | Exécution, version future | mêmes textes | Quit | quitte ; un changement resté en mémoire est perdu (`test_m8`) | **UI9** |
@@ -858,7 +972,7 @@ for meth in re.findall(r"\.(\w+)\(", code): ...   # recoupements triés à la ma
 1. **Ergonomie des messages de panne.** Les refondre maintenant (sur la
    synchro par dossier) ou attendre l'essai du chemin A, où presque tous
    deviennent des états non bloquants (5.3) ? Recommandation : corriger
-   seulement les écarts texte et effet (UI2 à UI5) maintenant, refondre
+   seulement les écarts texte et effet (UI2 et UI4 ; UI3 et UI5 suivent §3.6) maintenant, refondre
    avec le chemin A
 2. **« Choose a Folder… » en cours d'exécution** (UI2) : copier les
    données de cet appareil dans le dossier choisi, comme la jonction
@@ -880,6 +994,10 @@ for meth in re.findall(r"\.(\w+)\(", code): ...   # recoupements triés à la ma
    avant la fusion, ou simple avertissement ?
 8. **`Ctrl+Z` dans le champ d'ajout** (UI17) : voulu ? La spec §3.11 n'a
    pas été lue (consigne de la revue)
+9. **Dossier choisi qui disparaît** (UI3) : étendre les 30 s de patience,
+   aujourd'hui réservées au fichier (ADR 0010), au dossier choisi, et
+   garder le silence sur une erreur de droits pendant l'exécution comme
+   le veut §3.6 ? Avec pCloud Drive, c'est la panne la plus courante
 
 ## 8. Vu en passant, hors axe
 
@@ -920,8 +1038,18 @@ for meth in re.findall(r"\.(\w+)\(", code): ...   # recoupements triés à la ma
   des résultats
 - **Premier essai de clic réel sans effet (x3)** : expliqué par x4
   (pointeur immobile), fondu dans UI1
-- **UI2 bloquant** : pesé, gardé « à corriger » car les données déjà
-  écrites restent dans l'ancien dossier
+- **UI2 « à corriger »** (mon premier classement) : abandonné. La
+  contre-vérification prouve la perte quand l'ancien dossier n'existe
+  plus ; relevé en bloquant
+- **UI3 « panne muette » comme défaut de code** : la moitié « droits »
+  est conforme à §3.6 et à l'ADR 0010 ; gardé en détail
+- **UI5 « à corriger »** : comportement décrit par §3.6 (situation 3) ;
+  gardé en détail pour la bannière et le journal
+- **UI1 « tombe sur la voisine » comme effet de la reconstruction** :
+  c'est le décalage de toute mise à jour en direct ; seuls le clic perdu
+  et le focus déplacé tiennent à la reconstruction
+- **UI6 « le commentaire dit le contraire »** : il dit vrai (le
+  `KeyError` est avalé), il est seulement périmé (minuterie de 60 s)
 
 ## 10. Checklist de test manuel
 
