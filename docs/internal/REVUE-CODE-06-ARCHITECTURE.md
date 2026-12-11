@@ -292,3 +292,39 @@ temps de la requête (AR1).
    `gi`, `gtk`, `adw`, `gdk` : `import flet`, `import rature_android` ou
    `from rature.ui import …` passent (test jetable `b3`). À étendre avant
    d'ajouter du code partagé (AR11).
+
+### 5.4 Point 4 : graphe des imports et complexité
+
+Script jetable `imports.py` (module `ast`, annexe B), imports à
+l'exécution, `TYPE_CHECKING` à part :
+
+```text
+validation  <-  models  <-  recurrence  <-  session  <-  storage  <-  merge  <-  app
+                  ^            (models)       ^            ^           ^
+                  +-- stats                   |            |           |
+migrations  <-------------------------------- storage      |           |
+dates  <-  export                                          +-- merge --+
+app -> export, merge, migrations, models, recurrence, search, session, stats, storage
+```
+
+- **Aucun cycle**, ni à l'exécution ni en comptant les imports de
+  `TYPE_CHECKING`.
+- Les couches vont bien du pur vers l'impur, à une exception : `merge.py`,
+  pur (« reads no file and no clock »), importe `storage.py`, le module des
+  fichiers, pour la seule classe `Store` (`merge.py:33`). Le modèle du
+  fichier est réparti entre `models.py` (éléments), `session.py` (`Day`,
+  `DAY_KEYS`) et `storage.py` (`Store`, clés du fichier). Sans effet
+  aujourd'hui ; pour le chemin A, un module distant qui veut décoder et
+  encoder doit importer le module des fichiers (D2 suffit, sans déplacer
+  `Store`).
+- `ui/` importe à l'exécution `core.app`, `core.dates`, `core.migrations`
+  et `core.storage` (AR9).
+
+Complexité : `ruff check --select C90,PLR --statistics src/` donne
+10 alertes : 7 `PLR0913` (trop d'arguments, tous en mots-clés :
+`Session.__init__`, `edit_recurring`, quatre constructeurs de lignes et
+de dialogues de `ui/`), 2 `PLR2004` (le 6 et le 7 des jours de la semaine)
+et **un seul `C901` : `window._perform` (12 pour 10)**, l'aiguillage des
+exceptions que le compagnon recopie (AR6). Aucune alerte dans `app.py`,
+`session.py`, `storage.py` ni `merge.py`. Le compagnon (`companion.py`,
+`view.py`) passe les mêmes règles sans alerte.
