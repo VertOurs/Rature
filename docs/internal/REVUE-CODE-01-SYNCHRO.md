@@ -16,9 +16,11 @@
   `_perform`), `ui/application.py` (messages de §3.6), ADR 0009 (essai du
   portail, addenda), spec §2.5 et §3.1 par mots-clés, les tests
   `test_core_merge`, `test_core_overwriting_sync`, `test_core_private_copy`
-- Non lu : `ui/data_folder.py` (211 lignes), `test_core_join_folder`,
-  `test_core_chosen_folder`, `test_core_automatic_reread` (survolés par
-  leurs titres seulement). La jonction de dossier n'est donc pas revue ici
+- Lus pour ce qui touche l'axe seulement : `ui/data_folder.py` (dialogues,
+  rien qui concerne la fusion), `test_core_automatic_reread` et
+  `test_core_chosen_folder` (titres des tests). `test_core_join_folder`
+  (47 tests) n'est pas lu : la jonction de dossier, qui ne fusionne pas par
+  décision (ADR 0010), n'est pas revue ici
 - Contrôles de référence (venv local, Python 3.13) :
   - `ruff check .` : vert
   - `ruff format --check .` : vert (131 fichiers)
