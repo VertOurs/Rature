@@ -413,7 +413,7 @@ Ctrl+Shift+D (onglet Accessibility, et sa surcouche qui signale les défauts).
 
 ## 6. Détails
 
-- **D1** (prouvé) `tests/static/test_focus_kept_on_add.py:26` : accepte un `grab_focus()`
+- **D1** (prouvé) `tests/static/test_focus_kept_on_add.py:17` et `:23` : accepte un `grab_focus()`
   sur n'importe quel widget, et ne couvre pas `tomorrow_view.py`.
   `test_focus_guard_blind_spots.py` : remplacer `self.entry.grab_focus()` par
   `self.copy_button.grab_focus()` passe encore ; `_FILES` vaut
