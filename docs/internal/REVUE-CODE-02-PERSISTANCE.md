@@ -1,8 +1,7 @@
 # Revue de code 02 : persistance, migrations et pannes
 
-> **EN COURS.** Rapport rempli point par point de la checklist. Points 1 à 3
-> faits ; 4 à 6, contre-vérification et verdict à venir. Ne pas en tirer de
-> conclusion avant que cette ligne disparaisse.
+> **EN COURS.** Points 1 à 6 de la checklist faits. Reste : la
+> contre-vérification par un sous-agent neuf, puis le verdict définitif.
 
 ## 1. En-tête
 
@@ -17,18 +16,21 @@
   pas re-signalés
 - Fichiers lus en entier : `core/storage.py` (695 lignes),
   `core/migrations.py` (154), `core/validation.py` (92), `core/models.py`
-  (454), `logging_setup.py` (53), `core/app.py` lignes 1 à 1000 (le reste :
-  les gestes, parcourus), ADR 0003 et 0005, ADR 0009 (addenda du
+  (454), `logging_setup.py` (53), `core/app.py` lignes 1 à 1000 (le reste,
+  les gestes, parcouru), ADR 0003 et 0005, ADR 0009 (addenda du
   1er novembre, du 17 novembre et du 6 décembre, sections « Unreadable or
   missing file » et « Strict type validation »), spec §2.7.10 et §2.9,
   `STATE.md` (« Avancement » seulement)
 - Lus en partie : `core/session.py` (`Day`, `from_dict`, `roll_over`),
-  `ui/application.py` (lignes 100 à 330 : messages de §3.6),
-  `ui/window.py` (`_perform`, relectures, bannière, fermeture), la liste
-  des tests de `test_core_storage`, `test_core_migrations`,
+  `ui/application.py` (lignes 83 à 330 : `_settle` et messages de §3.6),
+  `ui/window.py` (`_perform`, relectures, bannière, fermeture),
+  `ui/archives_window.py` (lectures d'archives), `main.py`, la liste des
+  tests de `test_core_storage`, `test_core_migrations`,
   `test_core_no_hard_link`, `test_core_private_copy`,
   `test_core_validation`, `tests/conftest.py`,
   `tests/data/formats/generate.py`
+- Source externe lue : `src/shell-app.c` de gnome-shell (miroir GitHub
+  officiel, branche `main`, 11 décembre 2026), lignes 1430 à 1446
 - Issues ouvertes qui touchent l'axe : #248 (saisie gardée après un échec
   d'écriture), #249 (`copy_aside` sur un lien symbolique cassé)
 - Contrôles de référence (venv local, Python 3.13.18, conteneur en root) :
@@ -40,31 +42,466 @@
     écart connu). Les 8 tests ignorés le sont parce que le conteneur tourne
     en root, qui ignore les droits : les pannes de droits de cette revue
     sont donc simulées par monkeypatch, jamais par `chmod`
-- Tests jetables : `tests/revue_jetable/`, jamais commités, supprimés en
-  fin de session ; le code utile est recopié dans les fiches et l'annexe
+  - `tests/ui` non lancés : PyGObject n'est pas importable dans le
+    conteneur. Ce qui touche `ui/` est établi par lecture
+- Tests jetables : 9 fichiers dans `tests/revue_jetable/`, 72 tests
+  (paramètres compris), tous verts sauf le cas d'imbrication profonde (PE7), qui échoue
+  exprès. Jamais commités, supprimés en fin de session ; le code utile est
+  recopié dans les fiches et l'annexe A
 
 ## 2. Verdict
 
-À venir.
+À venir, après la contre-vérification.
 
 ## 3. Tableau des constats
 
-Provisoire (points 1 à 3).
-
 | ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà vu |
 |---|---|---|---|---|---|
-| PE1 | À corriger | Prouvé | `core/app.py:688-691`, `core/app.py:961-984`, `ui/window.py:691` | Un geste dont l'écriture a échoué n'est réessayé que par le geste suivant : la minuterie réessaie une fusion, jamais un geste, même disque réparé. Fermer la fenêtre ensuite perd tout ce qui a été fait depuis l'échec, sans écriture tentée ni avertissement | En partie : limite écrite en §2.9 (« n'existe qu'en mémoire ») ; #248 (double ajout). Le non-réessai et la perte à la fermeture ne sont écrits nulle part |
-| PE2 | À corriger | Prouvé | `core/storage.py:194-197`, `ui/window.py:487-489`, `core/app.py:414` | Un échec d'écriture ne dit jamais pourquoi : le journal donne le chemin, jamais l'erreur (`ENOSPC`, `EACCES`, `EROFS`…). Trois échecs n'écrivent même aucune ligne : archive illisible, `fsync` du dossier, ouverture du dossier. La fenêtre rattrape l'`OSError` d'un geste sans la journaliser | En partie : SY10 parle des lectures et écritures réussies, pas de la cause des échecs |
-| PE3 | Détail | Prouvé | `core/storage.py:193-201` | `fsync` du dossier en échec après `os.replace` : le fichier est écrit mais l'écriture est déclarée en échec (bannière), l'empreinte reste l'ancienne, la copie privée garde un geste de retard, aucune ligne au journal. Se répare à la relecture suivante | Oui, axe 1 « vu en passant » (soupçon) : prouvé ici |
-| PE4 | Détail | Prouvé | `core/app.py:898-910` | Avant un geste, toute `OSError` de la relecture devient « Rature cannot reach its data folder » avec « Choose a Folder… », y compris un disque plein pendant la sauvegarde avant migration d'un fichier qu'un autre appareil a écrit dans un format plus ancien | Voisin de C9 (pCloud pas prêt pris pour un dossier perdu) |
-| PE5 | Détail | Prouvé | `core/app.py:227-233` | Un JSON très imbriqué (plus de mille niveaux) lève `RecursionError`, qu'aucun appelant ne rattrape : au démarrage, pas de message ; pendant la minuterie, l'exception sort d'un rappel GLib. Fichier fabriqué seulement | Non |
-| PE6 | Détail | Prouvé | `core/storage.py:186`, `core/app.py:983` | Un texte avec un demi-caractère UTF-16 échappé (`\ud83d`) se charge, puis toute écriture lève `UnicodeEncodeError`, prise par la fenêtre pour un « refused business command ». Le fichier ne s'écrit plus jamais. Fichier modifié à la main seulement | Non |
-| PE7 | Détail | Prouvé | `core/migrations.py:51-53`, `core/migrations.py:68-70` | Les migrations 1 → 2 et 2 → 3 changent un `{}` ou un `""` en liste vide, en silence ; la 4 → 5 le laisse à la validation, qui le refuse. Une archive ancienne abîmée s'affiche vide au lieu d'illisible | Non |
-| PE8 | Détail | Prouvé | `core/session.py:174-189`, `core/models.py` (`from_dict`) | Validation des types, pas de la cohérence : deux tâches de même identifiant, ou un compteur en retard sur les numéros, se chargent ; la tâche suivante reprend alors un numéro existant | Non |
+| PE1 | À corriger | Prouvé | `core/app.py:688-691`, `core/app.py:961-984`, `ui/window.py:691` | Un geste dont l'écriture a échoué n'est réessayé que par le geste suivant : la minuterie réessaie une fusion, jamais un geste, même disque réparé. Fermer la fenêtre perd tout ce qui a été fait depuis l'échec, sans écriture tentée ni avertissement | En partie : limite écrite en §2.9 (« n'existe qu'en mémoire ») ; #248 (double ajout). Le non-réessai et la perte à la fermeture ne sont écrits nulle part |
+| PE2 | À corriger | Prouvé | `core/app.py:385-414`, `core/app.py:680-683`, `ui/application.py:158-163` | « Start Empty » ou « Save This Device's Data » dont l'écriture est refusée : l'interface le traite comme un retour à la normale. Le message ne revient plus tant que l'application tourne (la relecture ignore le fichier absent), seule la bannière d'échec reste. Si le fichier était illisible, il a déjà été mis de côté : le dossier n'a plus de `data.json` du tout | Axes 0 et 1 : `app.py:408-414` signalé, conséquences non établies. Prouvé ici |
+| PE3 | À corriger | Prouvé | `core/storage.py:194-197`, `core/app.py:230-233`, `core/app.py:414`, `ui/window.py:487-489` | Un échec ne dit jamais sa cause : écriture refusée sans `errno`, fichier illisible sans la raison (vide, tronqué, champ inconnu…). Trois échecs n'écrivent aucune ligne : archive illisible, `fsync` du dossier, ouverture du dossier. La fenêtre rattrape l'`OSError` d'un geste sans la journaliser | En partie : SY10 parle des lectures et écritures réussies, pas de la cause des échecs |
+| PE4 | À corriger | Prouvé | `core/app.py:346`, `core/app.py:374-406` | Le journal ne garde pas les décisions qui détruisent ou remplacent : un « Start Empty » réussi sur un fichier absent n'écrit aucune ligne, « Save This Device's Data » non plus ; la version de Rature n'apparaît nulle part. Correction de SY10 : lancé depuis GNOME Shell, Rature écrit déjà dans le journal système | Complète SY10 ; corrige sa phrase « il n'existe que si l'application a été lancée depuis un terminal » |
+| PE5 | Détail | Prouvé | `core/storage.py:193-201` | `fsync` du dossier en échec après `os.replace` : le fichier est écrit mais déclaré en échec (bannière), l'empreinte reste l'ancienne, la copie privée garde un geste de retard, aucune ligne au journal. Se répare à la relecture suivante | Oui, axe 1 « vu en passant » (soupçon) : prouvé ici |
+| PE6 | Détail | Prouvé | `core/app.py:906-910` | Avant un geste, toute `OSError` de la relecture devient « Rature cannot reach its data folder » avec « Choose a Folder… », y compris un disque plein pendant la sauvegarde avant migration d'un fichier qu'un autre appareil a écrit dans un format plus ancien | Voisin de C9 (pCloud pas prêt pris pour un dossier perdu) |
+| PE7 | Détail | Prouvé (`core`), à vérifier (`ui`) | `core/app.py:227-233`, `ui/application.py:133-163`, `ui/application.py:94-96` | Un JSON imbriqué sur plus de mille niveaux lève `RecursionError`, qu'aucun appelant ne rattrape. Plus généralement, toute exception hors de la liste de `_settle` laisse `read_failure_shown` vrai : plus aucune relecture automatique. Fichier fabriqué seulement | Non |
+| PE8 | Détail | Prouvé | `core/storage.py:186`, `core/app.py:983`, `ui/window.py:505-506` | Un texte avec un demi-caractère UTF-16 échappé (`\ud83d`) se charge, puis toute écriture lève `UnicodeEncodeError`, journalisée comme « refused business command ». Le fichier ne s'écrit plus jamais. Fichier modifié à la main seulement | Non |
+| PE9 | Détail | Prouvé | `core/migrations.py:51-53`, `core/migrations.py:68-70` | Les migrations 1 → 2 et 2 → 3 changent un `{}` ou un `""` en liste vide, en silence ; la 4 → 5 le laisse à la validation, qui le refuse. Une archive ancienne abîmée s'affiche vide au lieu d'illisible | Non |
+| PE10 | Détail | Prouvé | `core/session.py:174-189` | Validation des types, pas de la cohérence : deux tâches de même identifiant, ou un compteur en retard sur les numéros, se chargent ; la tâche suivante reprend alors un numéro existant | Non |
+| PE11 | Détail | Prouvé | `core/app.py:456-461`, `core/app.py:622` | Une copie privée qui ne se charge pas est ignorée, puis écrasée à l'écriture suivante, sans être mise de côté. `data.json` illisible n'est jamais écrasé, une archive illisible est mise de côté : la copie privée est le seul fichier traité ainsi | Non |
+| PE12 | Détail | Prouvé | `core/storage.py:485-497`, `core/storage.py:423-433` | Dossier d'état : un arrêt brutal pendant l'écriture de la copie laisse `.private-copy.json.<pid>.tmp`, avec le texte des tâches, que rien ne supprime jamais (le ménage ne regarde que le dossier de données). Un dossier d'état qui existait déjà en `0o755` le reste | Non |
+| PE13 | Détail | Prouvé | `core/storage.py:193` | Un `data.json` qui est un lien symbolique vers un autre dossier est remplacé par un fichier ordinaire à la première écriture : la cible n'est plus jamais mise à jour, sans un mot | Non |
 
-## 4. Fiches des constats bloquants et à corriger
+## 4. Fiches des constats à corriger
 
-À venir.
+Aucun constat bloquant : sur un seul appareil, rien dans le code ne détruit
+ni n'abîme le fichier de données par lui-même (section 5.1). Les quatre
+fiches ci-dessous partagent le harnais de l'annexe A.
+
+### PE1. Un geste dont l'écriture a échoué n'existe qu'en mémoire, et se perd à la fermeture
+
+**Scénario.**
+
+1. Le disque est plein, ou le dossier passe en lecture seule, ou le quota
+   pCloud est atteint (lecture possible, écriture refusée).
+2. VertOurs ajoute « B ». La tâche s'affiche, la bannière « Changes could
+   not be saved to disk. » apparaît.
+3. Il libère de la place. Rien ne se passe : la minuterie relit le
+   fichier, le trouve inchangé et n'écrit rien.
+4. Il ferme Rature. Aucune écriture n'est tentée, aucun avertissement.
+   « B » n'existe plus nulle part, ni sur le disque ni dans la copie
+   privée.
+
+**Pourquoi c'est un défaut.** L'échec d'une écriture de fusion est
+réessayé à chaque relecture (`_merge_unsaved`, `app.py:688-691`, voulu par
+§2.9). L'échec d'un geste ne l'est pas : seul le geste suivant réécrit. La
+spec accepte qu'un geste en échec « n'existe qu'en mémoire » ; elle ne dit
+pas qu'il se perd à la fermeture alors que le disque accepte de nouveau
+d'écrire. Le compagnon Android, que le système peut tuer à tout moment,
+est encore plus exposé.
+
+**Preuve.**
+
+```python
+def test_a_failed_gesture_is_not_retried_by_the_timer(data_dir, monkeypatch):
+    clock = Clock()
+    app = App.open(data_dir, clock=clock)
+    app.add("A")
+    with monkeypatch.context() as mp:
+        mp.setattr(os, "replace", fail(errno.ENOSPC))
+        with pytest.raises(OSError):
+            app.add("B")
+    for _ in range(12):                 # one minute of polls, disk healthy again
+        clock.tick(seconds=5)
+        app.poll()
+    assert app.write_failed
+    assert texts(storage.load(data_dir=data_dir)) == ["A"]
+    assert texts(App.open(data_dir, clock=clock)) == ["A"]    # passes: B is lost
+```
+
+Le test passe : il constate le comportement. Même résultat pour les quatre
+pannes d'avant le remplacement (annexe A.1).
+
+**Piste.** Traiter un geste en échec comme une fusion en échec : réessayer
+à chaque relecture. À la fermeture, tenter une dernière écriture, et
+demander confirmation si elle échoue encore.
+
+**Effort.** S (`core`), plus S pour la fermeture (`ui/`, axe 3).
+
+### PE2. Une sortie confirmée dont l'écriture échoue passe pour un retour à la normale
+
+**Scénario** (en cours d'exécution ; même chose au démarrage avec « Start
+Empty »).
+
+1. `data.json` disparaît, ou devient illisible. Après 30 secondes, le
+   message de §3.6 s'affiche.
+2. VertOurs choisit « Save This Device's Data », confirme.
+3. `save_device_data` relit, met de côté le fichier illisible s'il y en a
+   un (renommage, qui part aussi vers les autres appareils), remet
+   l'empreinte à `None`, puis écrit. L'écriture est refusée :
+   `_save_confirmed` journalise « could not write the data in … » et
+   n'en dit pas plus (`app.py:408-414`).
+4. `_settle` ne voit aucune exception et appelle `data_recovered()`
+   (`application.py:158-163`) : le message se ferme comme si tout allait
+   bien. Seule reste la bannière « Changes could not be saved to disk. ».
+5. Toutes les 5 secondes, la relecture trouve le fichier absent ; avec une
+   empreinte à `None`, elle conclut « pas encore écrit » et se tait
+   (`app.py:680-683`). Le message ne revient plus.
+6. Chaque geste s'applique en mémoire et échoue à l'écriture (PE1). À la
+   fermeture, tout est perdu, sauf ce que la copie privée avait déjà.
+
+Au démarrage (« Start Empty », le cas du Dell) : la fenêtre s'ouvre sur une
+journée vide avec la bannière, et le lancement suivant redonne le même
+message. C'est exactement « accepté, sans effet ».
+
+**Pourquoi c'est un défaut.** L'état affiché ment par omission : le dossier
+n'a plus de fichier de données, et rien ne le dit. Dans le cas « illisible »,
+le fichier d'origine a déjà été renommé en `data.json.<date>.bak` : le
+dossier synchronisé n'a plus de `data.json` du tout, ce que voient aussi
+les autres appareils.
+
+Un point rassurant, prouvé : quand l'écriture échoue, la copie privée n'est
+**pas** touchée. Elle garde les dernières tâches de l'appareil (voir 5.1 et
+la question 1).
+
+**Preuve.**
+
+```python
+@pytest.mark.parametrize("damage", ["missing", "unreadable"])
+def test_save_device_data_with_the_write_refused(damage, data_dir, monkeypatch):
+    clock = Clock()
+    app = App.open(data_dir, clock=clock)
+    app.add("kept on this device")
+    main = data_dir / "data.json"
+    main.unlink() if damage == "missing" else main.write_bytes(b"{half")
+    clock.tick(seconds=31); app.poll()
+    clock.tick(seconds=31)
+    with pytest.raises((DataFileMissingError, DataFileUnreadableError)):
+        app.poll()                       # the message of §3.6
+    with monkeypatch.context() as mp:
+        mp.setattr(storage, "_atomic_write_json", fail(errno.EACCES))
+        app.save_device_data()           # no exception: _settle sees a recovery
+        for _ in range(12):
+            clock.tick(seconds=5)
+            app.poll()                   # silent: no message any more
+        with pytest.raises(OSError):
+            app.add("after the way out")
+    assert app._fingerprint is None
+```
+
+```text
+MISSING     write_failed True, folder [], private copy ['kept on this device']
+UNREADABLE  write_failed True, folder ['data.json.20261207-090102.bak'],
+            private copy ['kept on this device']
+```
+
+Et pour « Start Empty » au démarrage : `empty.write_failed` vrai, journée
+vide, copie privée intacte, relecture muette, et `App.open` suivant lève
+encore `DataFileMissingError`.
+
+**Piste.** Dans `_settle`, ne pas appeler `data_recovered()` quand
+`write_failed` est vrai après une sortie confirmée : revenir au message
+avec la cause. Dans `save_device_data`, ne mettre de côté le fichier
+illisible qu'une fois l'écriture de remplacement réussie (copie puis
+`os.replace`, au lieu d'un renommage d'abord).
+
+**Effort.** S à M (une partie dans `ui/`).
+
+### PE3. Un échec ne dit jamais sa cause
+
+**Constat.** Inventaire des lignes écrites quand quelque chose échoue :
+
+| Échec | Ligne au journal | Cause donnée |
+|---|---|---|
+| Écriture de `data.json` ou d'une archive (création, `fsync`, `os.replace`) | `ERROR failed to write <chemin>` (`storage.py:196`) | Non |
+| `fsync` ou ouverture du dossier après `os.replace` | **Aucune** | Non |
+| Lecture d'une archive existante (`EIO`) avant de la fusionner | **Aucune** | Non |
+| L'`OSError` d'un geste, vue par la fenêtre | **Aucune** (`window.py:487-489`) | Non |
+| Sortie confirmée qui n'écrit pas | `WARNING could not write the data in <dossier>` | Non |
+| Fichier illisible | `WARNING the data file cannot be read: <chemin>` (`app.py:232`) | Non : ni « vide », ni « tronqué », ni « champ inconnu » |
+| Copie privée qui ne se charge pas, ou ne s'écrit pas | Chemin seul | Non |
+| Archive illisible dans Archives, la recherche ou Statistiques | **Aucune** (`app.py:524`, `app.py:555`, `archives_window.py:176`) | Non |
+| Dossier inaccessible au démarrage (`OSError`) | `ERROR cannot use the data folder` avec la pile (`application.py:150`) | **Oui** |
+| Relecture refusée sur la minuterie ou au retour du focus | `WARNING could not read the data file again` avec la pile (`window.py:273`, `337`) | **Oui** |
+
+**Pourquoi c'est un défaut.** Devant « Rature ne marche plus sur le Dell »,
+le journal ne permet pas de séparer un disque plein (`ENOSPC`), un dossier
+refusé (`EACCES`, `EPERM`), un disque en lecture seule (`EROFS`), un fichier
+vide ou un fichier tronqué. `validation.py` construit pourtant des messages
+sans valeur, justement pour pouvoir les journaliser, et `_parse` les jette.
+
+**Preuve.**
+
+```python
+def test_the_failure_log_carries_no_reason(data_dir, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    app = App.open(data_dir, clock=Clock())
+    app.add("A")
+    with monkeypatch.context() as mp:
+        mp.setattr(os, "replace", fail(errno.ENOSPC))
+        with pytest.raises(OSError):
+            app.add("B")
+    lines = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert lines == [f"failed to write {data_dir / 'data.json'}"]
+```
+
+Le test passe. Pour les lignes absentes : `test_fsync_dir_failure_…` et
+`test_an_archive_that_cannot_be_read_stops_the_write` (annexe A.1) ne
+trouvent aucune ligne de niveau `WARNING` ou plus.
+
+**Piste.** Ajouter `strerror` et `errno` à chaque ligne d'échec, le type et
+le message de l'erreur de validation à « cannot be read » (ils ne portent
+jamais de texte de tâche : à garder ainsi), et une ligne dans `_perform`.
+
+**Effort.** S.
+
+### PE4. Les décisions qui remplacent des données ne laissent pas de trace
+
+**Constat.** Un « Start Empty » réussi sur un fichier absent n'écrit que
+deux lignes, celles d'avant la décision :
+
+```text
+INFO     starting, data directory: %s
+WARNING  the data file is missing: %s
+```
+
+Rien ne dit « l'utilisateur a choisi Start Empty », ni que la journée vide
+a été écrite, ni que la copie privée a été remplacée. Même silence pour
+« Save This Device's Data » réussi. Le démarrage ne donne pas la version de
+Rature (`app.py:346`), alors que l'axe 1 cite « une version plus ancienne
+sur un PC » parmi les hypothèses.
+
+**Correction de SY10.** SY10 écrit que le journal « n'existe que si
+l'application a été lancée depuis un terminal ». Sous GNOME, c'est
+probablement faux : GNOME Shell lance chaque application avec sa sortie
+standard et sa sortie d'erreur branchées sur le journal système, sous
+l'identifiant du fichier `.desktop` (`sd_journal_stream_fd
+(shell_app_get_id (app), LOG_INFO, FALSE)`, `src/shell-app.c`
+lignes 1432 à 1446, branche `main` lue le 11 décembre 2026). Les lignes
+`INFO` de Rature lancé depuis le menu y sont donc, avec la durée de
+conservation du journal. Non vérifié sur une vraie session ni sur une
+version précise de GNOME ; sans objet hors de GNOME.
+
+**Pourquoi c'est un défaut.** Pour reconstituer une perte, il faut savoir
+quand l'utilisateur a choisi de remplacer des données, avec quelle version,
+et ce qui a été écrit à ce moment. SY10 liste les écritures et lectures
+ordinaires ; ces décisions-là manquent en plus, et ce sont les seules qui
+remplacent des données par choix.
+
+**Preuve.** `test_start_empty_on_a_missing_file_leaves_no_line_of_its_own`
+(annexe A.6) : les deux lignes ci-dessus, rien d'autre, au niveau `DEBUG`.
+`grep -n "version" src/rature/main.py src/rature/core/app.py` : aucune
+ligne de journal ne porte la version.
+
+**Piste.** Une ligne `WARNING` par sortie confirmée (« started empty »,
+« saved this device's data »), avec l'empreinte courte de ce qui est
+écrit ; la version dans la ligne « starting ». Sans texte de tâche.
+
+**Effort.** S.
+
+## 5. Livrables propres à l'axe
+
+### 5.1 Lien avec les symptômes
+
+Ce qu'un seul appareil peut expliquer. Rappel : Rature ne supprime ni ne
+renomme jamais `data.json`, sauf la mise de côté d'un fichier illisible
+après confirmation (`storage.set_aside`, appelé seulement par
+`start_empty` et `save_device_data`). Vérifié par lecture de tous les
+`unlink`, `rename` et `replace` de `core/storage.py`.
+
+| Symptôme | Ce que cet axe en dit |
+|---|---|
+| Dell : fichier absent annoncé | Un appareil seul ne fait pas disparaître `data.json`. Seule exception : un autre appareil qui a mis de côté un fichier illisible puis n'a pas pu écrire (PE2) laisse le dossier sans `data.json`, pour tous. La cause reste à chercher du côté du transport (axe 0) |
+| « Start Empty » refusé plusieurs fois, puis accepté, sans effet | **Expliqué si l'écriture a échoué** (PE2, prouvé) : fenêtre vide avec bannière, relecture muette, même message au lancement suivant. L'autre lecture (écriture locale réussie, jamais arrivée dans le cloud) est C2. Le moyen de trancher est sur le Dell : la copie privée (ci-dessous) et le journal système (PE4) |
+| Les dernières tâches du Dell sont perdues | SY2/C6 si l'écriture de « Start Empty » a réussi. **Si elle a échoué, la copie privée du Dell contient encore ces tâches** (PE2, prouvé). Autre cause possible, propre à cet axe : des tâches ajoutées sous la bannière d'échec, puis Rature fermé (PE1) |
+| Plus rien ne marche sur le Dell ni le PC fixe | Rien de prouvé ici. Le journal ne permettrait pas de dire pourquoi (PE3) ; le journal système de GNOME, s'il existe, dirait au moins quel message et quand (PE4) |
+| `os.link` refusé le 6 décembre | Repli prouvé à chaque étape (A.3). Coût résiduel écrit dans l'ADR : un arrêt brutal pendant la copie laisse une sauvegarde tronquée, gardée pour toujours |
+| Synchro « une fois sur deux », suppressions qui ne passent pas | Hors de portée d'un seul appareil : un appareil seul garde ses suppressions, à travers les migrations comprises (A.3). Voir axes 0 et 1 |
+
+**À faire sur le Dell avant tout nouveau lancement de Rature** : copier
+`~/.var/app/io.github.vertours.Rature/.local/state/rature/private-copy.json`
+ailleurs. Chaque écriture réussie la remplace. Voir la question 1.
+
+### 5.2 Ce qui resservira dans le chemin A, et ce qui sera à refaire
+
+Chemin A : une copie locale qui fait foi, dans le stockage privé de
+l'appli, et un échange avec pCloud par son API (axe 0, 5.3).
+
+**Resservira tel quel**
+
+- `_atomic_write_json` pour la copie locale : temporaire, `fsync`,
+  `os.replace`, `fsync` du dossier. Prouvé à chaque étape (A.1). Dans un
+  stockage privé ext4 ou f2fs, lien physique et `fsync` du dossier
+  marchent : PE5 et le repli `_create_new` n'y jouent plus
+- La lecture stricte (`validation.py`, les `from_dict`) : aucun plantage
+  sur environ 2 000 fichiers abîmés, 2 204 troncatures refusées (A.2).
+  Elle vaut pour un fichier téléchargé comme pour un fichier lu sur disque
+- Les migrations et leur enchaînement : sans perte sur les 7 échantillons
+  réels (A.3). `parse_main` prend déjà des octets, ce qui convient à un
+  corps de réponse HTTP
+- L'empreinte SHA-256 du contenu, pour la copie locale. Côté pCloud, l'API
+  donne sa propre empreinte (`hash`, axe 0) : les deux coexisteront
+- Le format JSON versionné, `Store.to_dict`, le JSON canonique, la fusion
+  (axe 1), la fusion des archives et la mise de côté d'une archive
+  illisible
+- La taxonomie d'erreurs (`DataFileMissingError`,
+  `DataFileUnreadableError`, `FutureVersionError`), qui se transpose en
+  « absent du cloud », « contenu illisible », « version plus récente »
+
+**À adapter**
+
+- La sauvegarde avant migration écrit à côté de `main_file_path(data_dir)`.
+  Pour un fichier distant, il faut une destination locale : le dossier
+  privé, avec un nom qui dit d'où vient le fichier
+- La copie privée devient la base locale. Ce qui lui manque pour faire foi
+  (point 4 de la checklist, A.4) :
+  - [ ] être écrite **avant** l'envoi, comme point de validation du geste.
+    Aujourd'hui elle est écrite après `data.json`, et seulement s'il a
+    réussi (`app.py:617-622`)
+  - [ ] un échec de son écriture doit être un échec du geste, avec la
+    bannière. Aujourd'hui : une ligne au journal, rien d'autre (§2.9,
+    voulu pour un filet)
+  - [ ] ne jamais être ignorée pour son âge. La limite de 30 jours
+    (`app.py:465`) protège un filet ; une base qui fait foi n'en a pas
+  - [ ] ne jamais être écrasée quand elle ne se charge pas : la mettre de
+    côté (PE11)
+  - [ ] plusieurs générations, comme le demande déjà SY10
+  - [ ] garder l'empreinte distante de la dernière synchro et un drapeau
+    « envoi en attente » : sans eux, impossible de distinguer « rien à
+    envoyer » de « changements locaux pas encore partis », ni de recréer
+    le fichier distant manquant à partir du local (C7)
+  - [ ] une identité distante (compte, identifiant du fichier) au lieu du
+    chemin du dossier (`_same_folder`, `app.py:462`)
+  - [ ] décider du sort des archives (question Q5 de l'axe 0) : elles
+    n'ont pas de copie privée aujourd'hui
+- `_write_failed` doit se scinder : « écriture locale en échec » (grave,
+  bannière) et « envoi en attente » (normal hors ligne, discret)
+- PE1 devient plus grave sur Android, où le système tue l'appli : aucun
+  état ne doit vivre seulement en mémoire. L'écriture locale par geste,
+  synchrone, existe déjà ; il faut que ce soit elle qui fasse foi
+- PE3 et PE4 : sur Android, ni terminal ni journal système lisible par
+  VertOurs. Il faudra un fichier journal dans le stockage privé, avec les
+  causes, et la même règle « jamais de texte de tâche »
+
+**Deviendra inutile**
+
+- Pour le fichier distant : `remove_stale_temp_files` et les noms
+  temporaires par numéro de processus (SY9, C4), `_create_new` et le repli
+  sans lien physique, `restrict_data_dir_permissions`, la détection des
+  copies de conflit, la patience de 30 secondes pour un fichier à moitié
+  livré (une API rend un contenu entier ou une erreur), le dossier choisi
+  par le portail
+- « Start Empty » et « Save This Device's Data » perdent presque tout leur
+  sens : un fichier distant absent se recrée depuis la base locale (C7)
+
+**Gênera**
+
+- La copie privée liée au chemin du dossier, et `join`/`examine`
+  (`app.py:764-896`) : une grosse part de `App` et de ses tests sert le
+  dossier choisi, que le chemin A remplace. À isoler avant d'ajouter le
+  distant, pour ne pas faire coexister deux modèles dans `App`
+- `DataFolderUnreachableError` et `_check_reachable` mélangent déjà
+  « dossier perdu » et « dossier refusé » (PE6, C9) : le réseau et
+  l'authentification ajouteront deux cas de plus, à séparer dès le départ
+
+## 6. Points forts à ne pas casser
+
+- L'écriture atomique tient à chaque étape en panne : fichier toujours
+  lisible, aucun temporaire orphelin dans le dossier de données (A.1)
+- Lecture stricte exemplaire : chaque champ, chaque type, chaque clé
+  inconnue ou manquante ; messages sans valeur ; aucun fichier abîmé ne
+  passe ni ne fait planter (hors PE7, fabriqué)
+- Un fichier illisible n'est jamais écrasé ni renommé d'office ; une
+  version plus récente n'est jamais réécrite
+- Migrations pures, qui construisent un nouveau dictionnaire, testées sur
+  de vrais fichiers de chaque version publiée ; sauvegarde octet pour
+  octet, jamais écrasée, en `0o600`
+- Passage du jour déterministe : une archive écrite deux fois après une
+  panne se refusionne à l'identique, sans doublon (A.1)
+- Une copie privée n'est jamais remplacée par une écriture qui a échoué
+  (PE2) : elle protège justement contre les sorties confirmées qui
+  échouent
+- Couverture 100 %, échantillons de format régénérables par
+  `generate.py` à partir des tags
+
+## 7. Questions pour VertOurs
+
+1. Sur le Dell, avant de relancer Rature : copier `private-copy.json`
+   (chemin en 5.1) ailleurs, puis regarder si les tâches perdues y sont.
+   Commande, qui n'affiche que les textes, à lancer sur le Dell (non
+   essayée ici) :
+   `python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d['written_at']); print([t['text'] for t in d['data']['tasks']])" private-copy.json`.
+   Si elles y sont, l'écriture de « Start Empty » a échoué (PE2) et elles
+   sont récupérables.
+2. Rature est-il lancé depuis le menu de GNOME sur le Dell et le PC fixe ?
+   Si oui, `journalctl --user -t io.github.vertours.Rature.desktop --since 2026-12-01`
+   devrait montrer ses lignes (commande non vérifiée ; à défaut,
+   `journalctl --since 2026-12-01 | grep "rature\."`).
+3. Un geste en échec doit-il être réessayé tout seul quand le disque
+   l'accepte de nouveau (PE1) ? Et la fermeture doit-elle prévenir ?
+4. Dans le chemin A, la base locale ne doit plus jamais être ignorée pour
+   son âge : d'accord pour lever la limite de 30 jours pour elle seule ?
+5. Les journaux doivent-ils aller dans un fichier (dossier d'état), au
+   moins sur Android ?
+
+## 8. Vu en passant, hors de cet axe
+
+- Axe 1 : une archive illisible est renommée en `.unreadable.bak` avant
+  d'écrire celle de l'appareil (`app.py:245-253`). Une archive en cours de
+  livraison par l'outil de synchro est un cas « illisible » : le même
+  argument que pour `data.json` (« renommer un fichier en cours d'arrivée,
+  c'est déjà écrire ») s'applique, et §2.9 l'accepte ici. À regarder avec
+  le passage du jour à deux appareils
+- Axe 3 : `_perform` ne journalise pas une `OSError` ; `_settle` laisse
+  l'application dans l'état « message affiché » pour toute exception
+  imprévue (PE7) ; #248 est voisin de PE1
+- Axe 1 et chemin A : `_gesture` transforme une `KeyError` ou une
+  `ValueError` levée sur des données fraîches en « geste refusé »
+  (`app.py:976-981`), y compris quand c'est un bogue. Voulu par l'ADR,
+  mais un bogue après une fusion passe alors pour un toast
+- Axe 5 : aucun test de panne après `os.replace` (PE5), ni de geste en
+  échec suivi d'une relecture (PE1), ni de sortie confirmée qui n'écrit
+  pas (PE2) ; les tests de droits sont sautés en root, la CI tourne-t-elle
+  en root ?
+
+## 9. Constats écartés
+
+- **Sauvegarde tronquée par un arrêt brutal sur un stockage sans lien
+  physique** : reproduite (A.3), mais limite écrite et acceptée (ADR 0009,
+  addendum du 6 décembre ; §2.7.10). Piste de détail, non retenue comme
+  constat : vérifier qu'une sauvegarde existante se décode, sinon en faire
+  une seconde (`.v4-2.bak`)
+- **Copie privée qui ne s'écrit pas** : journalisée sans bannière, voulu
+  par §2.9 et déjà testé (`test_a_copy_that_cannot_be_kept_…`). Ne devient
+  un défaut que dans le chemin A (5.2)
+- **Âge de la copie privée compté en UTC contre une date locale** :
+  soupçon d'un jour d'écart. Essai à 00 h 30 heure de Paris : la date UTC
+  et la journée de référence (avant 4 h) coïncident. Dans les fuseaux à
+  l'ouest de UTC, l'écart va dans le sens qui garde la copie. Écarté
+- **Passage du jour sur une longue absence** : `roll_over_to` saute
+  directement à la date du jour, sans boucle par jour. Pas de lenteur
+- **Mise de côté qui écraserait un fichier** (`set_aside`, `rename`) :
+  fenêtre entre `exists()` et `rename()` de quelques microsecondes, sur un
+  nom horodaté à la seconde ; #249 traite le cas voisin du lien cassé
+- **`os.fsync` sur un dossier FUSE qui ne l'implémente pas** : le noyau
+  change `ENOSYS` en succès ; l'axe 0 l'a vu réussir sur un FUSE qui imite
+  pCloud. PE5 reste un détail
+
+## 10. Checklist de test manuel
+
+- [ ] Dell : sauvegarder puis inspecter `private-copy.json` (question 1)
+- [ ] Dell et PC fixe : `journalctl` (question 2), et noter si Rature est
+      lancé depuis le menu ou un terminal
+- [ ] Disque plein simulé sur un PC (dossier choisi sur une petite clé USB
+      remplie) : ajouter une tâche, vérifier la bannière, libérer de la
+      place, attendre une minute, fermer, rouvrir. Attendu au commit revu :
+      la tâche est perdue (PE1)
+- [ ] Même montage : faire disparaître `data.json`, attendre le message,
+      choisir « Save This Device's Data » avec la clé pleine. Attendu : le
+      message se ferme, la bannière reste, plus de message ensuite (PE2)
+- [ ] Contrôle visuel de la bannière et des messages pendant ces essais
+      (axe 3)
+- [ ] Sous Flatpak, droits de `~/.var/app/io.github.vertours.Rature/` et de
+      `.local/state/rature/` (`stat -c %a`), pour PE12
 
 ## Annexe A. Résultats par point de la checklist
 
@@ -103,7 +540,7 @@ l'application est fermée et rouverte.
 Le fichier reste lisible à chaque étape, sans temporaire orphelin :
 l'écriture atomique tient. Avant le remplacement, mémoire et disque restent
 cohérents (la mémoire a un geste d'avance, marqué `write_failed`). Après le
-remplacement, c'est l'inverse : disque juste, état faux (PE3).
+remplacement, c'est l'inverse : disque juste, état faux (PE5).
 
 ```python
 @pytest.mark.parametrize("step", list(STEPS))
@@ -127,7 +564,7 @@ Pannes pendant l'écriture des archives (passage du jour en attente) :
 |---|---|
 | Deux archives en attente, la seconde échoue (`ENOSPC`) | La première est écrite et sort de la file, `data.json` intact, la seconde reste en attente. Tué puis rouvert : l'archive se fusionne avec elle-même, aucun doublon, la réserve juste |
 | Archive écrite, `data.json` en échec, tué | Rouvert le lendemain : l'archive est refusionnée à l'identique (passage du jour déterministe), réserve et journée justes. Seul le geste du jour est perdu (PE1) |
-| Archive existante illisible (`EIO`) | Rien n'est écrit, la bannière s'affiche, **aucune ligne au journal** (PE2) |
+| Archive existante illisible (`EIO`) | Rien n'est écrit, la bannière s'affiche, **aucune ligne au journal** (PE3) |
 
 ### A.2 Lecture (point 2)
 
@@ -141,9 +578,9 @@ Pannes pendant l'écriture des archives (passage du jour en attente) :
 | `version` : 6 | « Version plus récente » (`FutureVersionError`) |
 | Champ inconnu, en tête ou dans un élément ; champ manquant | Illisible |
 | Chaque valeur d'un vrai fichier remplacée par chacune de 13 valeurs (`null`, booléen, entiers, flottant, textes, date impossible, listes, objets) : environ 2 000 fichiers | **Aucun plantage** : soit illisible, soit chargé avec une valeur du bon type |
-| Imbrication de 100 000 crochets | **`RecursionError` non rattrapée** (PE5) |
-| `"text": "call \ud83d"` | Se charge ; toute écriture échoue ensuite (PE6) |
-| Deux tâches de même `id` ; `counter` à 1 | Se chargent ; numéro en double au geste suivant (PE8) |
+| Imbrication de 100 000 crochets | **`RecursionError` non rattrapée** (PE7) |
+| `"text": "call \ud83d"` | Se charge ; toute écriture échoue ensuite (PE8) |
+| Deux tâches de même `id` ; `counter` à 1 | Se chargent ; numéro en double au geste suivant (PE10) |
 | Format plus ancien | Voir A.3 |
 
 ```python
@@ -169,7 +606,7 @@ def test_every_field_with_every_wrong_type(data_dir):
 | Les mêmes, ouverts le lendemain | Le passage du jour archive toutes les tâches et suppressions de l'échantillon |
 | Tué juste avant le lien de la sauvegarde | Temporaire `.data.json.v4.bak.<pid>.tmp` laissé ; au lancement suivant il est supprimé et la sauvegarde refaite, entière |
 | Lien refusé, tué au milieu de la création exclusive | **Sauvegarde tronquée** (2 363 octets sur 4 726), gardée au lancement suivant ; après le premier geste, plus aucune copie entière du fichier version 4. Limite écrite (ADR 0009, addendum du 6 décembre ; §2.7.10) |
-| Migrations 1 → 2 et 2 → 3 sur `{}` ou `""` | Deviennent `[]` (PE7) ; la 4 → 5 laisse la valeur, refusée ensuite |
+| Migrations 1 → 2 et 2 → 3 sur `{}` ou `""` | Deviennent `[]` (PE9) ; la 4 → 5 laisse la valeur, refusée ensuite |
 
 ```python
 @pytest.mark.parametrize("tag", TAGS)
@@ -189,3 +626,95 @@ def test_a_real_sample_keeps_every_field_through_open_and_write(tag, tmp_path):
 Le processus tué l'est par `SIGKILL` dans un sous-processus, au point
 voulu (remplacement de `os.link`, ou d'un `write` qui n'écrit que la
 moitié du contenu).
+
+### A.4 La copie privée (point 4)
+
+| Propriété | Constat |
+|---|---|
+| Générations | Une seule : chaque écriture réussie la remplace (`storage.py:497`). Après deux gestes, le dossier d'état ne contient que `private-copy.json` |
+| Moment | Après `data.json`, et seulement s'il a réussi (`app.py:617-622`). Une écriture de `data.json` en échec laisse la copie intacte (A.1, PE2) |
+| Limite d'âge | Ignorée si elle a plus de 30 jours de moins que la journée du fichier (`app.py:465`) |
+| Droits | Fichier `0o600` ; dossier créé en `0o700`, mais un dossier existant en `0o755` le reste (PE12) |
+| Écriture atomique | Oui, même fonction que `data.json`, `fsync` compris. Un `SIGKILL` juste avant le remplacement laisse l'ancienne copie intacte, et un temporaire jamais supprimé (PE12) |
+| Copie qui ne se charge pas | Ignorée avec un avertissement, puis écrasée à l'écriture suivante, rien de mis de côté (PE11) |
+| Usage | Seulement au démarrage, fusionnée avec un fichier qui se charge ; jamais seule (C7) |
+
+```python
+def test_an_unreadable_copy_is_ignored_then_overwritten(data_dir, state_dir):
+    app = App.open(data_dir, clock=Clock())
+    app.add("in the file")
+    copy = state_dir / "private-copy.json"
+    copy.write_text(copy.read_text()[:-40])
+    damaged = copy.read_bytes()
+    App.open(data_dir, clock=Clock()).add("next")
+    assert copy.read_bytes() != damaged
+    assert sorted(p.name for p in state_dir.iterdir()) == ["private-copy.json"]
+
+def test_a_kill_while_keeping_the_copy_leaves_its_temp_file_for_good(tmp_path):
+    # Sub-process: os.replace sends SIGKILL when its target is the copy.
+    ...
+    for _ in range(3):
+        App.open(data, clock=Clock()).add("later")
+    left = sorted(p.name for p in (state / "rature").iterdir())
+    # ['.private-copy.json.4422.tmp', 'private-copy.json']
+```
+
+### A.5 « Save This Device's Data » dont l'écriture échoue (point 5)
+
+Résultat brut du test de la fiche PE2 :
+
+```text
+MISSING     write_failed True, fingerprint None, folder [],
+            memory ['after the way out', 'kept on this device'],
+            private copy ['kept on this device'],
+            log: 3 x "the data file is missing", "could not write the data in …"
+UNREADABLE  write_failed True, fingerprint None,
+            folder ['data.json.20261207-090102.bak'],
+            memory ['after the way out', 'kept on this device'],
+            private copy ['kept on this device'],
+            log: 3 x "cannot be read", "set an unreadable data file aside: …",
+                 "could not write the data in …"
+```
+
+Dès que le dossier accepte d'écrire, le geste suivant écrit toute la
+mémoire : rien n'est perdu tant que l'application reste ouverte.
+
+### A.6 Le journal (point 6)
+
+```python
+def test_start_empty_on_a_missing_file_leaves_no_line_of_its_own(data_dir, caplog):
+    caplog.set_level(logging.DEBUG)
+    app = App.open(data_dir, clock=clock)
+    app.add("only here")
+    (data_dir / "data.json").unlink()
+    caplog.clear()
+    App.start_empty(data_dir, clock=clock)
+    # [r.msg for r in caplog.records]:
+    # ['starting, data directory: %s', 'the data file is missing: %s']
+```
+
+Inventaire des `except` du périmètre (lecture) : aucun n'avale une
+exception sans journaliser, sauf `_remove_if_still` (`storage.py:364`,
+voulu : ne retire qu'un fichier à soi), la lecture des archives pour
+Archives, la recherche et Statistiques (voulu par §3.5 et §3.13, mais sans
+ligne), et `_perform` pour l'`OSError` d'un geste (PE3). Les plus larges,
+`(OSError, ValueError, KeyError, TypeError, FutureVersionError)`, sont
+ceux de la copie privée et des archives : ils ne masquent pas de bogue de
+programmation courant, mais ne disent pas laquelle des cinq est arrivée.
+
+### A.7 Divers
+
+```python
+def test_the_first_write_replaces_the_link(tmp_path):      # PE13
+    App.open(elsewhere, clock=clock).add("written in the cloud folder")
+    (data_dir / "data.json").symlink_to(elsewhere / "data.json")
+    App.open(data_dir, clock=clock).add("after the link")
+    # is_symlink() False; the target still holds only the first task
+
+def test_lone_surrogate_loads_then_every_write_fails(data_dir):   # PE8
+    text = json.dumps(full).replace('"call"', '"call \\ud83d"')
+    (data_dir / "data.json").write_text(text, encoding="utf-8")
+    app = App.open(data_dir, clock=clock)
+    with pytest.raises(UnicodeEncodeError):        # a ValueError
+        app.add("new")
+```
