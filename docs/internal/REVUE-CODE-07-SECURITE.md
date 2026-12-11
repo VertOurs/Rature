@@ -1,7 +1,5 @@
 # Revue de code 07 : sécurité, confidentialité et chaîne d'approvisionnement
 
-**EN COURS** (contre-vérification à faire)
-
 Modèle de menace, écrit avant la lecture du code (détail et constats
 rattachés en 5.1) :
 
@@ -56,12 +54,16 @@ rattachés en 5.1) :
     couverture 100 %
 - Tests jetables : 5 fichiers dans `tests/revue_jetable/`, jamais commités,
   supprimés en fin de session ; le code utile est en annexe A
+- Contre-vérification : un sous-agent neuf a tenté de réfuter SE1 à SE5
+  dans le code, avec ses propres essais (dont des minuteries GLib sous
+  PyGObject 3.48). Aucun constat retiré ; SE1 corrigé, SE3 complété, SE4
+  rétrogradé en détail (section 10)
 
 ## 2. Verdict
 
 1. Aucun constat bloquant : rien n'est exploitable à distance aujourd'hui (pas de réseau, `finish-args` minimales, aucun chemin bâti depuis le contenu du dossier, fichiers en `0o600`, aucun texte de tâche dans les journaux).
-2. Le plus grave, **SE3** : les tags `v*` n'ont aucune règle côté GitHub, et le garde ne voit pas leur création par `git push …:refs/tags/…` ou `gh api …/git/refs` : une session qui pousse un tag déclenche une release signée, servie à tous les utilisateurs.
-3. Puis **SE2** : sans Filen installé, le script inscrit au démarrage n'importe quel exécutable `filen*.AppImage` trouvé sous `~`, dossier synchronisé compris, sans somme ; et **SE1** : un fichier hors norme venu d'un autre appareil fait échouer en silence les écritures, sur tous les appareils.
+2. Le plus grave, **SE3** : les tags `v*` n'ont aucune règle côté GitHub, `release` n'a pas de relecteur, et le garde ne voit pas leur création par `git push …:refs/tags/…` : une session qui pousse un tag déclenche une release signée, servie à tous les utilisateurs (bloquant si une session en a le droit, non vérifié).
+3. Puis **SE2** : sans Filen installé, le script inscrit au démarrage n'importe quel exécutable `filen*.AppImage` trouvé sous `~`, dossier synchronisé compris, sans somme ; et **SE1** : un fichier fabriqué venu d'un autre appareil arrête l'appli sans message, ou bloque ses écritures sur tous les appareils.
 4. La chaîne CI est saine (actions par empreinte, image par digest, `contents: read`, tag vérifié avant la clé, clé dans un environnement) ; le garde-fou est un filet troué là où les sessions écrivent le plus, par Bash (**SE5**).
 5. pCloud : dix exigences (5.2), dont TLS vérifié sans exception, jeton jamais dans une URL ni un journal, jeton exclu de la sauvegarde Android.
 
@@ -69,11 +71,11 @@ rattachés en 5.1) :
 
 | ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà connu |
 |---|---|---|---|---|---|
-| SE3 | À corriger | Prouvé (règles GitHub, garde) ; à vérifier (droits réels d'une session, relecteur de `release`) | `.github/workflows/release.yml:6-8`, `:30-50`, `.claude/hooks/autonomous_guard.py:71` | Les tags `v*` ne sont protégés par aucune règle GitHub, et le garde ne refuse que le mot `git tag` : `git push origin HEAD:refs/tags/vX.Y.Z` ou `gh api …/git/refs` passent. Un tag poussé fait signer et publier n'importe quel commit | Non |
+| SE3 | À corriger (bloquant si une session peut pousser un tag) | Prouvé (règles GitHub, garde) ; probable (aucun relecteur sur `release`) ; à vérifier (droit d'une session à pousser un tag) | `.github/workflows/release.yml:6-8`, `:30-50`, `.claude/hooks/autonomous_guard.py:71` | Les tags `v*` ne sont protégés par aucune règle GitHub, `release` n'a pas de relecteur, et le garde ne refuse que le mot `git tag` : `git push origin HEAD:refs/tags/vX.Y.Z`, `gh api …/git/refs` ou `git update-ref` passent. Un tag poussé fait signer et publier n'importe quel commit, avec le `release.yml` de ce commit | Non |
 | SE2 | À corriger | Prouvé (bac à sable des tests) | `contrib/filen/setup-filen.sh:190-195`, `:368-380` | Sans Filen installé, le script reprend le premier exécutable `filen*.AppImage` trouvé à six niveaux sous `~`, dossiers synchronisés compris, sans somme ni signature, et l'inscrit au démarrage à la place du paquet officiel vérifié | Le comportement est documenté (README), pas son risque |
-| SE1 | À corriger | Prouvé (`core`), à vérifier (`ui`) | `core/app.py:239-245`, `core/app.py:259`, `core/app.py:777-786`, `core/storage.py:186`, `ui/window.py:518` | Un fichier hors norme lève une exception hors des listes rattrapées : `RecursionError` (JSON imbriqué sur plus de 1 000 niveaux) à l'ouverture, à la relecture et au passage du jour (archive) ; `UnicodeEncodeError` (demi-caractère `\ud800`) à chaque écriture, rangée en « refused business command ». La fusion porte le texte fautif sur les autres appareils, qui cessent d'écrire à leur tour, sans bannière | Axe 2, PE7 et PE8 (un appareil, `data.json` seul) ; neuf : l'archive, la propagation, la lecture M1 |
+| SE1 | À corriger | Prouvé (`core`, et minuteries GLib par la contre-vérification), à vérifier (`ui` sous GTK 4) | `core/app.py:239-245`, `core/app.py:259`, `core/app.py:777-786`, `core/storage.py:186`, `ui/application.py:151-185`, `ui/window.py:518` | Un fichier hors norme lève une exception hors des listes rattrapées. `RecursionError` (JSON imbriqué sur 10 000 niveaux environ) : au démarrage l'appli s'arrête sans message, en cours d'exécution la relecture automatique s'arrête après son premier échec et les gestes ne font plus rien, sans bannière. `UnicodeEncodeError` (demi-caractère `\ud800`) : chaque écriture échoue (bannière affichée, journal « refused business command »), et la fusion porte le texte fautif sur les autres appareils | Axe 2, PE7 et PE8 (un appareil, `data.json` seul) ; neuf : l'archive, la propagation, la minuterie qui meurt, la lecture M1 |
 | SE5 | À corriger | Prouvé | `.claude/hooks/autonomous_guard.py:126-137` | Le garde ne protège les fichiers que contre `Edit`, `Write` et `NotebookEdit` : `sed -i`, une redirection ou `git checkout -- <fichier>` réécrivent `pyproject.toml` ou un workflow sans refus, alors que les sessions cloud sont poussées à éditer par Bash | Non |
-| SE4 | À corriger | À vérifier (date de fin de vie tirée de l'issue, non revérifiée) | `contrib/filen/filen.nix:16-20` | Le module construit Filen avec `electron_43-bin`, en fin de vie en janvier 2027 selon l'issue : un Chromium sans correctifs de sécurité, au démarrage de chaque session | #245 |
+| SE4 | Détail (rétrogradé par la contre-vérification) | À vérifier (date de fin de vie tirée de l'issue, notée provisoire) | `contrib/filen/filen.nix:16-20` | Le module construit Filen avec `electron_43-bin`, en fin de vie le 5 janvier 2027 selon l'issue : un Chromium sans correctifs de sécurité. Filen lui-même vise Electron 43, et un paquet retiré de nixpkgs laisse un alias qui fait échouer la construction bruyamment | #245 |
 | SE6 | Détail | Prouvé | `core/storage.py:575-584`, `core/storage.py:38` | `copy_archives` suit un lien symbolique et copie, sans les valider, les octets de n'importe quel fichier nommé comme une archive dans le dossier rejoint ; `_ARCHIVE_NAME` (`\d`, `$`) accepte des chiffres non ASCII et un saut de ligne final. Hors modèle sous Flatpak (le bac à sable ne voit pas `~`) | Voisin de #249 et PE13 |
 | SE7 | Détail | Prouvé | `core/storage.py:136-137`, `core/migrations.py:139` | Aucune ligne de journal ne contient de texte, mais l'exception enchaînée sous `DataFileUnreadableError` cite la valeur fautive (`Invalid isoformat string: '<texte>'`, `{version!r}`) : un futur `_logger.exception` sur ce chemin la journaliserait | Non |
 | SE8 | Détail | Probable | `core/storage.py:219-221`, `:506`, `:644`, `:694` | Aucune taille maximale avant de lire `data.json`, une archive, la copie privée ou le dossier examiné : tout est lu en mémoire | Non |
@@ -96,7 +98,9 @@ rattachés en 5.1) :
 3. Le garde ne refuse que le motif `git tag` : la commande passe.
 4. GitHub n'a aucune règle sur les tags : le tag est créé, sur le commit
    de la branche de travail, jamais relu.
-5. `release.yml` part : `check-tag` voit un tag existant au bon format,
+5. `release.yml` part, dans la version du commit tagué (GitHub prend le
+   workflow du commit poussé : ce commit peut donc aussi réécrire
+   `release.yml`) : `check-tag` voit un tag existant au bon format,
    `build` importe la clé GPG de l'environnement `release` (limité aux
    tags `v*` d'après la ROADMAP, ce que ce tag satisfait), signe le dépôt
    Flatpak, `deploy` le publie. Chaque utilisateur reçoit ce commit à son
@@ -113,10 +117,15 @@ texte que le garde lui-même dit contournable.
   main », `target: branch`, `~DEFAULT_BRANCH`. Aucune règle de tags.
 - Annexe A, `test_se_guard.py` : `git push origin HEAD:refs/tags/v9.9.9`
   et `gh api …/git/refs --field ref=refs/tags/v9.9.9` sortent du garde
-  avec le statut 0 (laissés passer). Aucune commande n'a été lancée.
+  avec le statut 0 (laissés passer). La contre-vérification ajoute
+  `git --no-pager tag` et `git update-ref refs/tags/…` suivi de
+  `git push --tags`. Aucune commande n'a été lancée.
+- Contre-vérification : pour les runs de `v2.4.0` et `v2.4.1`,
+  `actions/runs/{id}/approvals` rend `[]` et `build` démarre 3 secondes
+  après `check-tag` : aucun relecteur sur `release` (probable ; l'API des
+  environnements est refusée par le proxy).
 - Non vérifié : qu'une session cloud ait le droit de pousser un tag (non
-  essayé, à dessein), et si l'environnement `release` exige un relecteur
-  (API refusée par le proxy).
+  essayé, à dessein). Si oui, le constat devient bloquant.
 
 **Piste de correction.** Une règle GitHub sur `refs/tags/v*` (création,
 mise à jour et suppression réservées à VertOurs) et un relecteur
@@ -166,7 +175,7 @@ n'est reprise que si son sha512 est celui du flux.
 
 **Effort.** S.
 
-### SE1. Un fichier hors norme fait échouer en silence les écritures de tous les appareils
+### SE1. Un fichier hors norme arrête l'appli ou ses écritures, sur tous les appareils
 
 **Scénario (texte fautif).**
 
@@ -176,18 +185,34 @@ n'est reprise que si son sha512 est celui du flux.
    (c'est une `str`), la fusion le prend.
 3. La fusion diffère du fichier, B veut l'écrire : `json.dumps(…).encode`
    lève `UnicodeEncodeError` (`storage.py:186`), qui n'est pas une
-   `OSError` : `_write_merge` ne la rattrape pas, `ui/window.py:518` la
-   journalise en « refused business command », sans bannière.
+   `OSError` : `_write_merge` ne la rattrape pas. C'est une `ValueError` :
+   `ui/window.py:518` la journalise en « refused business command » ; la
+   bannière s'affiche quand même, `_save` ayant levé `write_failed` avant
+   d'écrire (`core/app.py:646`, corrigé par la contre-vérification).
 4. Chaque geste suivant sur A comme sur B : même erreur, le geste reste en
-   mémoire, la copie privée n'est pas écrite. Fermer la fenêtre le perd.
+   mémoire, la copie privée n'est pas écrite. Dans `core`, renommer la
+   tâche répare ; la supprimer non (le journal des suppressions garde le
+   texte 30 jours). À l'écran, la ligne ne se construit sans doute pas
+   (PyGObject refuse un demi-caractère dans `set_label`) : à vérifier.
 
-**Scénario (imbrication).** Un `data.json` ou une archive de 200 Ko
-(`[` × 100 000) : `RecursionError` à l'ouverture (`_settle` ne la
-rattrape pas : au démarrage, l'appli s'arrête sans message, à vérifier à
-l'écran), à chaque relecture (5 s), et au passage du jour, où
-`_write_archive` ne rattrape que `ValueError`, `KeyError` et `TypeError` :
-l'archive fautive n'est pas mise de côté et chaque geste du lendemain
-échoue.
+**Scénario (imbrication).** Un `data.json` ou une archive d'environ
+10 000 niveaux de crochets (seuil mesuré sous Python 3.13 : 9 000 passe,
+10 000 lève) : `RecursionError`, une `RuntimeError` qu'aucune liste ne
+rattrape.
+
+- Au démarrage : `_settle` la laisse passer, l'appli s'arrête avec le
+  code 0 et une trace sur stderr, sans message (contre-vérification). Si
+  le premier essai attendait le fichier, la mise en attente est prise et
+  l'erreur suivante laisse un processus invisible : un second lancement
+  ne fait rien.
+- En cours d'exécution : une minuterie GLib dont le rappel lève est
+  retirée (essayé par la contre-vérification sous PyGObject 3.48) ; la
+  relecture de 5 s s'arrête donc après son premier échec. Chaque geste
+  relit d'abord, lève, n'applique rien et ne montre rien.
+- Au passage du jour : `_write_archive` ne rattrape que `ValueError`,
+  `KeyError` et `TypeError` ; l'archive fautive n'est pas mise de côté,
+  chaque geste du lendemain reste en mémoire (bannière affichée au tic
+  suivant).
 
 **Pourquoi c'est un défaut.** M1 : le dossier est une entrée non fiable.
 La lecture stricte existe, mais ces deux cas passent à côté de son
@@ -241,26 +266,6 @@ protégé avec un opérateur d'écriture (`>`, `sed -i`, `cp`, `mv`, `tee`,
 
 **Effort.** S.
 
-### SE4. `filen.nix` sur un Electron en fin de vie
-
-**Scénario.** À partir de la fin de vie d'Electron 43 (janvier 2027 selon
-#245), Filen tourne sur un Chromium qui ne reçoit plus de correctifs, à
-chaque session des PC NixOS ; nixpkgs le marquera sans doute non sûr, et
-la construction échouera ou demandera une exception (non vérifié).
-
-**Pourquoi c'est un défaut.** Règle absolue 8 dans l'esprit (même si
-Filen n'est pas une dépendance de Rature) : le dépôt livre un module qui
-épingle une version en fin de vie.
-
-**Preuve.** `filen.nix:17-18` choisit `electron_43-bin` dès que
-l'Electron par défaut est en 44 ou plus. Date de fin de vie non revérifiée
-(site d'Electron hors de la liste réseau de la session).
-
-**Piste de correction.** Celle de #245 : suivre la version de Filen qui
-vise un Electron supporté et retirer la dérogation.
-
-**Effort.** S à M, selon Filen.
-
 ## 5. Livrables propres à l'axe
 
 ### 5.1 Modèle de menace et constats rattachés
@@ -269,7 +274,7 @@ vise un Electron supporté et retirer la dérogation.
 |---|---|---|---|
 | M1 Dossier synchronisé | Intégrité et disponibilité des données | SE1, SE6, SE8 ; SE2 (un fichier du dossier devient exécuté) | Clés et types exacts, aucun chemin bâti depuis le contenu, noms de conflits seulement comparés, `os.replace` qui remplace un lien au lieu d'écrire à travers, ménage qui ignore les liens |
 | M2 Appareil local | Confidentialité des textes | SE7, SE9 | `0o600` par `os.open`, dossiers `0o700`, dossier par défaut resserré à chaque ouverture, aucun texte dans les journaux (prouvé, annexe A), balisage Pango désactivé |
-| M3 Script Filen | Ce qui s'exécute avec les droits de l'utilisateur ou de root | SE2, SE4, SE10 | HTTPS forcé, redirections comprises (`--proto '=https'`, manuel de curl 8.5.0), sha512 avant installation, refus de root, fichiers marqués, autostart jamais suivi s'il est un lien |
+| M3 Script Filen | Ce qui s'exécute avec les droits de l'utilisateur ou de root | SE2, SE10 ; SE4 (détail) | HTTPS forcé, redirections comprises (`--proto '=https'`, manuel de curl 8.5.0), sha512 avant installation, refus de root, fichiers marqués, autostart jamais suivi s'il est un lien |
 | M4 CI et releases | Ce que reçoivent les utilisateurs | SE3, SE5, SE11, SE12, SE13 | Actions par empreinte, image par digest, `contents: read`, pas de `pull_request_target`, tag vérifié avant la clé, clé dans l'environnement `release`, empreinte GPG identique dans le workflow, `repo-signing-key.gpg` et le `.flatpakrepo` (Ed25519, sans expiration), tags et commits signés, push protection active |
 | M5 pCloud (à venir) | Le jeton et le trafic | Aucun (pas de code) | Exigences en 5.2 |
 
@@ -308,7 +313,7 @@ met de toute façon à jour lui-même depuis ces serveurs).
 
 ## 6. Détails
 
-SE6 à SE13 du tableau, rien de plus.
+SE4 et SE6 à SE13 du tableau, rien de plus.
 
 ## 7. Points forts à ne pas casser
 
@@ -333,7 +338,22 @@ SE6 à SE13 du tableau, rien de plus.
 
 ## 10. Constats écartés par la contre-vérification
 
-À faire.
+Aucun constat retiré. Corrections faites :
+
+- **SE1, « sans bannière » : réfuté** pour le texte fautif. `_save` lève
+  `write_failed` avant d'écrire (`core/app.py:646`), et `_perform` le lit
+  après l'erreur (`ui/window.py:525`) : la bannière s'affiche. Mon test
+  jetable ne regardait pas `write_failed`. Le libellé du journal reste
+  faux. Pour l'imbrication en cours d'exécution, « sans bannière » tient.
+- **SE1, seuil** : 10 000 niveaux environ, pas 1 000 (vérifié : 9 000
+  passe, 10 000 lève, Python 3.13.18).
+- **SE1, minuterie** : la relecture ne lève pas toutes les 5 secondes,
+  elle s'arrête après son premier échec (rappel GLib retiré).
+- **SE3, complété** : aucun relecteur sur `release` (probable),
+  workflow pris dans le commit tagué, deux formes de plus qui passent le
+  garde.
+- **SE4, rétrogradé en détail** : déjà suivi par #245, propre à Filen
+  plutôt qu'au module, et sans risque de repli silencieux.
 
 ## 11. Non vérifiable ici : test manuel pour VertOurs
 
@@ -344,8 +364,8 @@ règle 7).
 - [ ] GitHub, Settings : règles de tags, environnement `release` (relecteur, tags autorisés), CodeQL.
 - [ ] Sous Flatpak : `stat -c '%a %n' ~/.var/app/io.github.vertours.Rature ~/.var/app/io.github.vertours.Rature/.local/state/rature` (attendu : `700`).
 - [ ] Filen, entre les deux PC : un fichier exécutable arrive-t-il exécutable ? Un lien symbolique est-il synchronisé ?
-- [ ] Copie de test d'un `data.json` dont un texte vaut `"\ud800"` : la ligne s'affiche-t-elle ? Un geste montre-t-il une bannière ?
-- [ ] Copie de test d'un `data.json` fait de 100 000 crochets : Rature s'arrête-t-il sans message au démarrage ?
+- [ ] Copie de test d'un `data.json` dont un texte vaut `"\ud800"` : la fenêtre s'ouvre-t-elle, la ligne s'affiche-t-elle, peut-on la renommer ? Un geste montre-t-il la bannière ?
+- [ ] Copie de test d'un `data.json` fait de 10 000 crochets ouvrants puis 10 000 fermants : Rature s'arrête-t-il sans message au démarrage ?
 
 ## Annexe A. Tests jetables
 
