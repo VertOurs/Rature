@@ -8,7 +8,10 @@
 
 ## 3. Tableau des constats
 
-Brouillon, points 1 et 2 de la checklist faits.
+Brouillon, points 1 à 3 de la checklist faits. Point 3 (workflows) :
+aucun constat bloquant ni à corriger ; détails à rédiger (meson non
+épinglé en CI, `persist-credentials`, bundle sans somme publiée, pas de
+règle sur les tags, CodeQL « not-configured » selon l'API).
 
 | ID | Gravité | Confiance | Fichier:ligne | Constat | Déjà connu |
 |---|---|---|---|---|---|
