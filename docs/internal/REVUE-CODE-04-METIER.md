@@ -91,8 +91,9 @@ la copie texte ; ME3, la recherche ne trouve pas « œuf » en tapant « oeuf »
       except ValueError:
           return
       raise AssertionError("core stored a blank task")
-  # AssertionError: core stored a blank task
   ```
+
+  Résultat : `AssertionError: core stored a blank task`.
 
 - **Piste** : un contrôle unique dans `core` (texte vide après `strip()`
   refusé par `ValueError`), testé ; `ui/` garde son retour silencieux.
@@ -246,7 +247,9 @@ def test_multi_day_injects_only_the_opening_day_templates() -> None:  # vert
 
 
 def test_every_other_week_alternates_across_leap_day_and_iso_53() -> None:  # vert
-    item = RecurringItem(text="x", weekdays=[3], every_other_week_from=date(2026, 12, 21))
+    item = RecurringItem(
+        text="x", weekdays=[3], every_other_week_from=date(2026, 12, 21)
+    )
     thursdays = [date(2026, 12, 24) + timedelta(weeks=n) for n in range(80)]
     assert [is_due(item, d) for d in thursdays] == [n % 2 == 0 for n in range(80)]
 
@@ -259,7 +262,11 @@ def test_a_newline_in_a_task_breaks_the_one_line_per_task_copy() -> None:  # ME2
 
 
 def test_search_folds_letters_without_a_combining_mark() -> None:  # ME3
-    for written, typed in (("Un œuf", "oeuf"), ("Łódź", "lodz"), ("Øresund", "oresund")):
+    for written, typed in (
+        ("Un œuf", "oeuf"),
+        ("Łódź", "lodz"),
+        ("Øresund", "oresund"),
+    ):
         assert typed in fold(written)  # 'oeuf' in 'un œuf' : faux
 
 
@@ -281,7 +288,9 @@ def test_a_task_deleted_on_both_devices_counts_once() -> None:  # ME5
     assert (counts.added, counts.deleted) == (1, 1)  # (2, 2)
 
 
-def test_a_gesture_after_four_before_the_timer_lands_in_the_old_day(data_dir) -> None:  # ME6, vert
+def test_a_gesture_after_four_before_the_timer_lands_in_the_old_day(
+    data_dir,
+) -> None:  # ME6, vert
     clock = [datetime(2026, 8, 24, 22, 0, tzinfo=PARIS)]
     app = App.open(data_dir, clock=lambda: clock[0])
     app.add("evening")
