@@ -137,3 +137,80 @@ dossier, l'appel hors de la boucle de l'interface.
 - `a6` : `storage.save` rend une chaîne de 64 caractères, pas les octets ;
 - `a7` : `App.open` est une méthode de classe : au démarrage, aucune
   instance ne peut garder « en échec depuis » pour patienter (AR4).
+
+### 5.2 Point 2 : responsabilités de `app.py` et `session.py`
+
+**`core/app.py`, 1197 lignes, dont 714 de code** (le reste : 258 de
+docstrings, 91 de commentaires, 171 vides ; script `sloc.py`, annexe B).
+Répartition mesurée par l'arbre syntaxique (script `app_split.py`) :
+
+| Responsabilité | Lignes | Ce qu'elle contient |
+|---|---|---|
+| Cycle lire, fusionner, écrire | 404 + 69 | `open`, `start_empty`, `save_device_data`, `_load`, `_take_private_copy`, `_save`, `_read_again`, `_merge`, `_write_merge`, `poll`, `catch_up`, `try_again`, `_gesture`, `ensure_day`, et les erreurs de lecture |
+| Rejoindre un dossier (§3.17) | 108 + 135 | `FolderPreview`, `JoinRefusal`, `examine_folder`, `confirm_folder` au niveau du module ; `examine`, `_preview`, `join`, `_take`, `_copy_into` dans `App` |
+| Enveloppes de gestes | 171 | 30 méthodes d'une ligne vers `Session` |
+| Lectures d'archives et d'affichage | 88 | `archives`, `statistics`, `day_text`, `cadence`… |
+| Constructeur | 42 | 14 attributs |
+
+Aucune fonction de `app.py` ne dépasse les seuils de complexité de ruff
+(point 4) : le fichier est long, pas embrouillé. Ce qui le rend coûteux à
+faire évoluer est son **état** : 14 attributs, dont 9 décrivent le lien
+avec le fichier, écrits par 2 à 7 méthodes chacun (script `app_state.py`) :
+
+```text
+_fingerprint        écrit par 7 : __init__, _copy_into, _load, _read_again, _save, _take, save_device_data
+_pending_archives   écrit par 6 : __init__, _add_pending_archive, _save, _write_pending_archives, ensure_day, join
+_undo_stack         écrit par 6 : __init__, _filter_undo_stack, delete, ensure_day, join, undo_last_deletion
+_merge_unsaved      écrit par 5 : __init__, _merge, _save, _write_merge, join
+_write_failed       écrit par 4 : __init__, _merge, _save, join
+_reloaded           écrit par 4 : __init__, _read_again, join, take_reloaded
+session             écrit par 4 : __init__, _gesture, _merge, _take
+_read_failing_since écrit par 3 : __init__, poll, reread
+```
+
+`join` écrit à lui seul 8 des 14 attributs. C'est la limite de
+l'extraction prévue par `CADRAGE-REVUE.md` (« `core/folder.py` extrait de
+`core/app.py` ») : déplacer `join` tel quel obligerait `folder.py` à
+manipuler l'intérieur de `App`, ce qui déplace le code sans réduire le
+couplage.
+
+**`core/session.py`, 967 lignes, dont 619 de code.** Responsabilités
+(script `session_split.py`) : gestes sur la journée, la réserve, Demain et
+les récurrentes (434 lignes), passage du jour déterministe (223), règles
+des traces et du retour (68), modèle `Day` et sa sérialisation (74).
+Aucune alerte de complexité. Le fichier est **identique** sur la branche
+Android (`git diff --quiet` sur `session.py`, `merge.py`, `models.py`), ne
+lit ni fichier ni horloge, et le chemin A ne le concerne pas.
+
+Un seul point de `session.py` gêne un correctif : la datation des gestes.
+Le test jetable `test_point2_dating_sites.py` (14 sur 14 verts) montre que
+**14 gestes** datent un élément ou une trace par l'horloge brute, même
+quand l'élément porte une date plus récente : 9 modifications (`strike`,
+`unstrike`, `rename`, `set_priority`, `rename_reserve`,
+`set_reserve_priority`, `rename_tomorrow`, `set_tomorrow_priority`,
+`edit_recurring`) et 5 traces de retrait (`delete` par son `deleted_at`,
+les 4 autres par `_leave`, qui ne reçoit que l'identifiant, pas
+l'élément). C'est la racine de SY1 au niveau de `Session` : son correctif
+(« dater au plus tard de maintenant et de la date de l'élément plus une
+microseconde ») touche ces 14 endroits, par 3 mécanismes différents.
+
+**Découpages proposés, chacun relié à un correctif ou au chemin A :**
+
+| ID | Découpage | Lien | Tests protecteurs | Effort |
+|---|---|---|---|---|
+| D1 | Remonter sur `main` le cœur de la branche Android (`state_dir`, `dates.py`), en gardant le `_create_new` de `main` (C11) | Préalable : tout découpage de `app.py` ou `storage.py` avant cela se paie en conflits (AR7) | `test_core_private_copy` (13), tests de `dates` (6) et ceux de la branche | S |
+| D2 | `storage` : `decode_main(bytes)` et `encode_main(store)` publics et purs ; `data_dir` obligatoire partout (plus de repli silencieux sur le dossier du bureau) | Chemin A : décoder et envoyer des octets sans dossier (AR2) | `test_core_storage` (62), `test_core_migrations` (45), échantillons `tests/data/formats` | S |
+| D3 | `core/folder.py`, partie pure seulement : `FolderPreview`, `JoinRefusal`, `JoinRefusedError`, `FolderChangedError`, `JoinOutcome`, `_same_folder`, `examine_folder`, `confirm_folder` (108 lignes, aucun état de `App`), réexportés par `app.py` | Chemin A : le parcours « rejoindre un dossier » est celui que le chemin A remplace par « se connecter à pCloud » ; isolé, il se garde (Syncthing, Filen) ou se retire sans toucher au cycle. `join` reste dans `App` jusqu'à D4 | `test_core_join_folder` (47), `test_core_examine_folder` (9), `test_core_chosen_folder` (15) | S |
+| D4 | Un objet « copie » qui porte l'état d'une version du fichier (`_fingerprint`, `_write_failed`, `_merge_unsaved`, `_read_failing_since`), et `_read_again` coupé en `fetch` (lire les octets, aucune écriture d'état) et `apply` (décoder, fusionner, écrire) | Chemin A : la copie distante devient un second objet du même type (AR3), et `fetch` peut tourner hors de la boucle de l'interface (AR1). SY4 et C5 : la patience vit dans la copie, donc aussi au démarrage (AR4). SY8 : un seul endroit pour revérifier l'empreinte avant de remplacer | `test_core_app` (75), `test_core_two_devices` (45), `test_core_app_merge` (28), `test_core_chosen_folder` (15), `test_core_private_copy` (13), `test_core_automatic_reread` (9), `test_core_overwriting_sync` (2) | M |
+| D5 | Une seule fonction de datation dans `Session` (`_touch(item, now)`), et `_leave` qui reçoit l'élément | SY1 : le correctif devient une règle en un endroit au lieu de 14 | `test_core_modified` (39), `test_core_session` (38), `test_core_merge` (47), et les tests de propriété de la fusion | S |
+
+**Non proposés, faute de lien :**
+
+- extraire `join` dans `folder.py` avant D4 : 8 attributs de `App` à
+  exposer, aucun correctif ni le chemin A n'en a besoin avant que
+  l'objet « copie » existe ;
+- extraire le passage du jour de `session.py` dans un module à part : SY6
+  se corrige dans `_give_back_to_the_reserve` et `merge._rolled_over`, sans
+  déplacer de code ; 83 tests (`test_core_rollover`,
+  `test_core_rollover_deterministic`) protègent l'existant tel quel ;
+- déplacer `Day` dans `models.py` : propre, mais rien ne l'attend.
