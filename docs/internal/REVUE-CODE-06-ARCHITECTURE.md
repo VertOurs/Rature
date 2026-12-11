@@ -214,3 +214,81 @@ microseconde ») touche ces 14 endroits, par 3 mécanismes différents.
   déplacer de code ; 83 tests (`test_core_rollover`,
   `test_core_rollover_deterministic`) protègent l'existant tel quel ;
 - déplacer `Day` dans `models.py` : propre, mais rien ne l'attend.
+
+### 5.3 Point 3 : ce que le bureau et le compagnon partagent ou dupliquent
+
+Lu sur `origin/feat/android-companion` (`ca152f3`) :
+`android/src/rature_android/companion.py`, et pour le contexte `view.py`
+et `android/stage.py`.
+
+**Partagé.** `android/stage.py` copie `src/rature/core/` en entier (et
+`i18n.py`) dans l'APK avant chaque construction (`SHARED = ("__init__.py",
+"i18n.py", "core")`). Tout module ajouté à `core/` part donc sur le
+téléphone sans rien changer à la construction. Le compagnon utilise `App`
+pour tout, plus `storage.main_file_path` (pour nommer le fichier dans ses
+messages), `migrations.FutureVersionError` et `session.LockedError`.
+`merge.py`, `session.py`, `models.py` et `migrations.py` sont identiques
+des deux côtés (déjà vu : C11).
+
+**Dupliqué** (lignes de `companion.py` sur la branche, contre `main`) :
+
+| Dans le compagnon | Sur le bureau | Nature |
+|---|---|---|
+| `_same_folder` (52-61) | `app._same_folder` (161-168), privée | Copie, avec un raccourci `folder == current` et `ValueError` en plus |
+| `device_clock` (64-66) | `app._default_clock` (157-158) | Copie exacte |
+| `_READ_FAILURES` (44-49) | `window._perform` (490-495), `application._settle` (135-157) | Même tuple de quatre erreurs |
+| `_read_failure` (382-408), `load` (271-283) | `application._settle` et `_show_*_message` (135-203) | **12 des 15 messages du compagnon sont mot pour mot ceux du bureau** (script `msgids.py`) |
+| `perform` (349-380) | `window._perform` (475-537), seule fonction de `src/` au-dessus du seuil de complexité (C901, 12 pour 10) | Même aiguillage des exceptions vers bannière, message bloquant, message bref ou journal |
+| `_read_again` et `_reread_failing` (317-333) | `window._poll` et `_reread_failing` (172, 331-340) | Même règle « une ligne de journal, pas une par relecture » |
+| `_changed_under_the_views` et `_shown_date` (335-347) | `window._perform` (521-531) et `_shown_date` | Même détection du jour qui change |
+| `settings.read_folder` (fichier dans le stockage privé) | clé GSettings `data-folder` | Deux mémoires du dossier choisi, normal (pas de GSettings sur Android) |
+
+Ce qui n'est pas dupliqué : les décisions propres au téléphone (pas de
+« Start Empty », permission « Accès à tous les fichiers »), qui sont des
+choix de produit écrits dans `CADRAGE-ANDROID.md`.
+
+**Ce que le chemin A y change.** Il ajoute des issues que les deux faces
+devront traiter pareil : réseau absent (travail sur la copie locale, envoi
+en attente), jeton refusé (se reconnecter), fichier distant absent
+(recréé depuis la copie locale, comme Keepass2Android, C7). Écrites dans
+`window.py`, `application.py` **et** `companion.py`, chacune coûte deux
+fois, et les deux faces divergent tôt ou tard (AR6).
+
+**Les deux faces appellent `App` sur leur boucle d'interface.** Sur le
+bureau, `GLib.timeout_add_seconds` (`window.py:168-175`) appelle `poll`
+toutes les 5 s sur la boucle GTK ; aucun fil d'exécution dans `src/`
+(`grep -rn "thread\|asyncio\|Gio.Task" src/rature` ne trouve rien). Sur le
+téléphone, `_poll_forever` (`view.py:108-120`) appelle `poll` sans
+`await` dans la boucle `asyncio` de Flet, et les gestes partent de
+gestionnaires `async` qui appellent `App` directement (`view.py:406-408`).
+Une requête HTTPS placée dans `App` figerait donc les deux interfaces le
+temps de la requête (AR1).
+
+**Où mettre le code pCloud.**
+
+1. `core/remote.py` : l'interface `Remote` du point 1, ses erreurs, et une
+   implémentation pCloud en bibliothèque standard seulement
+   (`urllib.request`, `json`, `ssl`), conforme à la règle 6. Aucun import
+   de `gi` ni de `flet` : la règle « `core/` n'importe jamais `gi` » tient,
+   et `stage.py` l'emporte sur le téléphone sans changement. Testable dans
+   `tests/core` avec un faux serveur `http.server` de la bibliothèque
+   standard, sans dépendance nouvelle.
+2. La synchro elle-même (comparer le jeton, télécharger, fusionner avec la
+   fusion actuelle, écrire en local, envoyer) dans `core/`, par l'objet
+   « copie » de D4, découpée en `fetch` (entrées-sorties seules) et `apply`
+   (état, sur la boucle de l'interface).
+3. Ce qui reste à chaque face, et seulement cela : la connexion OAuth
+   (ouvrir le navigateur, recevoir le jeton), la garde du jeton (stockage
+   privé de l'appli sur Android ; sur le bureau un fichier `0o600` du
+   dossier d'état, ou le trousseau GNOME, qui passe par `gi` et reste donc
+   dans `ui/`), et l'ordonnancement de `fetch` hors de la boucle
+   (`threading` puis `GLib.idle_add` sur le bureau, `asyncio.to_thread`
+   dans Flet). `core` reçoit le jeton en paramètre, jamais l'inverse.
+4. Un module `core/outcomes.py` (sans `gi` ni `flet`, avec `_()` comme
+   `core/dates.py`) qui classe une exception de `App` en une issue (bloquer,
+   bannière, message bref, journal) avec son titre et son détail : la table
+   aujourd'hui écrite deux fois (AR6).
+5. Le test de garde `tests/core/test_core_has_no_gtk.py` n'interdit que
+   `gi`, `gtk`, `adw`, `gdk` : `import flet`, `import rature_android` ou
+   `from rature.ui import …` passent (test jetable `b3`). À étendre avant
+   d'ajouter du code partagé (AR11).
