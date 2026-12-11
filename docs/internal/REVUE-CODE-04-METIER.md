@@ -1,7 +1,5 @@
 # Revue de code, axe 4 : logique métier et dates
 
-**EN COURS** : points 1 à 8 analysés ; reste la contre-vérification et la version finale.
-
 ## 1. En-tête
 
 - Axe : 4 sur 8, logique métier et dates
@@ -69,14 +67,18 @@ la copie texte ; ME3, la recherche ne trouve pas « œuf » en tapant « oeuf »
 ### ME1 : le refus d'une tâche vide vit seulement dans `ui/`
 
 - **Scénario** : `Session.add("   ", now=…)` ou `App.add("")` enregistre
-  une tâche numérotée sans texte. Même chose pour `add_to_reserve`,
-  `add_to_tomorrow`, `add_recurring`, `rename`, `rename_reserve`,
-  `rename_tomorrow`.
+  une tâche numérotée sans texte. Même chose pour `add_struck`,
+  `add_to_reserve`, `add_to_tomorrow`, `add_recurring`, `edit_recurring`,
+  `rename`, `rename_reserve`, `rename_tomorrow`. Un fichier qui contient
+  un texte vide se recharge sans plainte (`validation.py:48-52` ne
+  vérifie que le type).
 - **Pourquoi** : la protection existe, mais dans `ui/` seulement, recopiée
   en cinq endroits (`day_view.py:133`, `reserve_view.py:87`,
   `tomorrow_view.py:120`, `recurring_form.py:113-118`,
   `inline_rename.py:72`), et aucun test ne la vérifie (aucune saisie vide
-  dans `tests/ui/`). C'est la dérive que `CLAUDE.md` §6 décrit : la
+  dans `tests/ui/`). Le formulaire des récurrentes ne fait que griser
+  « Save » : `_on_save_clicked` (`recurring_form.py:117-118`) n'a pas de
+  contrôle à lui. C'est la dérive que `CLAUDE.md` §6 décrit : la
   logique remonte dans la partie non vérifiable. Une sixième entrée, ou
   le compagnon Android, devra y penser seule.
 - **Preuve** (test jetable, échoue) :
@@ -97,6 +99,10 @@ la copie texte ; ME3, la recherche ne trouve pas « œuf » en tapant « oeuf »
   Décider d'abord si `core` enregistre le texte tel quel ou retiré de ses
   espaces (§2.3 dit « telle quelle »).
 - **Effort** : S.
+- **Contre-vérification** : confirmé. Aucun utilisateur n'y arrive
+  aujourd'hui par l'écran ; le risque vient d'un autre appelant ou d'un
+  fichier écrit par un autre appareil. « À corriger » reste défendable,
+  dans le haut de la fourchette.
 
 ## 5. Livrables propres à l'axe : tableau règle, code, test
 
@@ -207,6 +213,102 @@ entrées) suit l'ADR 0010.
   `_stamp` et `utc` la refusent. Sans effet (l'horloge réelle a toujours
   un décalage), mais le contrat n'est pas le même partout.
 
+
+**Code des tests jetables** (`tests/revue_jetable/`, supprimé ; les
+imports sont ceux de `rature.core`, `PARIS = ZoneInfo("Europe/Paris")`,
+`STAMP` une heure de Paris du 24 août 2026, `D24 = date(2026, 8, 24)`).
+Ceux qui échouent prouvent ME2 à ME7 ; les autres, verts, confirment les
+points forts.
+
+```python
+def test_same_result_whatever_the_opening_hour_and_offset() -> None:  # vert
+    moments = [
+        datetime(2026, 8, 25, 4, 0, tzinfo=PARIS),
+        datetime(2026, 8, 25, 23, 59, tzinfo=PARIS),
+        datetime(2026, 8, 25, 9, 0, tzinfo=timezone(timedelta(hours=-10))),
+        datetime(2026, 8, 26, 3, 59, tzinfo=timezone(timedelta(hours=14))),
+    ]
+    base = _filled_session()  # récurrente, tirage, ajout, rayée, supprimée, Demain
+    results = []
+    for moment in moments:
+        session = copy.deepcopy(base)
+        old = session.roll_over(moment)
+        results.append((Store.from_session(session).to_dict(), old.to_dict()))
+    assert all(result == results[0] for result in results)
+
+
+def test_multi_day_injects_only_the_opening_day_templates() -> None:  # vert
+    session = Session(Day(date=D24))
+    for weekday in range(7):
+        session.add_recurring(f"day {weekday}", [weekday], now=STAMP)
+    session.roll_over_to(date(2026, 8, 29))
+    assert [t.text for t in session.day.tasks] == ["day 5"]
+
+
+def test_every_other_week_alternates_across_leap_day_and_iso_53() -> None:  # vert
+    item = RecurringItem(text="x", weekdays=[3], every_other_week_from=date(2026, 12, 21))
+    thursdays = [date(2026, 12, 24) + timedelta(weeks=n) for n in range(80)]
+    assert [is_due(item, d) for d in thursdays] == [n % 2 == 0 for n in range(80)]
+
+
+def test_a_newline_in_a_task_breaks_the_one_line_per_task_copy() -> None:  # ME2
+    session = Session(Day(date=D24))
+    session.add("first line\nsecond line", now=STAMP)
+    session.add("next", now=STAMP)
+    assert len(day_text(session).split("\n")[2:]) == 2  # 3
+
+
+def test_search_folds_letters_without_a_combining_mark() -> None:  # ME3
+    for written, typed in (("Un œuf", "oeuf"), ("Łódź", "lodz"), ("Øresund", "oresund")):
+        assert typed in fold(written)  # 'oeuf' in 'un œuf' : faux
+
+
+def test_rollover_dedup_treats_nfc_and_nfd_as_different_texts() -> None:  # ME4
+    nfc, nfd = (unicodedata.normalize(f, "Café") for f in ("NFC", "NFD"))
+    session = Session(Day(date=D24), reserve=[ReserveItem(text=nfc, created=D24)])
+    session.add(nfd, now=STAMP)
+    session.roll_over_to(date(2026, 8, 25))
+    assert len(session.reserve) == 1  # 2
+
+
+def test_a_task_deleted_on_both_devices_counts_once() -> None:  # ME5
+    session = Session(Day(date=D24))
+    task = session.add("shared", now=STAMP)
+    here, there = copy.deepcopy(session), copy.deepcopy(session)
+    here.delete(task.id, now=STAMP)
+    there.delete(task.id, now=STAMP + timedelta(minutes=5))
+    counts = day_counts(merge_days(here.day, there.day))
+    assert (counts.added, counts.deleted) == (1, 1)  # (2, 2)
+
+
+def test_a_gesture_after_four_before_the_timer_lands_in_the_old_day(data_dir) -> None:  # ME6, vert
+    clock = [datetime(2026, 8, 24, 22, 0, tzinfo=PARIS)]
+    app = App.open(data_dir, clock=lambda: clock[0])
+    app.add("evening")
+    clock[0] = datetime(2026, 8, 25, 8, 0, tzinfo=PARIS)
+    task = app.add("dictated at 08:00")  # aucun poll encore
+    assert app.session.day.date == D24 and task in app.session.day.tasks
+    app.poll()
+    assert task.text in [i.text for i in app.session.reserve]
+
+
+def test_search_archives_does_not_strip_the_query(data_dir) -> None:  # ME7
+    clock = [datetime(2026, 8, 24, 10, 0, tzinfo=PARIS)]
+    app = App.open(data_dir, clock=lambda: clock[0])
+    app.add("lait")
+    clock[0] = datetime(2026, 8, 25, 10, 0, tzinfo=PARIS)
+    app.ensure_day()
+    app.add("x")  # le premier geste écrit l'archive
+    assert app.search_archives(" lait ") == [D24]  # []
+```
+
+Autres tests jetables verts : date de référence au 29 février et à
+minuit, lundi d'un dimanche 02:00, récurrente modifiée ou supprimée
+(journée en cours intacte, effet au passage suivant), emoji et texte de
+100 000 caractères relus à l'identique, texte supprimé absent de la
+recherche et de la copie, passage du jour par `App` identique à 04:01 et
+à 23:01.
+
 ## 7. Points forts à ne pas casser
 
 - Une seule horloge injectable (`App.clock`), lue dans `app.py` et nulle
@@ -252,7 +354,11 @@ entrées) suit l'ADR 0010.
 
 ## 10. Constats écartés par la contre-vérification
 
-(à venir)
+Aucun. Seul ME1 relevait de la contre-vérification (aucun constat
+bloquant) ; un sous-agent neuf l'a confirmé dans le code, avec deux
+précisions reprises dans sa fiche (`add_struck` et `edit_recurring`
+acceptent aussi un texte vide ; le formulaire des récurrentes ne fait
+que griser son bouton).
 
 ## 11. Non vérifiable ici : test manuel pour VertOurs
 
