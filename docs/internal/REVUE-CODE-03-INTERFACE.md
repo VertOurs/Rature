@@ -90,6 +90,8 @@ def _rows(window):
 | UI10 | Détail | Prouvé | `ui/day_view.py:113` | L'autre appareil fige la liste pendant qu'on tape : le champ d'ajout devient insensible et perd le focus, le texte reste | Non |
 | UI11 | Détail | Prouvé | `ui/editable_row.py:187-199` | Un dépôt pendant lequel l'autre appareil a réordonné atterrit ailleurs : la cible vient de l'écran figé par le glisser | Non |
 | UI12 | Détail | Prouvé | `ui/application.py:321-328` | Situation 4 en cours d'exécution : le seul bouton « Close » rouvre un autre message bloquant | Non |
+| UI13 | Détail | À vérifier | `ui/window.py:497`, `ui/window.py:352-364` | Sur une fenêtre fermée, `_perform` qui rencontre un échec de lecture lève `AttributeError` (`get_application()` vaut `None`). Mécanisme prouvé (p6) ; aucun chemin réel trouvé pour l'atteindre | Non |
+| UI14 | Détail | Prouvé | `ui/window.py:366-370`, `ui/reserve_view.py` | Chaque changement venu d'ailleurs reconstruit les quatre vues sur le fil principal, environ 0,5 ms par ligne : 110 ms au volume réaliste, 1,5 s (max 2,8 s) avec une réserve de 2630 éléments | Non |
 
 ## 4. Fiches des constats à corriger
 
@@ -610,3 +612,113 @@ tous les autres laissent travailler sur la copie locale.
 - **La reconstruction complète des lignes** (UI1) : avec des échanges plus
   fréquents en tâche de fond, elle tomberait plus souvent sous le
   pointeur
+
+### 5.4 Coût sur le fil principal et sources GLib (point 4)
+
+**Conditions.** Xeon 2,3 GHz, 4 cœurs, Xvfb (rendu logiciel), disque
+local du conteneur, pas FUSE. Ordres de grandeur, pas les chiffres du PC
+de VertOurs. Médianes, sauf mention.
+
+**Jeu de données.** Un an simulé par `App` et une horloge (test p1) :
+365 jours, 8 à 14 ajouts par jour, 6 à 10 rayées, une suppression, un
+renvoi à la réserve, 0 à 3 pour demain, 15 récurrentes, réserve taillée
+chaque jour entre 80 et 150 éléments. Résultat : `data.json` de 112 Ko,
+364 archives (3,1 Mo), 17 tâches du jour, 101 en réserve, 610 traces
+`removed`. **Cas extrême** : la même génération sans tailler la réserve
+donne 2630 éléments en réserve et un `data.json` de 603 Ko, car la bascule
+renvoie chaque soir les tâches non faites dans la réserve. Taille réelle
+de la réserve de VertOurs : inconnue (question 5).
+
+| Opération | Gestionnaire | Réaliste | Réserve de 2630 |
+|---|---|---|---|
+| Minuterie de 5 s, fichier inchangé | `_on_reread_tick` | 0,4 à 0,7 ms | 4,5 ms |
+| dont `App.poll` (lecture entière, SHA-256, 2 parcours de dossier) | | 0,25 ms | 0,7 ms |
+| Minuterie de 5 s, fichier changé ailleurs (fusion, 4 vues reconstruites) | `_on_reread_tick` puis idle | 107 ms (max 154) | 1 554 ms (max 2 828) |
+| dont `App.poll` (lecture, fusion, sans écriture) | | 17 ms | 119 ms |
+| `_refresh_all` (4 vues) | idle de `_refresh_soon` | 60 à 88 ms | 1 330 ms |
+| vue Réserve seule | | 57 ms (101 lignes) | 1 023 ms (2630 lignes) |
+| vue Jour seule | | 30 ms | 36 ms |
+| Rayer une tâche (relecture, écriture, vue Jour) | clic | 33 ms | 42 ms |
+| Un geste, côté `core` seul | | 7,5 ms | 19 ms |
+| Ouvrir Statistics (lit les 364 archives) | action du menu | 190 à 220 ms | 200 à 300 ms |
+| Statistics, mise à jour à chaque jour archivé | `_refresh_archive_windows` | 87 à 110 ms | 110 à 120 ms |
+| Ouvrir Archives | action du menu | 245 ms | 315 à 450 ms |
+| Une frappe dans la recherche des archives (après le délai de 150 ms de `GtkSearchEntry`) | `search-changed` | 115 à 150 ms, cache ou non | 155 à 190 ms |
+| Copier les 364 archives à la jonction | réponse du dialogue | 88 ms | 159 ms |
+
+**Appels système** (test p3, compteurs sur `os` et `storage`) :
+
+- Tick, fichier inchangé : 1 lecture entière de `data.json`, 2 `scandir`
+  (dossier et `archive/`, pour les copies de conflit), aucune écriture
+- Un geste : 1 lecture, 2 remplacements atomiques (`data.json` dans le
+  dossier de données, copie privée dans `$XDG_STATE_HOME`), 4 `fsync`
+  dont 2 sur le dossier de données (fichier, puis dossier), 4 `scandir`
+- Premier geste d'un jour : l'archive en plus, soit 3 remplacements et
+  6 `fsync`
+
+**Lecture.** La minuterie de 5 s coûte moins d'une milliseconde tant que
+le fichier ne change pas : elle n'est pas un problème. Le coût vient de
+la reconstruction complète des lignes, proportionnelle à leur nombre
+(environ 0,5 ms par ligne de réserve). Au volume réaliste, chaque
+changement venu de l'autre appareil gèle la fenêtre une centaine de
+millisecondes ; avec une réserve qui grossit sans être taillée, plus
+d'une seconde (UI14). Même piste que UI1 : mettre à jour les lignes en
+place, par identifiant. La recherche des archives coûte autant en cache
+qu'au premier passage : c'est la reconstruction des résultats, pas la
+lecture des fichiers.
+
+**Sources GLib à la fermeture** (test p6, intervalles ramenés à 1 s) :
+
+- Les quatre sources sont gardées (`_timer_id`, `_reread_id`,
+  `_refresh_source_id`, `_catch_up_source_id`) et retirées dans
+  `_on_destroy` (`window.py:233-241`). Mais « destroy » n'arrive pas :
+  non émis après `close()`, ni 2,5 s plus tard, comme le dit le
+  commentaire de `window.py:288-293`
+- Le vrai mécanisme est `_left_application` : chaque minuterie s'arrête
+  à son tick suivant. Mesuré : après `close()`, les deux identifiants
+  passent à 0, les sources disparaissent du contexte, et l'ancien `App`
+  ne reçoit aucun appel à `poll` ni à `ensure_day`
+- Le seul cas où cela compte : « Choose a Folder… » depuis un message de
+  §3.6, qui ferme les fenêtres et garde le processus
+  (`application.py:226-235`). À la fermeture ordinaire, le processus se
+  termine
+- Une idle de `_refresh_soon` en attente au moment du `close()` s'exécute
+  après : elle reconstruit les lignes d'une fenêtre fermée, sans effet
+  visible. Si cette reconstruction validait un renommage resté en attente
+  et que la lecture échouait, `_perform` lèverait `AttributeError`
+  (UI13). Sortie du test :
+
+```
+after close: get_application=None, destroy emitted=False, idle pending=True
+after 2.5 s: timer_id=0 reread_id=0 timer source=None reread source=None calls into App={'poll': 0, 'ensure_day': 0} destroy emitted=False
+_perform on the closed window, read failure: AttributeError: 'NoneType' object has no attribute 'report_read_failure'
+```
+
+**Rien de bloquant dans un gestionnaire ?** Aucune boucle imbriquée,
+aucune attente, aucun fil d'exécution dans `ui/` (recherche de `sleep`,
+`iteration(`, `MainLoop`, `.run(`, `Thread`, `wait(` : rien). En
+revanche, **toutes les entrées-sorties sont synchrones, dans des
+gestionnaires GLib** : minuterie de 5 s, retour du focus (`catch_up`),
+chaque geste, ouverture de Statistics et d'Archives, recherche, copie des
+archives à la jonction. Sur disque local, aucune ne dépasse 250 ms au
+volume réaliste. Sur `~/pCloudDrive` (FUSE), **à vérifier** : une lecture
+d'un fichier que pCloud n'a pas encore en cache, ou un `fsync` qui
+attendrait l'envoi, gèlerait la fenêtre le temps de l'opération ; la
+première ouverture de Statistics lirait 364 fichiers par ce chemin. Pour
+le chemin A, ces chiffres disent que la copie locale est assez rapide
+pour rester synchrone, et que seul l'échange avec l'API doit sortir du fil
+principal (5.3, « Ce qui gênera »).
+
+Cœur du test jetable (p2 à p4) :
+
+```python
+app = App.open(folder, clock=clock)
+med, worst = _ms(app.poll, 200)                     # tick, fichier inchangé
+for _ in range(15):                                 # tick, fichier changé
+    App.open(folder, clock=clock).add("other device")
+    now[0] += timedelta(seconds=1)
+    t0 = time.perf_counter()
+    window._on_reread_tick(); process_events()
+    ticks.append((time.perf_counter() - t0) * 1000)
+med, worst = _ms(lambda: (window._refresh_all(), process_events()), 20)
+```
