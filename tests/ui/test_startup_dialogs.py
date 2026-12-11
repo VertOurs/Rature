@@ -150,6 +150,28 @@ def test_the_missing_file_path_through_every_button(startup: _Startup) -> None:
     assert [p.name for p in startup.folder.iterdir()] == ["data.json"]
 
 
+def test_start_empty_brings_back_what_this_device_last_saved(
+    startup: _Startup,
+) -> None:
+    # docs/adr/0010, "Private copy": merged into the day Start Empty writes.
+    App.open(startup.folder).add("never synced")
+    (startup.folder / "data.json").unlink()
+
+    startup.application.do_activate()
+    startup.dialog.press("Start Empty")
+    assert startup.dialog.get_detail() == (
+        "Rature brings back what this device last saved, "
+        "if it still holds a copy.\n\n"
+        "Changes made on your other synced devices "
+        "will come back at their next sync."
+    )
+    startup.dialog.press("Start Empty")
+
+    assert len(startup.windows()) == 1
+    written = storage.load(data_dir=startup.folder)
+    assert [task.text for task in written.day.tasks] == ["never synced"]
+
+
 def test_try_again_finds_a_file_delivered_in_the_meantime(startup: _Startup) -> None:
     path = _unreadable(startup)
     startup.application.do_activate()

@@ -367,9 +367,11 @@ class App:
         Reads again first: a file delivered while the confirmation was open
         is opened as at startup, never replaced. Otherwise an unreadable file
         is set aside and the empty day is written at once: the confirmation is the
-        gesture. A failed write of that day leaves write_failed set, for the
-        banner of §3.6 situation 3. A failed set-aside raises OSError,
-        situation 4.
+        gesture. This folder's private copy is merged into that day first, as
+        into a file that loads (docs/adr/0010, "Private copy"): what this
+        device wrote last is written back, never replaced by the empty day.
+        A failed write leaves write_failed set, for the banner of §3.6
+        situation 3. A failed set-aside raises OSError, situation 4.
         """
         try:
             return cls.open(data_dir, chosen=chosen, clock=clock)
@@ -379,7 +381,11 @@ class App:
             aside = storage.set_aside(clock(), data_dir=data_dir)
             _logger.warning("set an unreadable data file aside: %s", aside)
         app = cls._empty(data_dir, clock, StartupOutcome.STARTED_EMPTY, chosen=chosen)
-        app._save_confirmed()
+        app._take_private_copy(Store.from_session(app.session))
+        if app._fingerprint is None and not app._write_failed:
+            # No copy to merge, or one that adds nothing: the merge wrote
+            # nothing, and the empty day still has to reach the disk.
+            app._save_confirmed()
         return app
 
     def save_device_data(self) -> None:
@@ -449,8 +455,9 @@ class App:
     def _take_private_copy(self, file: Store) -> None:
         # docs/adr/0010, "Private copy": a change the sync tool overwrote
         # while Rature was closed comes back, merged with the file at
-        # startup. Only a copy of this folder, recent enough that the
-        # file still holds the traces of what was removed since.
+        # startup, or with the empty day of start_empty. Only a copy of
+        # this folder, recent enough that the file still holds the traces
+        # of what was removed since.
         try:
             copy = storage.read_private_copy()
         except FileNotFoundError:
