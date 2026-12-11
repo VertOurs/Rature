@@ -1,8 +1,5 @@
 # Revue de code, axe 5 sur 8 : tests, CI et build
 
-**EN COURS** : checklist 1 à 8 faite. Reste : contre-vérification par un
-sous-agent neuf, version finale.
-
 ## 1. En-tête
 
 - **Axe** : 5 sur 8, tests, CI et build
@@ -39,24 +36,25 @@ sous-agent neuf, version finale.
 
 Suite solide : 6 mutants sur 10 tués par des tests précis, aucun test
 dépendant de l'ordre, du fuseau ou de la locale, format disque verrouillé
-par des échantillons de chaque version publiée. Aucun constat bloquant.
-Les trois plus graves : `conftest.py` n'isole pas `XDG_DATA_HOME` (un test
-qui oublie `data_dir=` écrit dans les vraies données, TE1) ; la durabilité
-`fsync` de l'ADR 0003 n'est vérifiée par aucun test (TE2) ; une règle de
-fusion (trace contre journal) peut régresser sans test rouge (TE3).
+par des échantillons de chaque version publiée. Aucun bloquant, six à
+corriger. Les trois plus graves : `conftest.py` n'isole pas
+`XDG_DATA_HOME` (risque latent : un futur test sans `data_dir=` écrirait
+dans les vraies données, TE1) ; la durabilité `fsync` de l'ADR 0003 n'est
+vérifiée par aucun test (TE2) ; une règle de fusion peut régresser sans
+test rouge et dupliquer une tâche (TE3).
 
 ## 3. Tableau des constats
 
 | ID | Gravité | Confiance | fichier:ligne | Constat | Déjà connu |
 |---|---|---|---|---|---|
-| TE1 | À corriger | prouvé | `tests/conftest.py:10` | Seul `XDG_STATE_HOME` est isolé : sans `data_dir=`, un test lit et écrit `~/.local/share/rature` | Non |
+| TE1 | À corriger | prouvé | `tests/conftest.py:10` | Seul `XDG_STATE_HOME` est isolé : un test sans `data_dir=` lirait et écrirait `~/.local/share/rature` (aucun ne le fait aujourd'hui) | Non |
 | TE2 | À corriger | prouvé | `src/rature/core/storage.py:192`, `:201` | Retirer l'un ou l'autre `fsync` de l'écriture atomique ne fait échouer aucun test (mutants S1, S2) | Non |
 | TE3 | À corriger | prouvé | `src/rature/core/merge.py:185` | `max` devient `min` entre trace du jour et journal : aucun test rouge, alors qu'une tâche se retrouve dans Jour et Demain (mutant M2) | Non |
 | TE4 | À corriger | prouvé | `src/rature/core/merge.py:362`, `tests/core/test_core_app_merge.py:182` | Règle « le plus ancien `(modified, id)` garde son numéro » non verrouillée ; tuée une fois sur deux, au hasard des `uuid4` | Non |
-| TE5 | À corriger | prouvé | `tests/core/test_core_app_merge.py:231` | Deux PC aux horloges décalées : seul le message de journal est testé ; un PC en avance d'un jour clôt la journée de l'autre, sans test | Non |
 | TE6 | À corriger | probable | `.github/workflows/release.yml:30` | La release signe et publie tout tag `vX.Y.Z` existant sans lancer de test ni lire l'état de la CI ; aucun ruleset de tags | Non |
-| TE7 | À corriger | prouvé | `.github/workflows/ci.yml:79`, `meson.build:35` | La cible Meson `pytest`, celle que lancent les `%check` des paquets, ne tourne jamais en CI | Non |
-| TE8 | À corriger | prouvé | `.github/workflows/ci.yml:118` | Jobs exigés `ui` et `flatpak` tombés 10 fois sur 66 exécutions pour Flathub (redirections, `--or-update` sur un SDK déjà installé) | Non |
+| TE8 | À corriger | prouvé | `.github/workflows/ci.yml:118`, `:98` | Jobs exigés `ui` et `flatpak` : 11 exécutions sur 104 tombées pour Flathub (redirections, mise à jour d'un SDK déjà présent dans l'image) | Non |
+
+TE5 et TE7 : rétrogradés en détails 9 et 10 par la contre-vérification (section 10).
 
 ## 4. Fiches des constats
 
@@ -70,8 +68,11 @@ fusion (trace contre journal) peut régresser sans test rouge (TE3).
 - **Pourquoi** : l'auteur utilise l'application ; `CLAUDE.md` §5.5 interdit
   de toucher à ces données. La protection repose sur la discipline de
   chaque appel ; la fixture autouse existe déjà pour l'état privé, pas pour
-  les données. Aujourd'hui, aucun test n'écrit là (seuls deux tests de
-  chemin passent par `xdg_data_dir`, relevé par contexte de couverture).
+  les données. Risque latent, pas un défaut actuel : la contre-vérification
+  a relancé `tests/core`, `tests/static` et `tests/repo` avec un `HOME` vide
+  et un espion sur `storage.xdg_data_dir` : 0 appel, `HOME` resté vide. Les
+  deux seuls appelants directs (`test_core_storage.py:72-83`) fixent
+  eux-mêmes l'environnement.
 - **Preuve** : `test_env_a_test_without_data_dir_reaches_the_real_data_folder`
   (annexe A) : `AssertionError: PosixPath('/root/.local/share/rature/data.json')`.
 - **Piste** : faire pointer aussi `XDG_DATA_HOME` (et par prudence `HOME`)
@@ -135,26 +136,6 @@ fusion (trace contre journal) peut régresser sans test rouge (TE3).
   envisager la fixture `seeded_ids` déjà utilisée par les tests aléatoires.
 - **Effort** : S
 
-### TE5. Horloges décalées entre deux PC : chemin sans test
-
-- **Scénario** : PC A à la bonne date (lundi), PC B réglé par erreur sur
-  mardi. B ajoute une tâche. A relit : la fusion fait passer la journée de
-  A au mardi. Lundi est archivé (tâches rayées), la tâche non rayée part en
-  réserve, et ce que A ajoute ensuite, lundi, tombe dans le jour de mardi.
-- **Pourquoi** : c'est le comportement prévu par l'ADR 0010 (« Two versions
-  at different dates »), mais seul le message « time in the future »
-  (4, 5, 6 minutes) est testé. Ni ce cas de date, ni le décalage de
-  quelques heures (dernière modification réelle perdue face à une plus
-  ancienne mieux datée) ne sont épinglés : une évolution de la fusion
-  pourrait changer ce comportement sans test rouge.
-- **Preuve** : `test_path_a_device_whose_date_is_a_day_ahead_closes_the_others_day`
-  (annexe A), sortie : `day: 2026-12-08 archives: [2026-12-07]`,
-  `tasks: [('from the wrong clock', False), ('added on Monday, after the merge', False)]`,
-  `reserve: ['still to do']`.
-- **Piste** : un ou deux tests « deux appareils » qui figent le
-  comportement voulu, une fois la question 1 (section 8) tranchée.
-- **Effort** : M
-
 ### TE6. La release ne vérifie ni tests ni CI
 
 - **Scénario** : un tag `v2.4.2` poussé par erreur sur un commit hors de
@@ -164,55 +145,40 @@ fusion (trace contre journal) peut régresser sans test rouge (TE3).
   Flatpak n'a pas `run-tests`).
 - **Pourquoi** : « never a release without green CI » (`CONTRIBUTING.md`)
   ne tient qu'à la mémoire. L'API ne montre qu'un ruleset, de cible
-  `branch` (`~DEFAULT_BRANCH`) : les tags ne sont pas protégés. Les
-  protections de l'environnement `release` (relecteurs, branches
-  autorisées) n'ont pas pu être lues (API refusée par le proxy) : d'où
-  « probable ».
+  `branch` (`~DEFAULT_BRANCH`) : les tags ne sont pas protégés. Seul
+  garde-fou : l'environnement `release`, « limité aux tags `v*` »
+  (`ROADMAP.md`, chantier 9) ; il restreint le nom du tag, pas son commit
+  ni l'état de la CI. Ses réglages n'ont pas pu être lus (API refusée par
+  le proxy) : d'où « probable ».
 - **Preuve** : `gh api repos/VertOurs/Rature/rulesets` : un seul ruleset,
   `"target":"branch"` ; `release.yml:30-45` et `:47-112` sans étape de test.
 - **Piste** : refuser dans `check-tag` un commit qui n'est pas dans `main`
   ou dont les check runs exigés ne sont pas verts ; ou un ruleset de tags.
 - **Effort** : S
 
-### TE7. Le chemin `%check` des paquets n'est pas exercé en CI
-
-- **Scénario** : les specs COPR et Mageia lancent `%meson_test`, le
-  `PKGBUILD` `meson test` ; donc la cible `pytest` de `meson.build:35-43`
-  (`pytest -q tests/core tests/static`). Le job `meson` ne lance que les
-  trois validations de métadonnées (`ci.yml:79-81`) et n'installe pas
-  pytest. Un test de `tests/static` qui demanderait un outil absent des
-  `BuildRequires`, ou une option de pytest plus récente que celle des
-  distributions, casserait les paquets sans alerte.
-- **Pourquoi** : les constructions en conteneur datent du 15 septembre 2026
-  (`ROADMAP.md`, chantier 6) ; depuis, `tests/static` a changé. Aujourd'hui
-  la cible passe (constat local), mais rien ne le garantit à la prochaine
-  PR.
-- **Preuve** : lecture de `ci.yml:71-81` ; essai local sur l'archive du
-  commit : `4/4 rature:pytest OK 11.44s`.
-- **Piste** : installer pytest dans le job `meson` et laisser
-  `meson test` lancer toutes ses cibles.
-- **Effort** : S
-
 ### TE8. Jobs exigés fragiles face à Flathub
 
 - **Scénario** : `ui` (`ci.yml:118-122`) relance `flatpak remote-add` depuis
   `dl.flathub.org` puis `flatpak install --or-update org.gnome.Sdk//51`,
-  alors que l'image épinglée contient déjà ce SDK : dès que Flathub publie
-  une mise à jour, la mise à jour échoue dans le conteneur. L'action
-  `flatpak-builder` du job `flatpak` fait de même.
+  alors que l'image épinglée contient déjà ce SDK : il tente donc une mise
+  à jour, qui échoue par intermittence dans le conteneur (une exécution
+  réussie quelques minutes plus tard fait la même mise à jour). Le job
+  `flatpak` passe par la même mise à jour, via `--install-deps-from=flathub`
+  de l'action `flatpak-builder` (`ci.yml:98-102`).
 - **Pourquoi** : ces jobs sont exigés pour fusionner ; un échec
   d'infrastructure bloque la fusion d'un correctif et pousse à relancer à
   la main.
-- **Preuve** : sur les 66 exécutions de CI du 4 au 11 décembre, 13
-  échecs, dont 10 d'infrastructure : 5 PR du 4 décembre (`Number of
-  redirects hit maximum amount`), 1 autre PR du 4 décembre et 4 pushes sur
-  `main` du 6 décembre (`Error: Failed to update org.gnome.Sdk: Invalid
-  cross-device link`, et une segmentation de `xvfb-run` dans le job
-  `flatpak`). Les 3 autres échecs sont de vrais
-  écarts de version attrapés par `test_versions.py`.
-- **Piste** : ne pas mettre à jour un SDK déjà présent (n'installer que
-  s'il manque), et suivre le digest de l'image au rythme des mises à jour
-  du SDK. Remède non vérifié ici (pas de Flatpak dans le conteneur).
+- **Preuve** : du 4 au 11 décembre, 104 exécutions de CI terminées
+  (pagination complète), 14 échecs, dont 11 d'infrastructure : 5 PR du
+  4 décembre (`Number of redirects hit maximum amount`), 2 PR du 4 décembre
+  et 4 pushes sur `main` du 6 décembre (`Error: Failed to update
+  org.gnome.Sdk: Invalid cross-device link`, plus une segmentation de
+  `xvfb-run` dans un job `flatpak`). Les 3 autres sont de vrais écarts de
+  version attrapés par `test_versions.py`.
+- **Piste** : ne pas mettre à jour dans `ui` un SDK déjà présent
+  (n'installer que s'il manque), et suivre le digest de l'image au rythme
+  des mises à jour du SDK, ce qui couvre aussi le job `flatpak`. Remède non
+  vérifié ici (pas de Flatpak dans le conteneur).
 - **Effort** : S
 
 ## 5. Livrables propres à l'axe
@@ -233,7 +199,7 @@ annexe B.
 | M1 | `core/merge.py:296` | `gone[id] < item.modified` devient `<=` | 12 fichiers | Tuée (`test_a_trace_at_least_as_recent_removes_the_item[trace_at0]`) |
 | M2 | `core/merge.py:185` | journal contre trace du jour : `max` devient `min` | 7 fichiers, 439 tests | **Survivante** (TE3) |
 | M3 | `core/merge.py:224` | purge : `>= since` devient `> since` | 13 fichiers | Tuée (`test_a_trace_leaves_the_file_thirty_days_after_its_date[30-True]`) |
-| M4 | `core/merge.py:362` | renumérotation : clé `(modified, id)` devient `(id, modified)` | 12 fichiers | **Survivante en pratique** : tuée 5 fois sur 8, au hasard des `uuid4` ; survit à `test_core_merge.py` (TE4) |
+| M4 | `core/merge.py:362` | renumérotation : clé `(modified, id)` devient `(id, modified)` | 12 fichiers | **Survivante en pratique** : tuée 5 fois sur 8 (11 sur 20 à la contre-vérification), au hasard des `uuid4` ; survit à `test_core_merge.py` (TE4) |
 | M5 | `core/merge.py:199` | égalité de verrou : `and` devient `or` | 12 fichiers | Tuée (`test_a_lock_tie_is_not_frozen_unless_both_are`) |
 | S1 | `core/storage.py:192` | `os.fsync` du fichier temporaire retiré | 16 fichiers, 581 tests | **Survivante** (TE2) |
 | S2 | `core/storage.py:201` | `_fsync_dir` après `os.replace` retiré | 16 fichiers, 581 tests | **Survivante** (TE2) |
@@ -270,7 +236,7 @@ neuf).
 | `lint` (3.14) | `ruff check`, `ruff format --check`, `mypy` (strict, `core/`) | Oui |
 | `test-python` (3.13, 3.14) | `pytest --cov` sur `tests/` : `core`, `static`, `repo` ; `tests/ui` sauté (`importorskip("gi")`) ; plancher 100 % avec branches sur `core/` et les quatre modules sans gi | Via `test` |
 | `test` | synthèse : réussit si les deux branches réussissent (`if: always()`) | Oui |
-| `meson` | `setup`, `compile`, trois validations (`desktop-file-validate`, `appstreamcli`, `glib-compile-schemas`) ; **pas** la cible `pytest` (TE7) | Oui |
+| `meson` | `setup`, `compile`, trois validations (`desktop-file-validate`, `appstreamcli`, `glib-compile-schemas`) ; **pas** la cible `pytest` (détail 10) | Oui |
 | `flatpak` | `flatpak-builder-lint` du manifeste, construction, lint du dépôt construit ; pas de test (`run-tests` absent) | Oui |
 | `ui` | `build-aux/ui-tests.sh` dans le SDK GNOME 51 | Oui |
 
@@ -310,21 +276,32 @@ neuf).
 5. 21 tests lisent l'horloge réelle (section 5.4) : un passage de minuit
    entre `add` et `delete` changerait les identifiants (passage du jour) ;
    fenêtre de quelques millisecondes.
-6. `.github/workflows/ci.yml:47` cite `tests/test_translations.py`, déplacé
-   dans `tests/static/` (même renvoi périmé dans `MODE-AUTONOME.md` §2).
-7. `build-aux/ui-tests.sh` et `.claude/hooks/autonomous-guard.sh` sont hors
-   du périmètre des tests `shellcheck`/`shfmt` (limités à `contrib/`) ;
-   `shfmt -i 2 -ci` signale l'indentation de `ui-tests.sh:44-49`.
-8. `concurrency.cancel-in-progress` s'applique aussi aux pushes sur `main` :
+6. Outillage du dépôt : `.github/workflows/ci.yml:47` cite
+   `tests/test_translations.py`, déplacé dans `tests/static/` (même renvoi
+   périmé dans `MODE-AUTONOME.md` §2) ; `build-aux/ui-tests.sh` et
+   `.claude/hooks/autonomous-guard.sh` sont hors des tests
+   `shellcheck`/`shfmt` (limités à `contrib/`), et `shfmt -i 2 -ci`
+   signale l'indentation de `ui-tests.sh:44-49`.
+7. `concurrency.cancel-in-progress` s'applique aussi aux pushes sur `main` :
    deux fusions rapprochées laissent un commit de `main` sans verdict
    (1 exécution de `main` annulée du 4 au 11 décembre).
-9. `%check` muet sur deux validations : `libappstream-glib` (COPR) fournit
-   `appstream-util`, pas `appstreamcli`, et le `PKGBUILD` n'a ni
-   `desktop-file-utils` ni `appstream` en `checkdepends` ; les tests Meson
-   correspondants sont sautés sans bruit (`required: false`). Probable, non
-   construit en conteneur.
-10. Les deux specs gardent un `%changelog` à `1.0.0-1` pour `Version: 2.4.1`
-    (`build-aux/copr/rature.spec:64`, `build-aux/mageia/rature.spec:66`).
+8. Specs : `%check` muet sur deux validations (`libappstream-glib`, côté
+   COPR, fournit `appstream-util` et pas `appstreamcli` ; le `PKGBUILD`
+   n'a ni `desktop-file-utils` ni `appstream` en `checkdepends` ; tests
+   Meson sautés sans bruit, `required: false`), probable, non construit en
+   conteneur ; `%changelog` resté à `1.0.0-1` pour `Version: 2.4.1`
+   (`build-aux/copr/rature.spec:64`, `build-aux/mageia/rature.spec:66`).
+9. Horloges décalées (ancien TE5) : la bascule de date est testée
+   (`test_core_two_devices.py:118`, `test_core_merge.py:506`), mais aucun
+   test `App` ne fige, pour le PC en retard, l'archive de lundi, la tâche
+   non rayée en réserve et le geste suivant écrit sur mardi. Le test
+   jetable de l'annexe A le fait (sortie : `day: 2026-12-08`,
+   `archives: [2026-12-07]`, `reserve: ['still to do']`).
+10. Cible Meson `pytest` (ancien TE7) : son contenu tourne en CI via
+    `pytest --cov`, mais l'enveloppe (`meson.build:35-43` : arguments,
+    `workdir`, délai de 120 s), que lancent `%meson_test` et `check()`,
+    n'est exercée par aucun job (`ci.yml:79-81`). Passe en local : `4/4
+    rature:pytest OK 11.44s`.
 
 ## 7. Points forts à ne pas casser
 
@@ -344,7 +321,7 @@ neuf).
 
 1. Un PC dont la date est en avance doit-il pouvoir clore la journée de
    l'autre (archive, réserve) ? Aujourd'hui seul le journal technique le
-   note (TE5).
+   note (détail 9).
 2. L'environnement `release` a-t-il des relecteurs obligatoires ou une
    restriction de branches et tags ? L'API n'était pas lisible d'ici (TE6).
 3. La règle « la tâche la plus ancienne garde son numéro » est-elle une
@@ -356,14 +333,33 @@ neuf).
 ## 9. Vu en passant, hors de cet axe
 
 - Axe 1 : un PC à la mauvaise date clôt la journée de l'autre dès sa
-  première écriture (preuve en TE5) ; seul un avertissement de journal.
+  première écriture (détail 9) ; seul un avertissement de journal.
 - Axe 2 : `_create_new` peut laisser une sauvegarde `.v<N>.bak` tronquée si
   le processus est tué (`storage.py:340`), et `_back_up_before_migration`
   ne la réécrit jamais ensuite (`storage.py:292`) ; probable, non prouvé.
 
 ## 10. Constats écartés par la contre-vérification
 
-À remplir.
+Sous-agent neuf, au premier plan, chargé de réfuter TE1 à TE8 dans le
+code. Aucun constat réfuté en entier ; quatre corrigés :
+
+- **TE5, rétrogradé en détail 9** : « seul le message de journal est
+  testé » était faux. `test_core_two_devices.py:118-135` vérifie qu'un PC
+  resté sur lundi passe au mardi écrit par l'autre ; `test_core_merge.py:506`
+  fige archive et réserve au niveau de la fusion. Reste un manque de
+  couverture `App`, sans défaut.
+- **TE7, rétrogradé en détail 10** : le contenu de la cible tourne en CI
+  par `pytest --cov` ; seule l'enveloppe Meson n'est pas exercée.
+- **TE1, maintenu, précisé** : risque latent, aucun test actuel n'atteint
+  le dossier par défaut (espion, `HOME` vide).
+- **TE8, maintenu, corrigé** : 104 exécutions et non 66 (la première
+  mesure ne lisait qu'une page de l'API), 11 échecs d'infrastructure et
+  non 10 ; le job `flatpak` met à jour le SDK par `flatpak-builder`, pas
+  par `--or-update`. Comptes revérifiés.
+
+TE2, TE3, TE4 et TE6 confirmés (mutations refaites, scénario TE3 rejoué,
+TE4 tuée 11 fois sur 20, aucune vérification de CI ni de branche dans
+`release.yml`).
 
 ## 11. Non vérifiable ici : checklist de test manuel
 
@@ -373,8 +369,8 @@ neuf).
 - [ ] Fenêtre Archives : parcourir, rechercher avec et sans accents
 - [ ] Raccourcis clavier de `shortcuts.ui`, un par un
 - [ ] Copie du jour dans le presse-papiers, collée dans un éditeur
-- [ ] Deux PC, l'un avec une date en avance d'un jour : constater TE5 à
-      l'écran et dire si c'est voulu
+- [ ] Deux PC, l'un avec une date en avance d'un jour : constater le
+      détail 9 à l'écran et dire si c'est voulu
 - [ ] Lancer les tests d'interface en local dans le SDK
       (`CONTRIBUTING.md`, « Reference commands ») : `XDG_DATA_HOME` n'y est
       pas fixé par `ui-tests.sh`, vérifier qu'aucun fichier n'apparaît dans
@@ -386,7 +382,8 @@ neuf).
 
 À recopier si l'on veut les garder ; `tests/revue_jetable/` n'est pas
 commité. Les trois premiers passent sur le code réel et tuent chacun leur
-mutant ; le quatrième échoue (preuve de TE1) ; le dernier documente TE5.
+mutant ; le quatrième échoue (preuve de TE1) ; le dernier documente le
+détail 9.
 
 ```python
 """Throwaway: tests that kill the surviving mutants M2, M4, S1, S2 (review 05)."""
