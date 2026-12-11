@@ -23,7 +23,7 @@ Analyse seulement : rien n'est corrigé ici, aucune issue n'est créée,
 | 1 | `REVUE-CODE-01-SYNCHRO.md` | `review/01-synchro` (`e1b9859`) | `151a86f` | `test_core_join_folder` non lu |
 | 2 | `REVUE-CODE-02-PERSISTANCE.md` | `review/02-persistance` (`678a78a`) | `151a86f` | `ui/` établi par lecture (PyGObject absent) ; §3.6 non lue |
 | 3 | `REVUE-CODE-03-INTERFACE.md` | `review/03-interface` (`b580fd6`) | `151a86f` | GTK 4.24 de conda-forge sous Xvfb, pas le SDK GNOME 51 ; §3.17 et §3.11 non lues |
-| 4 | `REVUE-CODE-04-METIER.md` | `main` (#261) | `9010397` | Aucune |
+| 4 | `REVUE-CODE-04-METIER.md` | `main` (#261) | `9010397` | Partie synchro de `app.py` survolée seulement |
 | 5 | `REVUE-CODE-05-TESTS.md` | `review/05-tests` (`17406c0`) | `9010397` | Réglages de l'environnement `release` illisibles |
 | 6 | `REVUE-CODE-06-ARCHITECTURE.md` | `review/06-architecture` (`42687ad`) | `151a86f` | Flet absent : fil d'exécution des gestes du compagnon non vérifié |
 | 7 | `REVUE-CODE-07-SECURITE.md` | `main` (#262) | `9010397` | Page des runtimes Flathub injoignable (point 7 non conclu) ; API des environnements GitHub refusée |
@@ -32,15 +32,19 @@ Analyse seulement : rien n'est corrigé ici, aucune issue n'est créée,
 - Aucun rapport ne porte « INCOMPLET » ni « EN COURS ». Le plus proche
   d'un rapport incomplet est celui de l'axe 0 (prompt coupé, il le dit) :
   ses constats comptent, avec ses limites.
-- Les sept rapports absents de `main` sont copiés tels quels dans
-  `docs/internal/` par la même pull request.
+- Les sept rapports absents de `main` sont copiés dans `docs/internal/`
+  par la même pull request, texte inchangé. Seule différence : `ruff format`
+  a remis en forme le Python de leurs blocs de code (coupures de lignes),
+  faute de quoi le job `lint` de la CI échouait (`ruff` 0.17.6 formate
+  aussi les blocs Python des fichiers Markdown).
 - `JOURNAL-REVUE.md` (branche `chore/review-journal`) porte sur la revue du
   dépôt du 6 décembre, pas sur celle-ci : non repris.
 
 **Contrôles de référence** (venv, Python 3.13.18, `gettext` installé par
 apt dans le conteneur) : `ruff check .` vert ; `ruff format --check .` vert
-(133 fichiers) ; `mypy` vert (13 fichiers) ; `pytest --cov --ignore=tests/ui` :
-1370 passés, 8 ignorés (droits, sous root), couverture 100 %.
+(133 fichiers ; 142 sur cette branche) ; `mypy` vert (13 fichiers) ; `pytest --cov --ignore=tests/ui` :
+1370 passés, 8 ignorés (droits, sous root), couverture 100 %. Mêmes
+résultats sur la branche de cette synthèse, après la remise en forme.
 
 **Revérification** : 10 tests jetables dans `tests/revue_jetable/`, lancés
 sur `42778aa`, supprimés ensuite (section 4, code en annexe A).
@@ -62,11 +66,11 @@ sur `42778aa`, supprimés ensuite (section 4, code en annexe A).
 
 ## 2. Verdict
 
-1. Les deux pertes qui expliquent le Dell (C6/SY2, C5/SY4) sont corrigées par #259 et #260 : revérifié sur `main`, mais pas encore publié (`2.4.2`).
-2. Restent trois bloquants : une horloge en avance entraîne tous les appareils (SY3), « Choose a Folder… » pendant l'exécution jette les données de l'appareil (UI2), un tag poussé publie une release signée (SE3, conditionnel).
-3. Le chemin A tient sans dépendance nouvelle et sans toucher la fusion : `session.py` et `merge.py` resservent, la copie privée devient la base locale.
-4. Il attend l'essai pCloud de VertOurs, six refactorisations (quatre S, deux M) et une copie privée qui ne s'écrase plus jamais.
-5. Aucun axe ne trouve de faille exploitable à distance ni de fichier abîmé par un appareil seul : les défauts sont autour de la fusion, pas dedans.
+1. Les pertes du Dell (C6/SY2, C5/SY4) sont corrigées sur `main` (#259, #260), pas encore publiées.
+2. Trois bloquants tiennent : horloge en avance (SY3), « Choose a Folder… » (UI2), tags non protégés (SE3).
+3. Le chemin A garde la fusion telle quelle ; aucune dépendance prévue, certificats Android à vérifier.
+4. Il attend l'essai pCloud, six refactorisations (quatre S, deux M) et une copie privée jamais écrasée.
+5. Aucune faille exploitable à distance : les défauts sont autour de la fusion, pas dedans.
 
 ## 3. Où en est le but visé
 
@@ -90,7 +94,7 @@ copie, et recrée le fichier distant manquant depuis elle.
 | Un jeton protégé (décision 5) | Rien encore ; un dossier d'état qui existait en `0o755` le reste | SE 5.2, SE9, PE12 | CH4, CH20 |
 | Des archives sur pCloud (décision 4) | Une archive n'est fusionnée que par l'appareil qui l'écrit ; une tâche rayée peut se perdre (#242) | SY 5.3 | CH12, CH22 |
 | Le réseau dans le Flatpak (PC) | `finish-args` sans `--share=network` (`build-aux/flatpak/io.github.vertours.Rature.yml:17-21`) | C9 | CH21 |
-| Des documents qui permettent le réseau | §2.9 (`SPECIFICATION.md:641-643`), ADR 0010 (`docs/adr/0010-merge-across-devices.md:506`), `CADRAGE-ANDROID.md` D2 et D3 l'interdisent | C12, axe 0 5.3 | CH23 |
+| Des documents qui permettent le réseau | §2.9 (`SPECIFICATION.md:641-643`), ADR 0010 (`docs/adr/0010-merge-across-devices.md:506`) l'interdisent ; `CADRAGE-ANDROID.md` D2 écarte l'API et D3 impose « Accès à tous les fichiers » | C12, axe 0 5.3 | CH23 |
 
 ### 3.2 Ce qui le bloque
 
@@ -165,7 +169,7 @@ variante « fichier illisible » de l'axe 2 (#259) ; C1 (`2.4.1`).
 | CH1 | A | Une date du futur est suivie sans garde : la fusion avance la version ancienne à la date de l'autre (`core/merge.py:125-128`), purge les traces depuis elle (`core/merge.py:223-224`), et seul un avertissement le note (`core/app.py:759-761`) | SY3 ; axe 5 détail 9 et Q1 ; axe 4 Q4 ; axe 3 5.3 « horloge douteuse » ; axe 1 section 6 (rien ne signale une horloge en retard) | Bloquant | M | Aucune ; avant CH20 |
 | CH2 | A | « Choose a Folder… » pendant l'exécution passe par le parcours « sans donnée locale » (`ui/application.py:257`), et `App.join` exige de relire l'ancien dossier (`core/app.py:862`) | UI2 ; lié : UI15 (`has_local_data` forcé dans `ui/`) ; T4 (§3.17 contre §3.6) | Bloquant | M | Aucune (décision 3) |
 | CH3 | A | Rien côté serveur ne protège les tags `v*`, `release.yml` signe tout tag existant (`.github/workflows/release.yml:8`, `:28-45`), et le garde ne refuse que `git tag` (`.claude/hooks/autonomous_guard.py:60`) | SE3 ; TE6 | Bloquant si une session peut pousser un tag | S | Réglages GitHub par VertOurs ; `.github/` et `.claude/` protégés |
-| CH4 | A | Une copie privée non fusionnée est écrasée sans être mise de côté ; une seule génération ; temporaire jamais nettoyé ; dossier d'état non resserré | PE11 ; résidu de C6 (section 4) ; lié : SY10 (générations) ; PE12 ; SE9 ; PE 5.2 | À corriger | S à M | Après CH13 si possible (mêmes fonctions de `storage.py`) ; avant le jeton (CH20) |
+| CH4 | A (joué en B2) | Une copie privée non fusionnée est écrasée sans être mise de côté ; une seule génération ; temporaire jamais nettoyé ; dossier d'état non resserré | PE11 ; résidu de C6 (section 4) ; lié : SY10 (générations) ; PE12 ; SE9 ; PE 5.2 | À corriger | S à M | Après CH13 si possible (mêmes fonctions de `storage.py`) ; avant le jeton (CH20) |
 | CH5 | A | Pas de sortie unique : Ctrl+Q (`ui/application.py:472-473`) contourne `close-request`, qui ne tente aucune écriture (`ui/window.py:705-715`) | PE1 ; AC10 ; axe 8 section 9 point 3 (renommage perdu, à vérifier) ; UI9 | À corriger | S à M | Aucune |
 | CH6 | A | La lecture stricte laisse passer deux entrées hors norme : imbrication profonde (`RecursionError`) et demi-caractère UTF-16 (`core/storage.py:186`) | SE1 ; PE7 ; PE8 | À corriger | S | Avant CH20 (contenu téléchargé) |
 | CH7 | A | Le passage du jour fait pour une fusion dédoublonne contre la réserve d'une seule version | SY6 ; lié : 3 des 33 écarts d'appartenance de SY7 | À corriger | M | Aucune |
@@ -179,14 +183,14 @@ variante « fichier illisible » de l'axe 2 (#259) ; C1 (`2.4.1`).
 | CH8 | B | Un geste est daté par l'horloge brute (`core/session.py:272`, `:280`, `:285`, `:295`, `:314`…), même quand l'élément porte une date plus récente | SY1 ; lié : AR13 | À corriger | S | CH16 |
 | CH17 | B | D6 : l'aiguillage des erreurs vers l'écran est écrit deux fois ; le garde de `core` ignore `flet` | AR6 ; UI15 ; AR11 ; AR9 ; #248 | À corriger | M | CH13 |
 | CH18 | B | D4 : l'état de `App` ne décrit qu'une copie, appelée sur la boucle de l'interface | AR1 ; AR3 ; lié : SY8 (lieu de la revérification) | À corriger | M | CH14, CH17, CH19 |
-| CH19 | C | Essai manuel de l'API pCloud | Décision 6 ; axe 0 5.5 ; axe 6 section 10 ; SE 5.2 point 5 | Préalable | S (VertOurs, environ 1 h) | Aucune |
-| CH23 | C | Les documents décrivent un autre montage et interdisent le réseau | C12 ; §2.9 ; ADR 0009 (`:350`) ; ADR 0010 (`:506`) ; `docs/SYNCING.md:16` ; `CADRAGE-ANDROID.md` D2, D3 | À corriger | S | Fiche `CADRAGE-MODELE-KEEPASS.md` validée |
+| CH19 | C | Essai manuel de l'API pCloud | Décision 6 ; axe 0 5.5 ; axe 6 section 10 ; SE 5.2 point 5 | Préalable | S (VertOurs : environ 1 h, puis 7 jours pour la durée du jeton) | Aucune |
+| CH23 | C | Les documents décrivent un autre montage et interdisent le réseau | C12 (relevé de « à noter » : les règles levées le rendent nécessaire) ; ADR 0011 (branche Android, code D2 et D3) ; §2.9 ; ADR 0009 (`:350`) ; ADR 0010 (`:506`) ; `docs/SYNCING.md:16` ; `CADRAGE-ANDROID.md` D2, D3 | À corriger | S | Fiche `CADRAGE-MODELE-KEEPASS.md` validée |
 | CH10 | C | Rien ne revérifie entre la lecture et le remplacement | SY8 ; axe 0 5.3 (« garanties perdues ») | À corriger | S local, M distant | CH18, CH19 |
 | CH9 | C | Une version de plus de 30 jours se fusionne élément par élément | SY5 ; PE Q5 (base locale sans limite d'âge) | À corriger | M | CH18 |
 | CH20 | C | Chemin A, téléphone : `data.json` par l'API | C2, C7, C10 ; PE 5.2 ; UI 5.3 ; SE 5.2 ; axe 6 5.1 ; décisions 1 et 5 | But | L, découpé en blocs (fiche) | CH1, CH2, CH4, CH6, CH13 à CH19, CH23 |
 | CH21 | C | Chemin A, PC | Motivé par C1 à C4, C8, C9 (le disque pCloud) ; lié : AR1 | But | L | CH20 |
 | CH22 | C | Archives sur pCloud (décision 4) | Q5 de l'axe 0 ; AR Q3 | But | M | CH12, CH20 |
-| CH24 | C | Des messages de panne qui ne disent pas ce qu'ils font, ou mènent au mauvais choix | UI4 (et l'ancien UI8) ; UI3 ; C9 ; PE6 ; UI5 (bannière) ; UI12 ; UI16 | À corriger | S pour UI4 ; le reste refondu par CH20 | UI4 tout de suite ; le reste avec CH20 (recommandation de l'axe 3) |
+| CH24 | C | Des messages de panne qui ne disent pas ce qu'ils font, ou mènent au mauvais choix | UI4 (et l'ancien UI8) ; UI3 ; C9 ; PE6 ; UI5 (bannière) et PE2 (sortie confirmée dont l'écriture échoue, fichier mis de côté avant) ; UI12 ; UI16 | À corriger | S pour UI4 ; le reste refondu par CH20 | UI4 tout de suite ; le reste avec CH20 (recommandation de l'axe 3) |
 | CH25 | D | Chaque changement venu d'ailleurs reconstruit toutes les lignes | UI1 ; UI7 ; UI14 ; UI10 ; UI11 | À corriger | M | Avant CH20 de préférence (échanges plus fréquents) |
 | CH27 | D | Des règles métier restées dans `ui/` ou absentes | ME1 ; ME2 ; UI6 ; ME6 (question) | À corriger | S chacun | CH17 pour UI6 |
 | CH28 | D | Des règles non verrouillées par les tests, et des données réelles non isolées | TE1 (en premier) ; TE2 ; TE3 ; TE4 ; ME9 ; SY7 (tests à trois appareils) ; axe 5 détails 1 à 3 | À corriger | S chacun | TE1 avant toute autre correction |
@@ -197,7 +201,7 @@ variante « fichier illisible » de l'axe 2 (#259) ; C1 (`2.4.1`).
 | CH33 | D | Lecteur d'écran : état rayé, lignes, champs et formulaire sans nom | AC2 ; AC3 ; AC4 ; AC9 | À corriger | S chacun | Q5 de l'axe 8 (Orca, cible déclarée ?) |
 | CH34 | D | Tableau des Statistiques aligné par `width-chars` | AC6 ; AC7 ; axe 8 D7 | À corriger | S à M | Aucune |
 | CH35 | D | Langue des dates déduite de la langue demandée, pas de celle trouvée | AC8 | À corriger | S | Q2 de l'axe 8 |
-| CH36 | D | Petits défauts et code mort, pour la ROADMAP (règle 9) | ME3, ME4, ME5, ME7, ME8 ; AR8 ; PE5, PE9, PE10, PE13 ; SE6, SE8, SE11, SE12 ; UI13, UI17 ; C3, C8 ; axe 5 détails 4, 5, 6, 8 et 10 ; axe 8 D1, D5 à D10 | Détail | S | Aucune |
+| CH36 | D | Petits défauts et code mort, pour la ROADMAP (règle 9) | ME3, ME4, ME5, ME7, ME8 ; AR8 ; PE5, PE9, PE10, PE13 ; SE6, SE8, SE11, SE12 ; UI13, UI17 ; C3, C8 ; axe 5 détails 4, 5, 6, 8 et 10 ; axe 8 D1, D5, D6, D8, D9, D10 | Détail | S | Aucune |
 
 Chaque constat des neuf rapports a un chantier principal (C1, C5, C6,
 SY2, SY4 et AR4 : la ligne « Déjà corrigé ») ; « lié » marque un second
@@ -224,14 +228,30 @@ correction commence par un test qui reproduit le défaut (rouge), puis le
 corrige (vert) ; contrôles de `CONTRIBUTING.md` verts à chaque commit.
 Chaque bloc tient dans une session courte, sauf mention.
 
-**Bloc 0, VertOurs, sans code, en parallèle de tout le reste**
+**Tests des rapports à inverser.** Plusieurs tests cités ci-dessous
+constatent le défaut : ils passent aujourd'hui. Avant de s'en servir comme
+test rouge, les réécrire pour qu'ils affirment le comportement juste, et
+vérifier qu'ils échouent avant la correction : `test_m2` et `test_m5`
+(axe 3), `test_startup_removes_the_temp_file_of_another_device` (axe 0),
+`test_the_failure_log_carries_no_reason`,
+`test_start_empty_on_a_missing_file_leaves_no_line_of_its_own` et
+`test_an_unreadable_copy_is_ignored_then_overwritten` (axe 2).
+`test_trace` (axe 1) n'a pas d'assertion : en ajouter une. Les tests de
+l'annexe A affirment déjà le comportement juste.
 
-1. Publier `2.4.2` (#259 et #260 : deux `fix`, donc un correctif, règle 10).
+**Bloc 0, VertOurs, sans code**, dans cet ordre :
+
+1. Règle de tags `v*` et relecteur sur `release` (CH3, partie réglages),
+   **avant toute session autonome** : tant qu'elle manque, une session qui
+   pousse un tag publie une release signée (HS3).
+2. Relevés du Dell (9.2) **avant tout lancement et avant d'installer
+   `2.4.2`** : copie de `private-copy.json`, `journalctl`, message affiché,
+   version.
+3. Publier `2.4.2` (#259 et #260 : deux `fix`, donc un correctif, règle 10).
    Les PC tournent sans eux (HS1).
-2. Relevés du Dell avant tout lancement (9.2) : copie de
-   `private-copy.json`, `journalctl`, message affiché, version.
-3. Réglages GitHub de CH3 : règle de tags `v*`, relecteur sur `release`.
-4. Essai pCloud (CH19), en deux fois si besoin.
+4. Essai pCloud (CH19) : environ une heure de travail, puis sept jours
+   d'attente pour la durée du jeton. Il peut tourner pendant la phase A ;
+   CH18 et la phase C l'attendent.
 
 **Phase A : ce qui peut perdre des données**
 
@@ -242,16 +262,25 @@ Chaque bloc tient dans une session courte, sauf mention.
 | A3 | CH1, seconde session : message qui nomme la date, textes, §2.9, ADR 0010 | Test d'interface du message |
 | A4 | CH2 (UI2), `core` : variante de `join` qui écrit la mémoire dans le dossier choisi sans relire l'ancien | `test_ui2_core_…` (annexe A) |
 | A5 | CH2, `ui/` et §3.17 : « Copy your data to this folder? » depuis le message, textes | `test_m5` de l'axe 3, à garder dans `tests/ui` |
-| A6 | CH5 (PE1, AC10) : une sortie unique, dernière écriture si `write_failed`, question si elle échoue | `test_a_failed_gesture_is_not_retried_by_the_timer` (axe 2) et `quit_probe` (axe 8) |
-| A7 | CH6 (SE1, PE7, PE8) | `test_se_input.py` (axe 7, annexe A) |
+| A6 | CH5 (PE1, AC10) : une sortie unique, dernière écriture si `write_failed`, question si elle échoue | Neuf, d'après le scénario de PE1 : geste en échec, disque réparé, fermeture par la fenêtre puis par Ctrl+Q, la tâche doit être sur le disque ; et `quit_probe` (axe 8). Pas `test_a_failed_gesture_is_not_retried_by_the_timer`, qui vérifie la décision E5, gardée |
+| A7 | CH6 (SE1, PE7, PE8) | Les cinq tests de SE1 de `test_se_input.py` (axe 7, annexe A), sans celui de SE6 |
 | A8 | CH7 (SY6), une à deux sessions | `test_f5_rollover_duplicate_against_an_item_renamed_elsewhere` (axe 1) |
 | A9 | CH11 (C4, SY9) | `test_startup_removes_the_temp_file_of_another_device` (axe 0) |
 | A10 | CH26 (journal) | `test_the_failure_log_carries_no_reason`, `test_start_empty_on_a_missing_file_leaves_no_line_of_its_own` (axe 2) ; garde SE7 |
 | A11 | CH24, UI4 seul : revenir au message de la situation trouvée au lieu de mettre de côté sans le dire | `test_m2_missing_then_half_delivered_…` (axe 3) |
 | A12 | CH12 (#242), une à deux sessions | Ligne 15 du tableau 5.2 de l'axe 1 |
 
-CH4 (copie privée) vient juste après CH13, pour ne pas toucher deux fois
-`storage.keep_private_copy` ; s'il doit passer avant, CH13 se rebase.
+CH4 (copie privée) se joue en B2, juste après CH13, pour ne pas toucher
+deux fois `storage.keep_private_copy`.
+
+**Pourquoi CH13 après la phase A, alors que chaque correctif l'alourdit.**
+L'ordre demandé met les données d'abord, et les deux bloquants perdent des
+données aujourd'hui. Le coût reste borné : le conflit avec la branche
+Android porte sur `open`, `start_empty`, `_load` et les fonctions de la
+copie privée ; CH1 touche `merge.py` et `_merge`, CH2 `join`, CH6 la
+lecture, et seul CH4, déplacé en B2, toucherait la copie privée. CH13 se
+rebase une fois, à la fin de la phase A. Écarté : CH13 juste après A1, qui
+retarde d'une session les bloquants.
 
 **Phase B : refactorisations préalables** (ordre de l'axe 6, décision 2)
 
@@ -261,14 +290,18 @@ CH4 (copie privée) vient juste après CH13, pour ne pas toucher deux fois
 | B2 | CH4 (copie privée), test : `test_c6_residue_…` (annexe A) et `test_an_unreadable_copy_is_ignored_then_overwritten` (axe 2) |
 | B3 | CH14 (D2) |
 | B4 | CH15 (D3) |
-| B5 | CH16 (D5), puis CH8 (SY1) dans le bloc suivant, test : `test_trace` (axe 1) |
-| B6 | CH17 (D6), deux sessions |
-| B7 | CH18 (D4), deux sessions, seulement après l'essai pCloud concluant |
+| B5 | CH16 (D5) |
+| B6 | CH8 (SY1), test : `test_trace` (axe 1), assertion ajoutée |
+| B7 | CH17 (D6), deux sessions |
+| B8 | CH18 (D4), deux sessions, seulement après l'essai pCloud concluant |
 
 **Phase C : chemin A**, détaillé dans `CADRAGE-MODELE-KEEPASS.md` :
 documents (CH23), HTTPS sur Flet, `core/remote.py`, base locale qui fait
-foi, copie distante dans `App` avec CH10 et CH9, compagnon connecté, puis le
-PC (CH21), puis les archives (CH22).
+foi avec CH9, copie distante dans `App` avec CH10, compagnon connecté, puis
+le PC (CH21), puis les archives (CH22). Entre les deux, montage
+intermédiaire : le téléphone par l'API dans `Applications/Rature`, les PC
+sur `~/pCloudDrive/Applications/Rature` (à confirmer par l'essai : le
+fichier y est-il visible ?).
 
 **Phase D** : sans ordre imposé ; CH25 avant CH20 de préférence ; CH29 et
 CH30 en session de jour, avec accord explicite (fichiers protégés).
@@ -276,6 +309,13 @@ CH30 en session de jour, avec accord explicite (fichiers protégés).
 ## 9. Ce qui reste à vérifier, rangé par ce qui le tranchera
 
 ### 9.1 L'essai pCloud (CH19)
+
+Trois questions ne sont pas dans les étapes 0 à 4 du protocole de
+l'axe 0 : le `hash` rendu par `uploadfile`, l'envoi conditionnel, le
+jeton hors de l'URL. L'essai les ajoute, à chercher dans la
+documentation de l'API ou à essayer. Le protocole met le jeton dans
+l'URL : sans conséquence pour un essai à la main dans un terminal, à ne
+pas reprendre dans le code.
 
 - L'accès se limite-t-il au dossier `Applications/<appli>`, et le
   jeton s'obtient-il sans secret d'application (« Allow implicit grant ») ?
@@ -507,9 +547,9 @@ axes 7 and 5).
 ## 11. Paragraphe à ajouter à `STATE.md`
 
 À insérer en tête de « Avancement », par VertOurs ou par la session qui
-fusionne cette PR (rien n'est modifié ici). Il corrige aussi une ligne
-périmée : `STATE.md` dit la PR #260 « ouverte », elle est fusionnée
-(`9010397`).
+fusionne cette PR (rien n'est modifié ici). Modifier aussi la ligne
+périmée de `STATE.md` (vers la ligne 22) qui dit la PR #260 « ouverte » :
+elle est fusionnée (`9010397`).
 
 ```markdown
 - **11 décembre 2026 : revue de code en neuf axes, synthèse et plan du
@@ -545,7 +585,7 @@ Sur des copies de test, jamais sur les vraies données sans sauvegarde
 **Avant tout**
 
 - [ ] Dell : copier `private-copy.json` (9.2) et le dossier de données
-      ailleurs, avant tout lancement
+      ailleurs, avant tout lancement et avant d'installer `2.4.2`
 - [ ] Noter la version sur chaque PC et l'heure de chaque appareil à la
       seconde
 
@@ -596,6 +636,12 @@ Sur des copies de test, jamais sur les vraies données sans sauvegarde
 - [ ] `build-aux/ui-tests.sh` dans le SDK GNOME 51 ; aucun fichier dans les
       vraies données ensuite (TE1)
 - [ ] Construire les paquets COPR, Mageia et AUR, lire `%check` (axe 5)
+- [ ] Dans le Flatpak, choisir comme dossier de données le dossier courant
+      vu par le portail (`/run/user/…/doc/…`) : il doit être refusé
+      (`samefile`, `STATE.md`)
+- [ ] Filen, tant qu'il fait partie du montage : l'essai sur deux PC
+      (`STATE.md`) ; un fichier exécutable arrive-t-il exécutable, un lien
+      symbolique est-il synchronisé (axe 7, section 11) ?
 - [ ] GitHub, Settings : règles de tags, environnement `release`, CodeQL
 - [ ] Page des runtimes Flathub : GNOME 51 supporté jusqu'à quand, quel
       Python (règle 8)
@@ -685,7 +731,9 @@ def test_c6_residue_a_copy_older_than_30_days_is_overwritten(data_dir):  # écho
     assert "left 35 days ago" in texts(empty) or "left 35 days ago" in private_texts()
 
 
-def test_sy3_a_file_dated_40_days_ahead_drags_this_device(tmp_path, monkeypatch):  # échoue
+def test_sy3_a_file_dated_40_days_ahead_drags_this_device(
+    tmp_path, monkeypatch
+):  # échoue
     pc_clock, ahead = Clock(), Clock(START + timedelta(days=40))
     pc_dir, other_dir = tmp_path / "pc" / "data", tmp_path / "other" / "data"
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "pc" / "state"))
