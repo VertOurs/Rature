@@ -328,3 +328,35 @@ et **un seul `C901` : `window._perform` (12 pour 10)**, l'aiguillage des
 exceptions que le compagnon recopie (AR6). Aucune alerte dans `app.py`,
 `session.py`, `storage.py` ni `merge.py`. Le compagnon (`companion.py`,
 `view.py`) passe les mêmes règles sans alerte.
+
+### 5.5 Point 5 : code mort, paramètres inutilisés, écarts avec les documents
+
+**Paramètres inutilisés.** `ruff check --select ARG src/` : aucun. Le
+compagnon (`companion.py`, `view.py`) non plus.
+
+**Code mort.** `vulture` (installé dans le venv du conteneur, rien dans
+`pyproject.toml`), seuil 60 %, sur `src/rature` et le compagnon, puis
+chaque nom vérifié à la main :
+
+| Nom | Utilisé par | Verdict |
+|---|---|---|
+| `App.search_archives` (`app.py:509-528`) | 2 fichiers de tests ; la fenêtre des archives lit chaque archive une fois et filtre par `archive_matches` | Mort dans le produit (AR10) |
+| `storage.load` (`storage.py:224-225`) | 17 fichiers de tests, aucun module | Aide de test logée dans le produit (AR10) |
+| `Session.reorder` (`session.py:379-383`) | 2 fichiers de tests ; l'interface passe par `move_before` | Mort dans le produit (AR10) |
+| `migrations._every_other_week` et suivantes | Enregistrées par le décorateur `_migration` | Faux positif |
+| `dates.use_catalogue_format` | `src/rature.in:18` | Faux positif |
+
+**Écarts entre `ARCHITECTURE.md`, les ADR et le code.**
+
+| Document | Ce qu'il dit | Ce que fait le code | Gravité |
+|---|---|---|---|
+| `ARCHITECTURE.md:230-233` | « `ui/` never calls `storage` directly », « `ui/` imports only `rature.core.app` » | `ui/application.py:19` et `ui/data_folder.py:24` importent `rature.core.storage` (`xdg_data_dir`, `main_file_path`) ; quatre modules de `ui/` importent `core.dates`, trois `core.migrations` | Détail (AR9) |
+| `ARCHITECTURE.md:309-310` | « A graphical application can be written calling only `App`: no product-behaviour decision is left to make in `ui/` » | Le compagnon a dû réécrire l'aiguillage des erreurs de §3.6 et 12 messages (AR6), et les deux faces ont déjà divergé sur ce qu'est un geste « réussi » après un échec d'écriture (issue #248) | À corriger (AR6) |
+| `ARCHITECTURE.md`, « `core/storage.py` » | « XDG paths, reading, atomic writing, archiving » | Contient aussi `Store`, le modèle du fichier entier, que `merge.py` (pur) importe | Détail (dans AR2) |
+| `ARCHITECTURE.md:539-541`, ADR 0010 (« What does not change », ligne 442), spec §2.9 | Pas de synchro réseau propre, `core/` n'ouvre aucune connexion, aucun compte | Vrai au commit revu. **Tombe avec le chemin A** : déjà relevé par l'axe 0 (5.3, « Décisions à réécrire ») | Sans objet aujourd'hui |
+| ADR 0002 | « No file in `core/` imports `gi`, GTK, Adw or Gdk » | Tenu, et gardé par `test_core_has_no_gtk.py`. Mais le garde ne connaît pas `flet` ni `rature.ui` (AR11) | Détail |
+
+Les renvois à l'ADR 0011 depuis `main` (`STATE.md`, `ROADMAP.md`,
+`ADR 0010`) annoncent un document à venir, sans lien : l'ADR existe sur
+la branche Android (`docs/adr/0011-android-companion.md`). Pas un lien
+mort au sens de la règle 11.
