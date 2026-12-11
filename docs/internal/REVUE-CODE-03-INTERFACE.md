@@ -57,7 +57,11 @@ Dans `tests/revue_jetable/`, lancés par le même lanceur que 1.1. Un
 `conftest.py` y recharge les fixtures de `tests/ui/conftest.py`. Pour les
 clics, `xdotool` (installé dans le conteneur, pas dans le dépôt) envoie de
 vrais événements X11 au pointeur. Supprimés en fin de session ; le code
-utile est recopié dans les fiches. Harnais commun des fiches :
+utile est recopié dans les fiches. Fichiers : `test_m_messages.py`
+(m1 à m9, messages de panne), `test_g_gestures.py` (g1 à g6, gestes et
+relecture), `test_x_real_click.py` (x0 à x4, vrais clics),
+`test_p_perf.py` (p1 à p7, coût et sources GLib), `test_z_ctrl_z.py`
+(z1, vraies touches). Harnais commun des fiches :
 
 ```python
 def _other(app):            # un autre appareil sur le même fichier
@@ -94,6 +98,7 @@ def _rows(window):
 | UI14 | Détail | Prouvé | `ui/window.py:366-370`, `ui/reserve_view.py` | Chaque changement venu d'ailleurs reconstruit les quatre vues sur le fil principal, environ 0,5 ms par ligne : 110 ms au volume réaliste, 1,5 s (max 2,8 s) avec une réserve de 2630 éléments | Non |
 | UI15 | À corriger | Prouvé | `ui/application.py:133-163`, `ui/application.py:213`, `ui/application.py:238`, `ui/window.py:331-340`, `ui/window.py:512-528`, `ui/statistics_window.py:72-88` | Des décisions de comportement vivent dans `ui/` : quel message et quelles sorties pour quelle erreur, quoi faire d'une `OSError` à la relecture, quand dire « nouveau jour », quel ouvreur après une jonction, `has_local_data` forcé à faux. Le compagnon Android a dû en recopier quatre. Contredit `ARCHITECTURE.md:309-310` | Non (l'axe 0 décrit le compagnon, pas cette recopie) |
 | UI16 | Détail | Prouvé (code), rendu à vérifier | `ui/application.py:345-378`, `ui/data_folder.py:40-62` | Deux familles de dialogues : les messages de §3.6 en `Gtk.AlertDialog`, sans bouton marqué destructif (« Start Empty »), ceux du dossier en `Adw.AlertDialog`, avec bouton destructif. Aspect et clavier différents d'un message à l'autre | Non |
+| UI17 | Détail | Prouvé | `ui/window.py:197-204`, `ui/window.py:224` | `Ctrl+Z` pendant la frappe dans le champ d'ajout restaure la dernière tâche supprimée, au lieu d'annuler la frappe : le raccourci d'application passe avant l'annulation du champ (vraies touches, xdotool). Conformité à §3.11 non vérifiée (section non lue, consigne) | Non |
 
 ## 4. Fiches des constats à corriger
 
@@ -817,3 +822,131 @@ for ui in (REPO / "data/ui").glob("*.ui"):     # chaque <object>, <property>,
 for ref in re.findall(r"\b(Gtk|Adw|Gdk|Gio|GLib)\.(\w+)", code): ...
 for meth in re.findall(r"\.(\w+)\(", code): ...   # recoupements triés à la main
 ```
+
+## 6. Points forts
+
+- **Un seul point de traduction des erreurs** : `_perform`
+  (`window.py:475-537`) attrape tout ce que `core` lève pendant un geste
+  et le change en état affiché. Aucun gestionnaire ne contourne ce chemin
+- **Une seule bannière**, recalculée à chaque appel avec une priorité
+  claire (`window.py:565-589`) : jamais deux messages empilés
+- **Les gardes de la minuterie** (menu ouvert, renommage, glisser,
+  message affiché) et le rattrapage différé après la fermeture d'un menu
+  (`_catch_up_waiting`, idle) : la leçon du retrait de l'ADR 0007 est
+  appliquée
+- **Les gestes visent un identifiant, pas une position** : dans le
+  tableau 5.2, aucun geste n'est appliqué deux fois ni à une autre tâche
+  que celle visée côté `core` ; les défauts sont dans la reconstruction
+  de l'écran (UI1, UI7, UI11), pas dans les données
+- **Un geste refusé le dit** : `GestureRefusedError` donne un toast au
+  lieu d'appliquer à l'aveugle (sauf UI6)
+- **Rien de bloquant** : aucune boucle imbriquée, aucune attente, aucun
+  fil ; tous les dialogues sont asynchrones. Un seul `hold()` pour toute
+  la suite de dialogues, relâché au bon moment (m3)
+- **Échap n'écrit jamais** : Quit au démarrage, Try Again en cours
+  d'exécution, réponse de fermeture inoffensive dans les dialogues du
+  dossier
+- **Les sources GLib sont suivies** et les minuteries s'arrêtent d'elles-
+  mêmes quand la fenêtre quitte l'application (p6)
+- **La relecture d'un fichier inchangé coûte moins d'une milliseconde**
+  (5.4) : la minuterie de 5 s est soutenable
+- **Aucune API dépréciée** dans les `.ui` ni dans le Python (5.5) ;
+  `tests/ui` : 120 tests en 9 s, messages et relecture compris
+
+## 7. Questions pour VertOurs
+
+1. **Ergonomie des messages de panne.** Les refondre maintenant (sur la
+   synchro par dossier) ou attendre l'essai du chemin A, où presque tous
+   deviennent des états non bloquants (5.3) ? Recommandation : corriger
+   seulement les écarts texte et effet (UI2 à UI5) maintenant, refondre
+   avec le chemin A
+2. **« Choose a Folder… » en cours d'exécution** (UI2) : copier les
+   données de cet appareil dans le dossier choisi, comme la jonction
+   depuis le menu, ou abandonner la mémoire comme aujourd'hui (et alors le
+   dire dans le texte) ?
+3. **Chemin A, version plus récente dans pCloud** : bloquer comme
+   aujourd'hui (Quit seul, UI9), ou laisser travailler sur la copie
+   locale avec les envois suspendus ?
+4. **Clic perdu pendant une relecture** (UI1, UI7) : déjà vécu sur le vrai
+   bureau ? Ma preuve est faite sous X11 et Xvfb ; Wayland peut se
+   comporter autrement
+5. **Taille de la réserve en usage réel** (5.4) : au-delà de quelques
+   centaines d'éléments, chaque changement venu d'ailleurs gèle la
+   fenêtre plus d'une seconde (UI14)
+6. **UI15** : d'accord pour que `core` rende une « situation » énumérée
+   (sans textes) pour les pannes et les bannières, avant d'ajouter les
+   états du chemin A ?
+7. **Horloge douteuse** (5.3, SY3) : dans le chemin A, message bloquant
+   avant la fusion, ou simple avertissement ?
+8. **`Ctrl+Z` dans le champ d'ajout** (UI17) : voulu ? La spec §3.11 n'a
+   pas été lue (consigne de la revue)
+
+## 8. Vu en passant, hors axe
+
+- `core/app.py:1033-1035` : `undo_last_deletion` choisit sa cible avant
+  la relecture. Effet si l'autre appareil a touché la même tâche : non
+  creusé (axe synchro)
+- 13 échecs de `tests/static/test_translations.py` dans un venv sans
+  `msgfmt` : environnement, pas défaut. Un `pytest.importorskip` ou un
+  `skipif(shutil.which("msgfmt") is None)` rendrait la suite lisible
+  hors CI (piste, non vérifiée)
+- `storage.has_conflict_copies` parcourt aussi `archive/` à chaque lecture
+  (2 `scandir` par tick) : 0,2 ms en local, à mesurer sur
+  `~/pCloudDrive`
+- ROADMAP, chantier 10 : « La relecture automatique n'attend pas les
+  dialogues ». UI6 en est une conséquence concrète ; la note de la
+  ROADMAP ne dit pas que le refus devient muet
+- Issue #248 (une tâche dont l'écriture a échoué reste dans le champ et
+  peut être ajoutée deux fois) : seul cas connu de geste fait deux fois,
+  déjà suivi, non refait ici
+
+## 9. Constats écartés
+
+- **`Gtk.StyleContext.add_provider_for_display` déprécié** : la classe
+  l'est, la fonction non (GIR), et GTK 4 n'a pas d'autre moyen
+- **Avertissement `gdk_frame_timings_submitted()`** : propre au moteur
+  X11 sous Xvfb
+- **Contrôle `G_ENABLE_DIAGNOSTIC=1`** : non concluant (le témoin
+  `Gtk.InfoBar` ne déclenche rien non plus), remplacé par la lecture des
+  GIR
+- **« La relecture écrase un geste en cours »** : non reproduit. Le geste
+  relit avant d'appliquer, par identifiant (SY8 mis à part, axe 1)
+- **« Un geste est fait deux fois »** : non reproduit (hors #248)
+- **« Les sources GLib survivent à la fermeture »** : réfuté (p6)
+- **« Statistics recalcule tout à chaque relecture »** : réfuté, une fois
+  par jour archivé seulement
+- **« La recherche des archives relit les fichiers à chaque frappe »** :
+  réfuté, cache dès la première frappe ; le coût est la reconstruction
+  des résultats
+- **Premier essai de clic réel sans effet (x3)** : expliqué par x4
+  (pointeur immobile), fondu dans UI1
+- **UI2 bloquant** : pesé, gardé « à corriger » car les données déjà
+  écrites restent dans l'ancien dossier
+
+## 10. Checklist de test manuel
+
+Sur un dossier de test, jamais sur `~/.local/share/rature` ni
+`~/.var/app/` sans sauvegarde.
+
+- [ ] Rendu des messages de §3.6 et des dialogues du dossier (UI16) :
+      boutons, bouton destructif, Échap, Entrée
+- [ ] Deux appareils sur le vrai bureau (Wayland) : écrire sur l'autre,
+      cliquer sur une tâche au moment de la relecture (UI1). Clic perdu ?
+      voisine rayée ? focus déplacé ?
+- [ ] Renommage ouvert, changement sur l'autre appareil, clic sur le
+      bouton d'une autre ligne (UI7)
+- [ ] pCloud Drive arrêté pendant l'exécution, puis `chmod 000` sur un
+      dossier de test choisi (UI3) : quel message, au bout de combien de
+      temps ?
+- [ ] « Choose a Folder… » depuis le message « cannot reach », en cours
+      d'exécution (UI2) : ce qui est proposé, où vont les données
+- [ ] Dossier de test en lecture seule, fichier absent, « Start Empty »
+      (UI5) : ce qui s'affiche, ce qui revient au lancement suivant
+- [ ] Formulaire de récurrente ouvert, la supprimer sur l'autre appareil,
+      attendre 5 s, « Save » (UI6)
+- [ ] `Ctrl+Z` en tapant dans le champ d'ajout juste après une
+      suppression (UI17)
+- [ ] Sur `~/pCloudDrive` : temps d'ouverture de Statistics et
+      d'Archives, latence d'un geste, ressenti à chaque relecture (5.4)
+- [ ] `build-aux/ui-tests.sh` dans le SDK GNOME 51, et revérifier les
+      dépréciations avec ses GIR (écart 1.1)
