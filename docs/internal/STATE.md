@@ -19,16 +19,17 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
     30 jours au plus). Texte de confirmation corrigé (une chaîne
     nouvelle, six catalogues). « Save This Device's Data » n'avait rien à
     corriger : un test le dit. ADR 0010 amendé, §2.9, §3.6 et §3.8 à jour
-  - `fix/wait-for-missing-file` (PR #260, ouverte, remise à jour sur
-    `main` le 11 décembre 2026) : seule la relecture automatique
-    attendait 30 secondes un fichier absent ou illisible. La même
-    attente, avec la même constante, vaut maintenant au démarrage
+  - `fix/wait-for-missing-file`, remise à jour sur `main` puis fusionnée
+    le 11 décembre 2026 (PR #260, squash `9010397`) : seule la relecture
+    automatique attendait 30 secondes un fichier absent ou illisible. La
+    même attente, avec la même constante, vaut maintenant au démarrage
     (`Opening`, relecture chaque seconde sur une minuterie GLib), avant
     un geste (toast, geste non écrit), au retour du focus et sur « Try
     Again ». Décision de VertOurs du 11 décembre 2026. ADR 0010 amendé
     (« The same 30 seconds for every read »), §3.1, §3.6 et §3.8 à jour
 
-  Version : deux `fix`, donc un correctif, `2.4.2`.
+  Version : deux `fix`, donc un correctif, `2.4.2`, préparée le
+  13 décembre 2026.
   **Reprise de `main` dans la PR #260** : conflits de texte réglés dans
   `CHANGELOG.md` et `docs/ARCHITECTURE.md` (les deux côtés gardés), et le
   test `test_start_empty_brings_back_what_this_device_last_saved` de
@@ -261,7 +262,7 @@ environ un an, jusqu'à la sortie de la stable suivante.
 |---|---|---|
 | Runtime | `org.gnome.Platform//51` | Stable courante. SDK 51 : Python 3.14.7, Meson 1.12.0, GTK 4.24.0, libadwaita 1.10.0, PyGObject 3.58.0. Image CI `gnome-51` épinglée par digest |
 | Python cible | 3.13 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 est en 3.13.15 (Fedora 44 et Arch en 3.14). `requires-python` et ruff `py313`. Le job `test` de la CI tourne en matrice sur 3.13 (plancher) et 3.14 (runtime) : ruff `py313` bloque la syntaxe 3.14, pas une API de la bibliothèque standard apparue en 3.14. Le check exigé par le ruleset reste `test`, un job de synthèse qui ne passe que si les deux versions passent ; lint et meson restent en 3.14. Une cible `py314` ferait réécrire à `ruff format` des `except (A, B):` en syntaxe 3.14 seule (PEP 758) |
-| Version du projet | `2.4.1` | Correctif de la `2.4.0` : sauvegarde avant migration sans lien physique (#251). Format de données version 5, inchangé. Préparée le 6 décembre 2026 |
+| Version du projet | `2.4.2` | Correctif de la `2.4.1` : « Start Empty » fusionne la copie privée (#259), toute lecture attend 30 secondes un fichier absent ou illisible (#260). Format de données version 5, inchangé. Préparée le 13 décembre 2026 |
 | Meson minimal | 1.9 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 en 1.10.1, Fedora 44 (et la machine) en 1.11.2, Arch en 1.12.1, SDK 51 en 1.12.0. Aucune fonction postérieure à 1.9 utilisée |
 
 `0.10.0` (3 septembre 2026) publie les sept fonctionnalités du chantier 4
@@ -342,6 +343,15 @@ pCloud. Mineure : un `feat` depuis `2.2.0`, aucun changement de format.
 Note de version traduite par machine dans les six catalogues. Release PR
 #234 (squash `9c1c407`), tag `v2.3.0` annoté et signé, `release.yml` vert
 (run `44129043814`).
+
+`2.4.2` (13 décembre 2026) publie les deux correctifs issus de la revue
+de code du 11 décembre 2026, sur un fichier de données absent ou
+illisible : « Start Empty » fusionne la copie privée dans le jour qu'il
+écrit (PR #259), et toute lecture attend 30 secondes avant le message
+(PR #260). Correctifs seuls : incrément de patch, aucun changement de
+format. Note de version traduite par machine dans les six catalogues, à
+la main. Préparée en session cloud à la demande de VertOurs ; la fusion
+et le tag sont de sa main.
 
 `2.4.1` (6 décembre 2026) corrige la `2.4.0`, qui ne s'ouvrait pas sur
 un dossier synchronisé refusant les liens physiques (PR #251). Correctif
