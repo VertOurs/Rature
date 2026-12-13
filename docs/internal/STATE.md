@@ -6,6 +6,28 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **11 décembre 2026 : revue de code en neuf axes, synthèse et plan du
+  modèle KeePass.** Rapports des axes 0 à 8 dans `docs/internal/`
+  (`REVUE-AXE-0.md`, `REVUE-CODE-01-SYNCHRO.md` à
+  `REVUE-CODE-08-ACCESSIBILITE.md`), synthèse dans
+  `REVUE-CODE-SYNTHESE.md`, fiche `CADRAGE-MODELE-KEEPASS.md` (brouillon,
+  à valider). Revérifié sur `42778aa` : C6/SY2 corrigés par #259, C5/SY4
+  par #260 (fusionnée, `9010397`) ; tiennent trois bloquants, SY3 (horloge
+  en avance), UI2 (« Choose a Folder… » pendant l'exécution) et SE3 (tags
+  non protégés, conditionnel), et un résidu neuf (copie privée de plus de
+  30 jours écrasée par « Start Empty »). 35 chantiers et une liste de
+  détails pour la ROADMAP ; ordre : données, refactorisations de
+  l'axe 6, chemin A. Décisions de VertOurs du
+  11 décembre 2026 : chemin A (API pCloud, copie locale qui fait foi,
+  téléphone d'abord), refactorisations avant, UI2 copie les données,
+  archives sur pCloud en deuxième étape, jeton dans le dossier d'état,
+  essai manuel de l'API avant tout code. §2.9 levé le même jour.
+  Version : `2.4.2` (#259, #260) reste à publier ; cette revue ne change
+  pas l'application, aucun incrément.
+  **Reste à la charge de VertOurs** : publier `2.4.2` ; relevés du Dell
+  (copie privée, `journalctl`) ; règle de tags et relecteur sur `release` ;
+  essai de l'API pCloud ; valider la fiche ; checklist de la section 12 de
+  la synthèse, dont les vérifications à l'écran de #259 et #260.
 - **11 décembre 2026 : deux correctifs de protection des données**,
   issus de la revue de code du même jour (constats SY2 et C6, SY4 et C5 ;
   rapports sur les branches `review/01-synchro` et `ccr-4722c313-vvypqp`).
