@@ -12,6 +12,13 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-13
+
+Two fixes for a data file that is missing or cannot be read: "Start
+Empty" no longer loses what this computer had not synced yet, and a
+short absence no longer brings the error message at once. No change to
+the data format.
+
 ### Fixed
 
 - "Start Empty" no longer discards what this computer had not synced yet.
@@ -728,7 +735,8 @@ closes version 1 (ROADMAP.md).
   supply the reference date or timestamp explicitly. `core/` never reads
   the system clock.
 
-[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.1...HEAD
+[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.2...HEAD
+[2.4.2]: https://github.com/VertOurs/Rature/releases/tag/v2.4.2
 [2.4.1]: https://github.com/VertOurs/Rature/releases/tag/v2.4.1
 [2.4.0]: https://github.com/VertOurs/Rature/releases/tag/v2.4.0
 [2.3.0]: https://github.com/VertOurs/Rature/releases/tag/v2.3.0

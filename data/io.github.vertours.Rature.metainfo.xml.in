@@ -73,6 +73,17 @@
   </screenshots>
 
   <releases>
+    <release version="2.4.2" date="2026-12-13">
+      <description>
+        <p>
+          Rature 2.4.2. Choosing Start Empty brings back what this device
+          last saved, instead of losing the changes it had not synced yet.
+          When the data file is missing or cannot be read for a moment,
+          Rature now waits up to 30 seconds for the sync tool before showing
+          an error, at startup too. No change to the data format.
+        </p>
+      </description>
+    </release>
     <release version="2.4.1" date="2026-12-06">
       <description>
         <p>
