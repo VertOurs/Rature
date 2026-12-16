@@ -17,8 +17,8 @@ from uuid import UUID, uuid5
 import pytest
 
 from rature.core.app import App
-from rature.core.merge import merge, purged
-from rature.core.models import Origin, Trace, TraceList
+from rature.core.merge import merge, merge_days, purged
+from rature.core.models import Origin, Task, Trace, TraceList
 from rature.core.session import Day, Session, scheduled_task_id
 from rature.core.storage import Store, load
 
@@ -543,11 +543,103 @@ def test_the_trace_the_task_leaves_settles_an_archive_of_the_day() -> None:
     here.unschedule_reserve(item_id, now=EVENING)
     here.roll_over_to(TUESDAY)
     there = _stale_device(base, TUESDAY)
+    merged = _merged(here, there)
+    # Dated by the task itself: it removes this version and the older ones.
+    assert merged.day.removed == [
+        Trace(id=_task_id(TUESDAY, item_id), list=TraceList.DAY, at=NOON)
+    ]
+
+    # The late device archives its Tuesday, task included; the merged
+    # Tuesday meets that archive later, without the rule: the trace settles it.
+    archived = merge_days(there.day, merged.day)
+
+    assert archived.tasks == []
+
+
+def test_a_struck_task_outlives_the_trace_another_device_left() -> None:
+    # Both devices hold the item in both places. One strikes the task; the
+    # other, which has not received the strike, renames the item an hour
+    # later and so takes its own copy of the task out.
+    first, item_id = _in_both_places()
+    second = _copy(first)
+    first.strike(first.day.tasks[0].id, now=LATER)
+    second.rename_reserve(
+        item_id, "call the dentist on Friday", now=LATER + timedelta(hours=1)
+    )
+    assert second.day.tasks == []
+
+    merged = _merged(first, second)
+
+    assert [task.done for task in merged.day.tasks] == [True]
+
+
+def test_the_order_of_the_day_is_settled_without_the_task_that_gives_way() -> None:
+    # The order of a day never reordered follows the identifiers of the
+    # tasks kept (docs/adr/0010). Counted among them, the task that gives
+    # way would decide the order once, and the next merge would turn it back.
+    base, item_id = _scheduled(TUESDAY, at=NOON)
+    here = _copy(base)
+    here.unschedule_reserve(item_id, now=EVENING)
+    here.roll_over_to(TUESDAY)
+    there = _stale_device(base, TUESDAY)
+    morning = datetime(2026, 12, 8, 8, 0, tzinfo=UTC)
+    # Identifiers chosen to sort after any uuid: "x" before "y".
+    there.day.tasks.append(
+        Task(id="y", num=2, text="buy bread", origin=Origin.DAY, modified=morning)
+    )
+    there.day.counter = 3
+    here.day.tasks.append(
+        Task(id="x", num=1, text="sort the mail", origin=Origin.DAY, modified=morning)
+    )
+    here.day.counter = 2
 
     merged = _merged(here, there)
 
-    assert merged.day.removed == [
-        Trace(id=_task_id(TUESDAY, item_id), list=TraceList.DAY, at=EVENING)
+    assert [task.id for task in merged.day.tasks] == ["x", "y"]
+
+
+def test_a_task_deleted_on_its_date_does_not_come_back_from_a_late_device() -> None:
+    base, _item_id = _scheduled(TUESDAY)
+    here = _copy(base)
+    here.roll_over_to(TUESDAY)
+    here.delete(here.day.tasks[0].id, now=datetime(2026, 12, 8, 10, 0, tzinfo=UTC))
+    here.roll_over_to(WEDNESDAY)
+    there = _stale_device(base, WEDNESDAY)
+
+    merged = _merged(here, there)
+
+    assert merged.day.tasks == []
+    assert merged.reserve == []
+
+
+def test_a_task_sent_back_on_its_date_is_in_the_reserve_only() -> None:
+    base, item_id = _scheduled(TUESDAY)
+    here = _copy(base)
+    here.roll_over_to(TUESDAY)
+    here.send_to_reserve(
+        here.day.tasks[0].id,
+        today=TUESDAY,
+        now=datetime(2026, 12, 8, 10, 0, tzinfo=UTC),
+    )
+    there = _stale_device(base, TUESDAY)
+
+    merged = _merged(here, there)
+
+    assert merged.day.tasks == []
+    assert [(item.id, item.scheduled) for item in merged.reserve] == [(item_id, None)]
+
+
+def test_a_day_task_with_the_text_of_a_scheduled_item_waits_for_its_date() -> None:
+    # The known limit of ADR 0012: the duplicate check of the rollover
+    # (§2.7.8) also sees scheduled items.
+    session, item_id = _scheduled(THURSDAY)
+    session.add("Call the dentist", now=EVENING)
+
+    session.roll_over_to(TUESDAY)
+
+    assert session.day.tasks == []
+    assert [(item.id, item.scheduled) for item in session.reserve] == [
+        (item_id, THURSDAY)
     ]
 
 
@@ -704,12 +796,14 @@ def _in_both_places() -> tuple[Session, str]:
 LATER = datetime(2026, 12, 8, 15, 0, tzinfo=UTC)
 
 
-@pytest.mark.parametrize(
-    "gesture", ["rename", "priority", "schedule", "delete", "draw", "to tomorrow"]
-)
+MINUTE = timedelta(minutes=1)
+
+
+@pytest.mark.parametrize("gesture", ["rename", "priority", "schedule", "draw", "move"])
 def test_a_gesture_on_the_item_takes_its_older_task_out_at_once(gesture: str) -> None:
     session, item_id = _in_both_places()
-    task_id = session.day.tasks[0].id
+    task = session.day.tasks[0]
+    version = task.modified
 
     if gesture == "rename":
         session.rename_reserve(item_id, "call the dentist on Friday", now=LATER)
@@ -717,36 +811,81 @@ def test_a_gesture_on_the_item_takes_its_older_task_out_at_once(gesture: str) ->
         session.set_reserve_priority(item_id, priority=True, now=LATER)
     elif gesture == "schedule":
         session.schedule_reserve(item_id, THURSDAY, today=TUESDAY, now=LATER)
-    elif gesture == "delete":
-        session.delete_from_reserve(item_id, now=LATER)
     elif gesture == "draw":
         session.draw_from_reserve(item_id, now=LATER)
     else:
         session.move_reserve_to_tomorrow(item_id, now=LATER)
 
     # As the merge would: otherwise it would take the task out later,
-    # under the user's hands.
-    assert task_id not in [task.id for task in session.day.tasks]
-    assert Trace(id=task_id, list=TraceList.DAY, at=LATER) in session.day.removed
+    # under the user's hands. The trace is dated by the task: it never
+    # removes a strike made elsewhere since.
+    assert task.id not in [each.id for each in session.day.tasks]
+    assert Trace(id=task.id, list=TraceList.DAY, at=version) in session.day.removed
     _unchanged_by_a_merge(session)
 
 
-def test_taking_the_date_off_again_does_the_same() -> None:
-    session, item_id = _in_both_places()
-    session.schedule_reserve(item_id, THURSDAY, today=TUESDAY, now=LATER)
+def test_taking_the_date_off_takes_the_older_task_out_too() -> None:
+    base, item_id = _scheduled(TUESDAY, at=NOON)
+    here = _copy(base)
+    here.schedule_reserve(item_id, THURSDAY, today=MONDAY, now=EVENING)
+    here.roll_over_to(TUESDAY)
+    there = _stale_device(base, TUESDAY)
+    renamed = datetime(2026, 12, 8, 9, 0, tzinfo=UTC)
+    there.rename(there.day.tasks[0].id, "call the dentist at nine", now=renamed)
+    session = _merged(here, there).into_session()
+    assert len(session.day.tasks) == len(session.reserve) == 1
+    assert session.reserve[0].scheduled == THURSDAY
+
+    session.unschedule_reserve(item_id, now=LATER)
+
     assert session.day.tasks == []
-
-    session.unschedule_reserve(item_id, now=LATER + timedelta(minutes=1))
-
     _unchanged_by_a_merge(session)
 
 
-def test_a_struck_task_stays_when_its_item_changes() -> None:
+def test_deleting_the_copy_in_the_reserve_leaves_the_task_in_the_day() -> None:
+    # Deleting what looks like a duplicate must not take the other copy
+    # along: nothing would be left of the item, and nothing to undo.
+    session, item_id = _in_both_places()
+    task = session.day.tasks[0]
+
+    session.delete_from_reserve(item_id, now=LATER)
+
+    assert session.reserve == []
+    assert session.day.tasks == [task]
+    assert task.text == "call the dentist at nine"
+    assert task.modified > LATER
+    _unchanged_by_a_merge(session)
+
+
+def test_deleting_an_item_leaves_a_struck_task_as_it_is() -> None:
     session, item_id = _in_both_places()
     task = session.day.tasks[0]
     session.strike(task.id, now=LATER)
 
-    session.rename_reserve(item_id, "call the dentist on Friday", now=LATER)
+    session.delete_from_reserve(item_id, now=LATER + MINUTE)
+
+    assert task.modified == LATER
+    _unchanged_by_a_merge(session)
+
+
+def test_a_gesture_on_the_item_dated_before_the_task_leaves_the_task() -> None:
+    session, item_id = _in_both_places()
+    task = session.day.tasks[0]
+
+    # This device's clock is behind: the gesture is dated before the task.
+    session.rename_reserve(item_id, "call the dentist on Friday", now=MORNING)
+
+    assert session.day.tasks == [task]
+    assert session.day.removed == []
+    _unchanged_by_a_merge(session)
+
+
+def test_a_struck_task_stays_when_its_item_changes_later() -> None:
+    session, item_id = _in_both_places()
+    task = session.day.tasks[0]
+    session.strike(task.id, now=LATER)
+
+    session.rename_reserve(item_id, "call the dentist on Friday", now=LATER + MINUTE)
 
     assert session.day.tasks == [task]
     _unchanged_by_a_merge(session)
@@ -756,13 +895,27 @@ def test_unstriking_dates_the_task_after_the_item_it_is_also_in() -> None:
     session, item_id = _in_both_places()
     task = session.day.tasks[0]
     session.strike(task.id, now=LATER)
-    session.rename_reserve(item_id, "call the dentist on Friday", now=LATER)
+    session.rename_reserve(item_id, "call the dentist on Friday", now=LATER + MINUTE)
 
     # This device's clock went back: the task is the latest gesture all the same.
     session.unstrike(task.id, now=MORNING)
 
     assert task.modified > session.reserve[0].modified
     assert session.day.tasks == [task]
+    _unchanged_by_a_merge(session)
+
+
+def test_a_task_sent_back_with_a_slow_clock_keeps_its_text_over_the_copy() -> None:
+    session, item_id = _in_both_places()
+    task = session.day.tasks[0]
+
+    # Both copies are one item again: the task's later rename is kept,
+    # as the rollover would keep it.
+    back = session.send_to_reserve(task.id, today=TUESDAY, now=MORNING)
+
+    assert [item.id for item in session.reserve] == [item_id]
+    assert session.reserve[0].text == "call the dentist at nine"
+    assert back.modified > task.modified
     _unchanged_by_a_merge(session)
 
 

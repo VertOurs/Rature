@@ -228,12 +228,14 @@ def _given_way_to_reserve_items(
     over on data it has not refreshed makes a task from a scheduled item
     the other device already handled. Such a task, not struck, leaves the
     day when the merged reserve holds its item, or a trace of it, strictly
-    later than the task: here it gets a trace of the day dated by that
-    later time, and the merge of the day does the rest. A trace, so that
-    the order of the day is settled on the tasks kept (docs/adr/0010, "The
-    order of the lists") and an archive of the day agrees. The only rule
-    that reads two lists; it reads merged data only, so it stays
-    symmetric, and merging its result again changes nothing.
+    later than the task: here it gets a trace of the day, and the merge of
+    the day does the rest. A trace, so that the order of the day is
+    settled on the tasks kept (docs/adr/0010, "The order of the lists")
+    and an archive of the day agrees; dated by the task itself, so that
+    it removes this version and the older ones, never a strike made on
+    another device since. The only rule that reads two lists; it reads
+    merged data only, so it stays symmetric, and merging its result again
+    changes nothing.
     """
     later = _gone(traces, TraceList.RESERVE)
     for item in reserve:
@@ -243,7 +245,7 @@ def _given_way_to_reserve_items(
         present = versions.get(task.id)
         versions[task.id] = task if present is None else _newest_task(present, task)
     return [
-        Trace(id=task.id, list=TraceList.DAY, at=later[task.source.id])
+        Trace(id=task.id, list=TraceList.DAY, at=task.modified)
         for task in versions.values()
         if not task.done
         and task.source is not None

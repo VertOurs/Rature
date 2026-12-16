@@ -316,18 +316,12 @@ class Session:
 
         A task the rollover made from a scheduled item gives way, at a
         merge, to anything later about that item (docs/adr/0012). A gesture
-        on it must therefore never date it before what it already was, or
-        before the trace its own entry left in the reserve, whatever this
-        device's clock says: the task would be taken out of the day under
-        the user's hands.
+        on it must therefore never date it before what the reserve holds
+        about its item, the trace its own entry left there first of all,
+        whatever this device's clock says: the task would be taken out of
+        the day under the user's hands.
         """
-        task.modified = self._after_its_item(
-            max(utc(now), task.modified + _ONE_MICROSECOND)
-            if self._made_from_scheduled(task.id, task.source)
-            else utc(now),
-            task.id,
-            task.source,
-        )
+        task.modified = self._after_its_item(utc(now), task.id, task.source)
 
     def _made_from_scheduled(self, task_id: str, source: ReserveSource | None) -> bool:
         return source is not None and task_id == scheduled_task_id(
@@ -550,8 +544,18 @@ class Session:
         _leave(self.removed, item.id, TraceList.RESERVE, now)
         self._outlive_its_scheduled_task(item.id, utc(now))
 
-    def _put_in_reserve(self, item: ReserveItem, now: datetime) -> None:
+    def _put_in_reserve(
+        self, item: ReserveItem, now: datetime, *, after: datetime | None = None
+    ) -> None:
+        """Put ``item`` back in the reserve, dated by the return rule.
+
+        ``after`` is for the item of a task the rollover made from a
+        scheduled item: never dated before that task, whatever the clock
+        says (_after_its_scheduled_task).
+        """
         item.modified = _enter(self.removed, item.id, TraceList.RESERVE, now)
+        if after is not None:
+            item.modified = max(item.modified, after)
         kept = _keep_one(self.reserve, item)
         self._outlive_its_scheduled_task(kept.id, kept.modified)
 
@@ -563,17 +567,35 @@ class Session:
         about its item. A gesture on the item is something later, so the
         task goes at once, as the merge would remove it; otherwise merging
         a version with itself would change it. The two only meet after a
-        merge left the item both in the reserve and in the day.
+        merge left the item both in the reserve and in the day. The trace
+        is dated by the task, not by the gesture: it removes this version
+        and the older ones, never a strike made elsewhere since.
         """
         task_id = scheduled_task_id(self.day.date, item_id)
         for task in self.day.tasks:
             if task.id == task_id and not task.done and task.modified < at:
                 self.day.tasks.remove(task)
-                _leave(self.day.removed, task_id, TraceList.DAY, at)
+                _leave(self.day.removed, task_id, TraceList.DAY, task.modified)
                 return
 
     def delete_from_reserve(self, item_id: str, *, now: datetime) -> None:
-        self._take_from_reserve(self._reserve_item(item_id), now)
+        """Remove a reserve item for good.
+
+        Not through _take_from_reserve: after a merge left the item both
+        in the reserve and in the day, as the task the rollover made from
+        it, deleting the copy in the reserve must not take the task along
+        (docs/adr/0012). Nothing would be left of it, and nothing to undo.
+        The task stays, dated after the deletion.
+        """
+        item = self._reserve_item(item_id)
+        self.reserve.remove(item)
+        _leave(self.removed, item.id, TraceList.RESERVE, now)
+        task_id = scheduled_task_id(self.day.date, item.id)
+        for task in self.day.tasks:
+            if task.id == task_id and not task.done:
+                task.modified = self._after_its_item(
+                    task.modified, task.id, task.source
+                )
 
     def move_reserve_before(
         self, item_id: str, target_id: str | None, *, now: datetime
@@ -622,8 +644,9 @@ class Session:
             raise ValueError(f"task {task.num} cannot go back to the reserve")
         item = _returning_item(task, today)
         self._leave_day(task, now)
-        self._put_in_reserve(item, now)
-        item.modified = _after_its_scheduled_task(item.modified, task, self.day.date)
+        self._put_in_reserve(
+            item, now, after=_after_its_scheduled_task(utc(now), task, self.day.date)
+        )
         return item
 
     def _leave_day(self, task: Task, now: datetime) -> None:

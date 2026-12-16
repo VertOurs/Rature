@@ -709,7 +709,13 @@ def _two_devices(seed: int) -> tuple[_Device, _Device, Store]:
     shared.act(rng.randint(0, 40))
     base = shared.store()
     first = _Device(base, rng, shared.now)
-    second = _Device(base, rng, shared.now)
+    # The second device's clock is often behind the first's, by minutes,
+    # hours or more than a day: a gesture made there can be dated before
+    # what it changes (docs/adr/0012).
+    skew = rng.choice(
+        [timedelta(0), timedelta(minutes=7), timedelta(hours=5), timedelta(hours=30)]
+    )
+    second = _Device(base, rng, shared.now - skew)
     first.act(rng.randint(0, 30))
     second.act(rng.randint(0, 30))
     return first, second, base
