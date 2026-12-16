@@ -496,7 +496,13 @@ class RatureApplication(Adw.Application):
         window.present()
 
     def _on_preferences(self, _action, _param) -> None:
-        PreferencesDialog().present(self.props.active_window)
+        window = self.props.active_window
+        # Ctrl+, with the preferences already open: no second dialog on top.
+        if window is not None and isinstance(
+            window.get_visible_dialog(), PreferencesDialog
+        ):
+            return
+        PreferencesDialog().present(window)
 
     def _on_about(self, _action, _param) -> None:
         dialog = Adw.AboutDialog(

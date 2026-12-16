@@ -55,6 +55,19 @@ def test_the_application_action_opens_the_preferences(
     assert application.get_accels_for_action("app.preferences") == ["<Control>comma"]
 
 
+def test_asking_twice_opens_the_preferences_once(
+    application: RatureApplication, window: RatureWindow
+) -> None:
+    application.activate_action("preferences", None)
+    process_events()
+    first = window.get_visible_dialog()
+
+    application.activate_action("preferences", None)
+    process_events()
+
+    assert window.get_visible_dialog() is first
+
+
 def test_the_switch_is_off_by_default_and_nothing_is_logged(
     window: RatureWindow, dialog: PreferencesDialog, state_dir: Path
 ) -> None:
