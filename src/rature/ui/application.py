@@ -15,7 +15,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from rature import config  # noqa: E402
+from rature import config, logging_setup  # noqa: E402
 from rature.core import storage  # noqa: E402
 from rature.core.app import (  # noqa: E402
     App,
@@ -33,6 +33,7 @@ from rature.core.migrations import FutureVersionError  # noqa: E402
 from rature.ui import APP_ID  # noqa: E402
 from rature.ui.archives_window import ArchivesWindow  # noqa: E402
 from rature.ui.data_folder import FolderJoiner  # noqa: E402
+from rature.ui.preferences_dialog import PreferencesDialog  # noqa: E402
 from rature.ui.statistics_window import StatisticsWindow  # noqa: E402
 from rature.ui.window import RatureWindow  # noqa: E402
 
@@ -59,6 +60,7 @@ class RatureApplication(Adw.Application):
         self._add_action("about", self._on_about)
         self._add_action("archives", self._on_archives)
         self._add_action("statistics", self._on_statistics)
+        self._add_action("preferences", self._on_preferences, accels=["<primary>comma"])
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -69,6 +71,31 @@ class RatureApplication(Adw.Application):
             provider,
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )
+        # SPECIFICATION.md §3.18: the detailed log follows its key, at
+        # startup and at once when the preference changes. Before any data
+        # is opened, so that the log holds the opening.
+        self._settings = Gio.Settings.new(APP_ID)
+        self._settings.connect("changed::detailed-log", self._on_detailed_log_changed)
+        self._on_detailed_log_changed(self._settings, "detailed-log")
+
+    def _on_detailed_log_changed(self, settings: Gio.Settings, key: str) -> None:
+        if settings.get_boolean(key):
+            logging_setup.start_session_log(version=config.VERSION)
+        else:
+            logging_setup.stop_session_log()
+        # For a log that runs, the preference's or RATURE_DETAILED_LOG's:
+        # what it starts from. Lost on the way to a log that does not.
+        _logger.debug(
+            "GTK %d.%d.%d, libadwaita %d.%d.%d",
+            Gtk.get_major_version(),
+            Gtk.get_minor_version(),
+            Gtk.get_micro_version(),
+            Adw.get_major_version(),
+            Adw.get_minor_version(),
+            Adw.get_micro_version(),
+        )
+        if self._app is not None:
+            self._app.log_context()
 
     def _add_action(self, name, callback, accels=None) -> None:
         action = Gio.SimpleAction.new(name, None)
@@ -156,6 +183,7 @@ class RatureApplication(Adw.Application):
             self._wait_for_file(attempt)
         except FutureVersionError:
             # SPECIFICATION.md §3.6 situation 1.
+            _logger.warning("the data in %s is from a newer version", data_dir)
             self._show_error_and_quit(
                 _("This file was saved by a newer version of Rature."),
                 _(
@@ -294,6 +322,12 @@ class RatureApplication(Adw.Application):
         try_again, leave = 0, 2
 
         def on_choice(choice: int) -> None:
+            # In English whatever the interface language: the detailed log
+            # is read by whoever helps (§3.18).
+            _logger.debug(
+                "answer to the read failure message: %s",
+                {try_again: "try again", leave: "quit"}.get(choice, "way out"),
+            )
             if choice == try_again:
                 self._try_again()
             elif choice == leave:
@@ -318,6 +352,10 @@ class RatureApplication(Adw.Application):
         window = self._failing_window
 
         def on_choice(choice: int) -> None:
+            _logger.debug(
+                "answer to the confirmation: %s",
+                "confirmed" if choice == confirm else "cancelled",
+            )
             if choice != confirm:
                 show_again()
             elif window is None:
@@ -456,6 +494,9 @@ class RatureApplication(Adw.Application):
             transient_for=self.props.active_window,
         )
         window.present()
+
+    def _on_preferences(self, _action, _param) -> None:
+        PreferencesDialog().present(self.props.active_window)
 
     def _on_about(self, _action, _param) -> None:
         dialog = Adw.AboutDialog(

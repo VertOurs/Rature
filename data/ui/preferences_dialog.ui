@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 VertOurs -->
+<interface>
+  <requires lib="gtk" version="4.0"/>
+  <requires lib="libadwaita" version="1.5"/>
+  <!-- SPECIFICATION.md §3.18. The dialog keeps libadwaita's own title,
+       "Preferences", translated by libadwaita. -->
+  <template class="RaturePreferencesDialog" parent="AdwPreferencesDialog">
+    <child>
+      <object class="AdwPreferencesPage">
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title" translatable="yes">Troubleshooting</property>
+            <child>
+              <object class="AdwSwitchRow" id="detailed_log_row">
+                <property name="title" translatable="yes">Detailed Log</property>
+                <property name="subtitle" translatable="yes">Records what Rature does, in one file per session. Never the text of a task.</property>
+                <property name="use-markup">False</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwActionRow" id="open_log_folder_row">
+                <property name="title" translatable="yes">Open Log Folder</property>
+                <property name="use-markup">False</property>
+                <property name="activatable">True</property>
+                <child type="suffix">
+                  <object class="GtkImage">
+                    <property name="icon-name">folder-open-symbolic</property>
+                    <property name="accessible-role">presentation</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>
