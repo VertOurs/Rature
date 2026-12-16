@@ -924,7 +924,9 @@ Le menu principal (`open-menu-symbolic`, en tête du panneau latéral) contient
 au chantier 3 : Archives, puis About Rature. Au chantier 4, Keyboard
 Shortcuts rejoint le menu, groupé avec About Rature (§3.11), et Statistics
 rejoint Archives dans le premier groupe (§3.14). Au chantier 10, Data
-Folder… rejoint le menu, seul dans un groupe entre les deux (§3.17).
+Folder… rejoint le menu, seul dans un groupe entre les deux (§3.17). Le
+16 décembre 2026, Preferences rejoint le dernier groupe, avant Keyboard
+Shortcuts (§3.18).
 
 **Taille et état.** La fenêtre lit `window-width`, `window-height` et
 `window-maximized` à la construction, et les écrit à la fermeture. Pas de
@@ -1589,7 +1591,8 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 |---|---|
 | Entrée de navigation | `Day`, `Tomorrow`, `Reserve`, `Recurring` |
 | Titre de la vue Demain | `Tomorrow` |
-| Menu principal | `Archives`, `Statistics`, `Data Folder…`, `Keyboard Shortcuts`, `About Rature` |
+| Menu principal | `Archives`, `Statistics`, `Data Folder…`, `Preferences`, `Keyboard Shortcuts`, `About Rature` |
+| Préférences (§3.18) | `Troubleshooting`, `Detailed Log`, `Records what Rature does, in one file per session. Never the text of a task.`, `Open Log Folder`. Le titre `Preferences` de la fenêtre est celui de libadwaita, traduit par elle |
 | Saisie du jour | `Add a task…` |
 | Saisie de Demain | `Add a task for tomorrow…` |
 | Saisie de la réserve | `Add to the reserve…` |
@@ -1600,7 +1603,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Infobulle d'annulation de suppression | `Undo delete` |
 | Infobulle de copie | `Copy as text` |
 | Fenêtre des raccourcis, titres de groupe | `General`, `Navigation`, `Tasks` |
-| Fenêtre des raccourcis, descriptions | `Quit`, `Keyboard Shortcuts`, `Show the Day view`, `Show the Tomorrow view`, `Show the Reserve view`, `Show the Recurring view`, `Add a task`, `Add a task already struck`, `Undo the last deletion`, `Cancel an edit` |
+| Fenêtre des raccourcis, descriptions | `Quit`, `Preferences`, `Keyboard Shortcuts`, `Show the Day view`, `Show the Tomorrow view`, `Show the Reserve view`, `Show the Recurring view`, `Add a task`, `Add a task already struck`, `Undo the last deletion`, `Cancel an edit` |
 | Infobulle d'envoi | `Send to the day` |
 | Infobulle de renvoi | `Send back to the reserve` |
 | Infobulle de verrou | `Freeze the list`, `Unfreeze the list` |
@@ -1742,6 +1745,7 @@ rien de propre à l'application au-delà de ce qui existait déjà.
 | `Ctrl+Z` | Annuler la dernière suppression | nouveau, déclenche l'action de §3.2 |
 | `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Ctrl+4` | Aller à Day, Tomorrow, Reserve, Recurring | `Ctrl+4` et décalage au chantier 7.3 |
 | `Ctrl+?`, `F1` | Ouvrir la fenêtre d'aide | nouveau |
+| `Ctrl+,` | Ouvrir les préférences | ajouté le 16 décembre 2026, §3.18 |
 
 Rien pour figer la liste ni pour rayer une tâche : aucune touche standard, et
 §2.3 veut que la suppression comme la rature restent des gestes explicites, à
@@ -1761,7 +1765,7 @@ et `CLAUDE.md` §9 impose les API stables. `set_help_overlay` n'acceptant
 qu'un `GtkShortcutsWindow`, l'action `win.show-help-overlay` et ses
 accélérateurs `Ctrl+?` et `F1` sont posés à la main. Trois sections :
 
-- **General** : Quitter, Keyboard Shortcuts
+- **General** : Quitter, Preferences, Keyboard Shortcuts
 - **Navigation** : les quatre vues, dans l'ordre du panneau
 - **Tasks** : Ajouter une tâche, Ajouter une tâche déjà rayée, Annuler la
   dernière suppression, Annuler un renommage
@@ -2172,3 +2176,118 @@ sur chaque machine.
 indicateur d'appareil connecté, ni date de dernière synchronisation, ni
 résolution de conflit, ni trace de fusion, ni copie privée visible : Rature ne sait pas ce que fait l'outil de
 synchronisation et ne prétend pas le savoir.
+
+---
+
+### 3.18 Préférences et journal détaillé
+
+Ajoutée le 16 décembre 2026, sur décision de VertOurs (U5 du cadrage du
+même jour). Motif : un problème de synchronisation entre appareils se
+comprend après coup, et le journal habituel, sur la sortie d'erreur au
+niveau `INFO`, n'en dit pas assez. Aucun changement du format de données.
+
+**Préférences.** L'entrée Preferences du menu principal (§3.1), ou
+`Ctrl+,` (§3.11), ouvre un `AdwPreferencesDialog` : une page, un groupe
+`Troubleshooting`, deux lignes. Rien d'autre n'y figure : les préférences
+n'existaient pas avant ce journal, et le dossier de données garde son
+entrée de menu (§3.17).
+
+- `Detailed Log` : un interrupteur (`AdwSwitchRow`), lié à la clé
+  GSettings `detailed-log`, **désactivée par défaut**. Le sous-titre dit
+  ce que le journal contient et ce qu'il ne contient jamais (§3.8)
+- `Open Log Folder` : une ligne activable qui ouvre le dossier des
+  journaux dans le gestionnaire de fichiers (`Gtk.FileLauncher`, comme le
+  dossier de données, §3.17). Le dossier est créé s'il n'existe pas
+  encore. Un échec ne va qu'au journal
+
+**Effet immédiat.** L'application suit la clé, pas l'interrupteur : au
+démarrage, avant d'ouvrir les données, et à chaque changement, qui que ce
+soit qui change la clé. Activée, le journal détaillé démarre tout de
+suite et note d'où il part (version, dossier de données, ce que la mémoire
+contient, en nombres). Désactivée, il s'arrête tout de suite ; son fichier
+reste. Réactivé pendant la même session, il reprend dans le même fichier.
+
+**Variable d'environnement.** `RATURE_DETAILED_LOG` à `1`, `true`, `yes`
+ou `on` (casse indifférente) démarre le journal détaillé dès le lancement,
+avant GTK et avant toute lecture des réglages : c'est le moyen de
+comprendre un démarrage qui échoue, quand les préférences sont hors
+d'atteinte. Le journal dure alors toute l'exécution, quoi que dise
+l'interrupteur. Toute autre valeur est ignorée. La variable
+`RATURE_LOG_LEVEL` (chantier 6) ne change pas : elle règle le niveau de la
+sortie d'erreur, pas celui du fichier.
+
+**Les fichiers.**
+
+- **Où** : `logs/` dans le dossier d'état de l'appareil,
+  `$XDG_STATE_HOME/rature/`, sinon `~/.local/state/rature/` ; sous
+  Flatpak, `~/.var/app/io.github.vertours.Rature/.local/state/rature/logs/`.
+  À côté de la copie privée (§2.9), jamais dans le dossier de données :
+  un journal ne doit pas partir sur les autres appareils. Il n'existait
+  aucun fichier de journal avant celui-ci : le journal habituel va sur la
+  sortie d'erreur (`journalctl`), et y reste
+- **Un fichier par session**, nommé d'après l'instant où il démarre :
+  `rature-AAAAMMJJ-HHMMSS.log`, puis `-2`, `-3` si le nom est pris.
+  Droits `0o600`, dossier `0o700` : le fichier contient des chemins et
+  des identifiants
+- **5 Mo au plus par fichier.** Un fichier plein est fermé et la session
+  continue dans un nouveau, qui s'ouvre sur `continued from <nom>` : ce
+  sont les lignes les plus récentes qu'il ne faut pas perdre. Une session
+  très longue laisse donc plusieurs fichiers
+- **Les 10 derniers** sont gardés : chaque nouveau fichier retire les
+  plus anciens au-delà de dix. Seuls les noms exacts ci-dessus sont
+  retirés, jamais un lien symbolique ni un autre fichier
+- **Niveau `DEBUG`**, heure locale à la milliseconde **avec son décalage
+  horaire** : deux journaux de deux appareils se lisent côte à côte
+- Un journal qui ne peut pas être créé ou écrit ne bloque rien : un
+  avertissement sur la sortie d'erreur, puis Rature continue sans lui
+
+**Contenu.** Jamais le texte d'une tâche, d'un item ou d'une récurrente,
+sous aucune forme : des identifiants, des numéros et des nombres. Un test
+joue tous les gestes et vérifie qu'aucun texte n'atteint le journal.
+
+- en tête de chaque fichier : version de Rature, version du format de
+  données, version de Python, Flatpak ou non ; puis les versions de GTK
+  et de libadwaita
+- le dossier de données : son chemin, par défaut ou choisi, et, pour un
+  chemin rendu par le portail (`/run/user/…/doc/…`), le chemin réel sur
+  l'hôte quand le portail le donne (attribut
+  `user.document-portal.host-path`, documentation de xdg-desktop-portal)
+- ce que la mémoire contient à l'ouverture, en nombres : date de la
+  journée, tâches, suppressions, compteur, figée ou non, réserve, Demain,
+  récurrentes, traces, empreinte du fichier, archives en attente
+- **chaque lecture** d'un fichier (principal, archive, copie privée) :
+  chemin, taille, date de modification du fichier. Cette date est celle
+  que l'outil de synchronisation recopie depuis l'appareil d'origine :
+  elle dit d'où vient une version
+- **chaque écriture** : chemin et taille ; pour le fichier principal, la
+  date de la journée et l'empreinte écrite
+- **chaque fusion** : les dates des deux versions et du résultat, si le
+  résultat diffère du fichier et s'écrit ; les nombres de §2.9 restent au
+  niveau `INFO`
+- **chaque passage du jour** : les deux dates (`INFO`, comme avant) et les
+  nombres de tâches de la journée finie et de celle qui s'ouvre
+- **chaque geste** (§2.9) : son nom, l'identifiant visé, et ce qu'il a
+  créé (identifiant, numéro pour une tâche du jour)
+- **les refus de §3.6** : un refus métier avec son genre (`LockedError`,
+  `KeyError`, `ValueError`), un rejeu refusé avec le nom du geste, un
+  geste fait pendant l'attente du fichier, et la réponse donnée à chaque
+  message bloquant, en anglais quelle que soit la langue de l'interface
+- **chaque erreur système avec sa cause** : nom et numéro de l'`errno`,
+  et son texte (`EACCES (13): Permission denied`)
+
+**Même désactivé**, toute ligne du journal habituel qui rapporte une
+erreur système donne désormais cette cause, à commencer par `cannot reach
+the data folder` : « dossier inaccessible » seul ne distinguait pas un
+dossier disparu d'un accès retiré ou d'un portail qui ne répond plus. Un
+fichier ou une copie privée qui ne se charge pas donne le genre de
+l'erreur, jamais son message, qui peut citer le contenu du fichier.
+
+**Limites connues**, acceptées :
+
+- la relecture automatique (§3.1) lit le fichier toutes les 5 secondes :
+  une ligne par lecture, environ 2,5 Mo par jour de fenêtre ouverte. Dix
+  fichiers de 5 Mo couvrent une vingtaine de jours
+- un journal activé en cours de session ne dit rien de ce qui précède
+- les fichiers ne sont jamais envoyés nulle part ni affichés dans
+  l'application : c'est l'utilisateur qui les ouvre, les joint à un
+  rapport de bogue et les supprime
