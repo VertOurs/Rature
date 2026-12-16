@@ -29,7 +29,8 @@ rature/
 │   │   ├── models.py           Task, PreparedTask, ReserveItem, RecurringItem, Deletion, Trace
 │   │   ├── session.py          Rules: add, strike, day rollover
 │   │   ├── merge.py            Merge two versions of the data, item by item
-│   │   ├── recurrence.py       Which recurring templates apply on a date
+│   │   ├── recurrence.py       Which recurring templates apply on a date:
+│   │   │                       weekly or monthly, skipped, paused
 │   │   ├── storage.py          XDG paths, atomic JSON writes, archiving
 │   │   ├── validation.py       Strict type checks of the decoded files
 │   │   ├── migrations.py       Version-to-version migration base
@@ -130,6 +131,17 @@ deleted, moved) leaves a trace on the reserve item it would have become.
 The rules are in `docs/adr/0010-merge-across-devices.md`, "A deterministic
 day rollover".
 
+Since format 6 (`docs/adr/0012-schedule-and-recurring-options.md`) the
+rollover also brings in the reserve items whose date has come
+(`_inject_scheduled`, after the templates and before Tomorrow's tasks),
+each as a task whose identifier `scheduled_task_id` derives from the date
+and the item. A template that is paused or skips the date is not
+injected and leaves a trace of the task it would have made. A gesture on
+a task made from a scheduled item never dates it before its item
+(`_date`), and a gesture on the item takes its older task out of the day
+at once (`_outlive_its_scheduled_task`): both mirror the one rule the
+merge applies across two lists, below.
+
 ### `core/merge.py`
 Merges two versions of the data, like KeePass: `merge` for the main file,
 `merge_days` for one day, the current one or an archive. Pure: it reads no
@@ -146,6 +158,13 @@ idempotence and convergence on random gestures from fixed seeds. For
 `App`'s technical log, `changes` counts what a merge changed, item by item,
 and `latest_time` gives the latest time a version holds, to note a device
 clock set in the future.
+
+One rule reads two lists (`_given_way_to_reserve_items`, ADR 0012): a task
+the rollover made from a scheduled reserve item, not struck, gives way
+when the merged reserve holds that item, or a trace of it, later than the
+task. A device that rolled over on data it had not refreshed would
+otherwise bring back an item handled elsewhere. The rule hands the merge
+of the day a trace, so the order and the archives follow the usual rules.
 
 ### `core/storage.py`
 XDG paths, reading, atomic writing, archiving. The atomic-write procedure,
@@ -199,6 +218,11 @@ files go through the same chain; they carry no `recurring`, `reserve` or
 `tomorrow` key, so only their tasks and deletion entries change, version 4
 only bumps their number, and version 5 adds the day's fields and each
 task's `modified`.
+
+Version 6 adds `scheduled` to each reserve item, `null` on migration, and
+`month_day`, `skipped` and `paused` to each template, `null`, empty and
+`false` (`docs/adr/0012-schedule-and-recurring-options.md`); it changes no
+`modified`, and an archive only changes its number.
 
 ### `core/app.py`
 `App` coordinates a `Session` with `storage` behind a single injectable
@@ -359,7 +383,7 @@ chose (`SPECIFICATION.md` §3.17).
 
 ```json
 {
-  "version": 5,
+  "version": 6,
   "date": "2026-08-24",
   "counter": 12,
   "locked": false,
@@ -374,6 +398,7 @@ chose (`SPECIFICATION.md` §3.17).
   ],
   "reserve": [
     {"id": "uuid", "text": "...", "created": "2026-08-20", "priority": false,
+     "scheduled": "2026-09-03",
      "modified": "2026-08-20T17:02:11.500000+00:00"}
   ],
   "reserve_order_modified": "1970-01-01T00:00:00+00:00",
@@ -385,7 +410,8 @@ chose (`SPECIFICATION.md` §3.17).
   "tomorrow_order_modified": "1970-01-01T00:00:00+00:00",
   "recurring": [
     {"id": "uuid", "text": "...", "weekdays": [0,1,2,3,4],
-     "every_other_week_from": null,
+     "every_other_week_from": null, "month_day": null,
+     "skipped": ["2026-08-25"], "paused": false,
      "modified": "1970-01-01T00:00:00+00:00"}
   ],
   "removed": [
@@ -434,8 +460,18 @@ is given only when the task enters a day, nothing is struck in Tomorrow,
 and a recurring task never goes there, so `origin` is never `recurring`.
 The list lives in the main file only, never in an archive.
 
-`weekdays` is never empty, see `SPECIFICATION.md` §2.7.2. Monday is 0;
-"every day" is `[0,1,2,3,4,5,6]`.
+A template is weekly or monthly, never both (`SPECIFICATION.md` §2.5,
+ADR 0012). Weekly: `weekdays` is never empty, see `SPECIFICATION.md`
+§2.7.2; Monday is 0, "every day" is `[0,1,2,3,4,5,6]`. Monthly:
+`month_day` is its day of the month, 1 to 31, the last day in a shorter
+month, and `weekdays` is empty. `skipped` holds the dates the template is
+not injected on, sorted and unique; the rollover drops those before the
+day that opens. `paused` stops the template until it is resumed, without
+touching its days or its parity.
+
+`scheduled`, on a reserve item, is the date the item enters the day by
+itself, or `null`: not a deadline, nothing sorts by it, and the item
+comes back without it (`SPECIFICATION.md` §2.5).
 
 `every_other_week_from` is `null` for a template that applies every week.
 Otherwise it is the Monday of one active week, and the template applies
@@ -500,6 +536,7 @@ stateDiagram-v2
     [*] --> Active : typed in (origin day)
     [*] --> Active : drawn from the reserve (origin reserve, a move)
     [*] --> Active : recurring template injected (origin recurring)
+    [*] --> Active : scheduled reserve item, on its date (origin reserve)
 
     Active --> StruckThrough : strike, done_at stamped
     StruckThrough --> Active : unstrike, done_at back to null
@@ -542,7 +579,9 @@ exclusive destination.
 Simplicity decisions, not to be revisited without a strong reason.
 
 - No due dates, tags or priority levels: priority is a single marker that
-  never changes the order or the numbers, see `SPECIFICATION.md` §2.5
+  never changes the order or the numbers, and the date of a scheduled
+  reserve item only says when the item enters the day, see
+  `SPECIFICATION.md` §2.5
 - No sub-tasks
 - No database; one JSON file is enough at this scale. See
   [`docs/adr/0003-single-json-file.md`](adr/0003-single-json-file.md)

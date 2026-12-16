@@ -189,14 +189,39 @@ lists:
   source in a version modified strictly after the task, or a trace of
   that item strictly later than the task: the item has lived on since
   the version the task was made from;
-- the task then leaves the day, with a trace of the day dated by that
-  later time, so that the archives agree too.
+- the task then gets a trace of the day dated by that later time, and
+  the merge of the day removes it like any task its trace outlived. A
+  trace rather than a plain removal, so that the order of the day is
+  settled on the tasks kept (ADR 0010, "The order of the lists") and the
+  archives agree too.
 
 The rule reads the merged data only: it is symmetric, and merging the
 result again changes nothing. A task struck in the day never gives way:
 it records something done, and a duplicate is better than a silent loss
 (rule 1). A task changed after the item (renamed, marked) stays as well,
 like any item changed after its trace.
+
+Two things keep a single device from undoing its own gestures at its
+next merge, as ADR 0010 does when a derived trace removes an item "at
+once, as the merge would":
+
+- a gesture on such a task (strike, unstrike, rename, priority, a
+  deletion undone, a return from Tomorrow) dates it after what it was
+  and after anything the reserve holds about its item, whatever this
+  device's clock says. Every other task is dated by the clock, as
+  before. Without this, a device whose clock is behind the one that
+  scheduled the item would date a rename before the trace of the task's
+  own entry, and the merge would take the task out;
+- a gesture on the item while such a task, older and not struck, is
+  still in the day (the item is in both places after a merge) takes the
+  task out at once, with the same trace.
+
+Settled at step 3, on random runs: two devices with clocks of their own,
+6000 seeds of the three properties of ADR 0010 (symmetry, idempotence,
+convergence) with the new gestures, and 800 runs of two applications
+behind a sync tool that overwrites whole files. The first runs found
+the three cases above (the slow clock, the order of the day, the item in
+both places); none remains.
 
 What the rule settles, each case replayed by a two-device test:
 

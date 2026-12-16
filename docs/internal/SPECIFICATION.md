@@ -460,6 +460,15 @@ trace dans la journée. Une tâche rayée ne s'efface jamais, une tâche
 modifiée après l'item non plus. Un retrait de date se propage donc aussi
 bien qu'un ajout, et un item fait la veille ne revient pas.
 
+Pour qu'un appareil ne défasse pas ses propres gestes à sa fusion
+suivante : un geste sur une telle tâche (rayer, dérayer, renommer,
+marquer, annuler sa suppression, la ramener de Demain) la date après ce
+qu'elle était et après tout ce que la réserve contient sur son item,
+quelle que soit l'horloge de l'appareil ; et un geste sur l'item, quand
+une telle tâche plus ancienne et non rayée est encore dans la journée
+(l'item est aux deux endroits après une fusion), la retire tout de suite,
+comme la fusion le ferait. Toute autre tâche reste datée par l'horloge.
+
 Limites acceptées du format 6 : les traces vivent 30 jours (§2.9), donc
 un appareil qui passe le jour sur des données vieilles de plus de
 30 jours peut ramener un item programmé rayé ou supprimé ailleurs, comme

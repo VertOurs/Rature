@@ -17,7 +17,7 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
   FAITE. Son journal, avec ses décisions à valider A1 à A11, est sur cette
   branche-là.
 - Branche B, `feat/schedule-and-pause`, depuis `origin/main` (`a84f330`) :
-  étapes 2 à 7, dans l'ordre. Étape en cours : 2 (documents).
+  étapes 2 à 7, dans l'ordre. Étape 2 FAITE. Étape en cours : 3 (core).
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
   section 3.
 
@@ -298,7 +298,96 @@ porte le détail.
 
 ### Étape 3 : core (format 6, migration, fusion, passage du jour)
 
-État : à faire.
+État : EN COURS (code et tests écrits, contrôles verts ; relecture et CI à
+venir).
+
+**Ce qui est fait**
+
+- `models.py`, `validation.py` : `scheduled` sur l'item de réserve ;
+  `month_day`, `skipped`, `paused` sur la récurrente ; invariants
+  (hebdomadaire ou mensuelle, jamais les deux ; jour de 1 à 31 ; sauts
+  rangés et sans doublon).
+- `migrations.py` : version 6, migration 5 → 6 testée sur le fichier
+  réaliste `tests/data/formats/v2.4.0` (écrit par la `2.4.0`), archive
+  comprise, et sur la chaîne depuis la version 1.
+- `recurrence.py` : cadence mensuelle, saut, pause.
+- `session.py` : gestes (programmer, retirer la date, sauter, restaurer,
+  cadence mensuelle et pause dans `add_recurring` / `edit_recurring`),
+  passage du jour (point 6 bis, traces des récurrentes retenues, purge
+  des sauts passés), garde des gestes sur une tâche tirée d'un item
+  programmé.
+- `merge.py` : la règle « une tâche s'efface devant son item ».
+- `app.py`, `dates.py` : accès pour l'interface (date courte, premier jour
+  possible, items de demain, saut de demain).
+- Tests : `test_core_scheduled.py`, `test_core_recurring_options.py`,
+  scénarios à deux appareils dans `test_core_two_devices.py`, migration,
+  validation, dates ; nouveaux gestes dans les tests aléatoires de
+  `test_core_merge.py` et `test_core_overwriting_sync.py`.
+- Documents : ADR 0012 et spec complétés, `docs/ARCHITECTURE.md`.
+
+**Ce que les tests aléatoires ont trouvé, et corrigé**
+
+Rejoués hors dépôt sur beaucoup plus de graines que les réglages commités
+(60 et 15) : 6000 graines des trois propriétés de la fusion (18 046
+vérifications) et 800 simulations de deux applications derrière un outil
+de synchro qui écrase. Trois défauts de la première écriture de la règle
+B3, tous corrigés, plus aucun échec ensuite :
+
+- horloge en retard : un geste local datait la tâche avant sa propre
+  trace d'entrée, et la fusion suivante la retirait. Un geste sur une
+  tâche tirée d'un item programmé la date désormais après ce qu'elle
+  était et après ce que la réserve contient sur son item
+- ordre de la journée : retirer la tâche après la fusion de la journée
+  changeait l'ordre à la fusion suivante. La règle donne maintenant une
+  trace à la fusion de la journée, qui tranche l'ordre sur les tâches
+  gardées
+- item aux deux endroits : un geste sur l'item (ou le renvoi d'une autre
+  tâche du même item) laissait un état que la fusion aurait changé. Le
+  geste retire tout de suite la tâche plus ancienne, comme la fusion
+
+**DÉCISIONS À VALIDER**
+
+- **C1. Garde d'horloge sur une seule sorte de tâche.** Seule une tâche
+  tirée d'un item programmé par le passage du jour est datée « jamais
+  avant ce qu'elle était » ; toute autre tâche reste datée par l'horloge,
+  comme dans l'ADR 0010. Écarté : étendre cette garde à tous les gestes,
+  qui corrigerait aussi une faiblesse existante (un renommage fait avec
+  une horloge en retard perd contre la version qu'il modifie) mais change
+  l'ADR 0010 au-delà du cadrage. Noté dans les idées.
+- **C2. Un geste sur l'item retire sa tâche programmée plus ancienne.**
+  Ne concerne qu'un item présent aux deux endroits après une fusion
+  (rare) : le renommer, le dater ou le supprimer en réserve retire de la
+  journée la tâche non rayée que le passage du jour en avait tirée.
+  Cohérent avec la règle B3 ; écarté : laisser la fusion suivante le
+  faire, sous les mains de l'utilisateur.
+- **C3. Le formulaire porte la pause** : `add_recurring` et
+  `edit_recurring` reçoivent `paused`, il n'y a pas de geste « pause »
+  séparé (voir B7).
+- **C4. Sauter une date** n'est accepté que pour un jour postérieur à la
+  date de référence où la récurrente s'applique ; l'interface ne propose
+  que le lendemain.
+
+**Tests existants modifiés, et pourquoi**
+
+- `test_core_migrations.py` : `test_version_five_is_current` devient
+  `test_version_six_is_current` ; le test de l'étape 4 → 5 migre jusqu'à
+  la version 5 (`target=5`) puis vérifie la lecture en version courante ;
+  `..._writes_version_5` devient `..._writes_the_current_version`. Le
+  format passe à 6, c'est le changement demandé.
+- `test_core_merge.py` : six gestes du format 6 ajoutés au générateur
+  aléatoire (les suites tirées changent, les propriétés vérifiées non),
+  motifs de refus complétés, garde du générateur étendue.
+- `test_core_overwriting_sync.py` : deux gestes ajoutés (programmer,
+  retirer la date).
+- `test_core_validation.py` : deux échantillons ajoutés.
+
+**À savoir pour la suite**
+
+- Cette branche part de `main` : `App._gesture` y a encore son ancienne
+  signature. Quand la branche A sera fusionnée (elle nomme chaque geste
+  pour le journal détaillé), il faudra fusionner `main` ici et donner un
+  nom aux nouveaux gestes (`schedule_reserve`, `unschedule_reserve`,
+  `skip_tomorrow`, `restore_tomorrow`) : conflit simple, mais réel.
 
 ### Étape 4 : interface de U1
 
@@ -318,7 +407,12 @@ porte le détail.
 
 ## 4. Idées
 
-Rien pour l'instant sur cette branche.
+- Dater tout geste « jamais avant la version qu'il modifie » (garde
+  d'horloge générale) : aujourd'hui, un renommage fait sur un appareil
+  dont l'horloge retarde perd contre la version plus ancienne qu'il
+  modifie. Changerait l'ADR 0010, donc hors périmètre (décision C1).
+- Une entrée `Pause` / `Resume` dans le menu de ligne des récurrentes, en
+  plus de l'interrupteur du formulaire (décision B7).
 
 ## 5. Fin de session
 
