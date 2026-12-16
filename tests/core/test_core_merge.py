@@ -33,7 +33,8 @@ from rature.core.models import (
     Trace,
     TraceList,
 )
-from rature.core.session import Day, LockedError, Session
+from rature.core.recurrence import Cadence
+from rature.core.session import Day, LockedError, Session, scheduled_task_id
 from rature.core.storage import Store
 
 MONDAY = date(2026, 12, 7)
@@ -555,7 +556,10 @@ def test_old_traces_are_purged_from_the_days_date() -> None:
 # T1, T2, T3: random gestures from one file on two devices.
 
 # The ValueErrors of Session that refuse a gesture on a task.
-_REFUSED = re.compile(r"is already struck|is not struck|cannot (go back|move)")
+_REFUSED = re.compile(
+    r"is already struck|is not struck|cannot (go back|move)"
+    r"|has no date|cannot skip that day|does not skip that day"
+)
 TEXTS = ("call the bank", "water the plants", "fix the bike", "buy bread", "read")
 
 
@@ -655,6 +659,34 @@ _GESTURES: list[Callable[[_Device], None]] = [
     ),
     lambda d: d.session.delete_recurring(d.pick(d.session.recurring), now=d.now),
     _roll_over,
+    # Format 6 (docs/adr/0012): a date on a reserve item, and the monthly,
+    # skipped and paused templates.
+    lambda d: d.session.schedule_reserve(
+        d.pick(d.session.reserve),
+        d.session.day.date + timedelta(days=d.rng.randint(1, 2)),
+        today=d.session.day.date,
+        now=d.now,
+    ),
+    lambda d: d.session.unschedule_reserve(d.pick(d.session.reserve), now=d.now),
+    lambda d: d.session.add_recurring(
+        d.text(),
+        [],
+        cadence=Cadence.MONTHLY,
+        month_day=(d.session.day.date + timedelta(days=d.rng.randint(1, 2))).day,
+        now=d.now,
+    ),
+    lambda d: d.session.edit_recurring(
+        d.pick(d.session.recurring), paused=d.rng.random() < 0.5, now=d.now
+    ),
+    lambda d: d.session.skip_recurring(
+        d.pick(d.session.recurring),
+        d.session.day.date + timedelta(days=1),
+        today=d.session.day.date,
+        now=d.now,
+    ),
+    lambda d: d.session.restore_recurring(
+        d.pick(d.session.recurring), d.session.day.date + timedelta(days=1), now=d.now
+    ),
 ]
 
 
@@ -742,6 +774,20 @@ def test_the_random_devices_reach_every_list(seeded_ids) -> None:
             seen |= {f"{trace.list.value} traces" for trace in store.removed}
             seen |= {"rolled over"} if day.date > MONDAY else set()
             seen |= {"locked"} if day.locked else set()
+            # Format 6 (docs/adr/0012).
+            seen |= {"scheduled"} if any(i.scheduled for i in store.reserve) else set()
+            seen |= {"monthly"} if any(t.month_day for t in store.recurring) else set()
+            seen |= {"skipped"} if any(t.skipped for t in store.recurring) else set()
+            seen |= {"paused"} if any(t.paused for t in store.recurring) else set()
+            seen |= (
+                {"scheduled tasks"}
+                if any(
+                    task.source is not None
+                    and task.id == scheduled_task_id(day.date, task.source.id)
+                    for task in day.tasks
+                )
+                else set()
+            )
     assert seen == {
         "tasks",
         "deletions",
@@ -754,6 +800,11 @@ def test_the_random_devices_reach_every_list(seeded_ids) -> None:
         "recurring traces",
         "rolled over",
         "locked",
+        "scheduled",
+        "monthly",
+        "skipped",
+        "paused",
+        "scheduled tasks",
     }
 
 
@@ -797,3 +848,28 @@ def test_changes_counts_each_kind_of_change_by_item() -> None:
     assert changes(before, after) == Changes(
         added=1, removed=2, replaced=2, renumbered=1
     )
+
+
+def test_the_random_merges_make_scheduled_tasks_give_way(seeded_ids) -> None:
+    # The same guard for the one rule that reads two lists (docs/adr/0012):
+    # the properties above cover it only if some merge applies it.
+    applied = 0
+    for seed in SEEDS:
+        seeded_ids(seed)
+        first, second, _ = _two_devices(seed)
+        a, b = first.store(), second.store()
+        merged = merge(a, b).store
+        kept = {task.id for task in merged.day.tasks}
+        for store in (a, b):
+            if store.day.date != merged.day.date:
+                continue
+            applied += sum(
+                task.id not in kept
+                and any(trace.id == task.id for trace in merged.day.removed)
+                and not any(trace.id == task.id for trace in a.day.removed)
+                and not any(trace.id == task.id for trace in b.day.removed)
+                for task in store.day.tasks
+                if task.source is not None
+                and task.id == scheduled_task_id(store.day.date, task.source.id)
+            )
+    assert applied > 0

@@ -17,6 +17,7 @@ import pytest
 from rature.core import storage
 from rature.core.app import (
     App,
+    Cadence,
     DataFileMissingError,
     DataFileNotReadyError,
     DataFileUnreadableError,
@@ -755,3 +756,244 @@ def test_a_folder_that_cannot_be_listed_keeps_the_last_answer(
 
     assert app.has_conflict_copies
     assert "could not look for conflict copies" in caplog.text
+
+
+# Format 6 (docs/adr/0012): a date on a reserve item, and the skipped and
+# paused templates. Here the times matter: one clock for both devices,
+# a second later at each reading, so that every gesture has its own time.
+
+
+class _Ticking:
+    def __init__(self) -> None:
+        self.now = datetime(MONDAY.year, MONDAY.month, MONDAY.day, 10, 0, tzinfo=PARIS)
+
+    def __call__(self) -> datetime:
+        self.now += timedelta(seconds=1)
+        return self.now
+
+    def morning_of(self, day: date) -> None:
+        self.now = datetime(day.year, day.month, day.day, 5, 0, tzinfo=PARIS)
+
+
+WEDNESDAY = date(2026, 8, 26)
+
+
+def _wake(app: App) -> None:
+    """The device passes the day on what it holds, before any delivery."""
+    assert app.ensure_day() is not None
+
+
+def _texts(app: App) -> list[str]:
+    return [task.text for task in app.session.day.tasks]
+
+
+def _agree(first: App, second: App) -> None:
+    """Both devices read the folder again, and hold the same data."""
+    for _ in range(2):
+        first.catch_up()
+        second.catch_up()
+    assert _as_dict(first.session) == _as_dict(second.session)
+    stored = load(data_dir=first.data_dir)
+    # A rollover alone is never written (§2.5): the file can be a day behind.
+    if stored.day.date == first.session.day.date:
+        assert _as_dict(first.session) == stored.to_dict()
+
+
+def test_a_scheduled_item_enters_the_same_day_on_both_devices(data_dir: Path) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    item = laptop.add_to_reserve("call the dentist")
+    laptop.schedule_reserve(item.id, TUESDAY)
+    laptop.add_recurring("water the plants", [TUESDAY.weekday()])
+    desktop = App.open(data_dir, clock=clock)
+
+    clock.morning_of(TUESDAY)
+    _wake(laptop)
+    _wake(desktop)
+
+    # Each rolled over on its own: the same tasks, identifiers included.
+    assert _as_dict(laptop.session) == _as_dict(desktop.session)
+    assert _texts(laptop) == ["water the plants", "call the dentist"]
+    _agree(laptop, desktop)
+    assert _texts(desktop) == ["water the plants", "call the dentist"]
+
+
+def test_a_date_taken_off_reaches_the_other_device_before_its_rollover(
+    data_dir: Path,
+) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    item = laptop.add_to_reserve("call the dentist")
+    laptop.schedule_reserve(item.id, TUESDAY)
+    desktop = App.open(data_dir, clock=clock)
+
+    laptop.unschedule_reserve(item.id)
+    desktop.catch_up()
+    clock.morning_of(TUESDAY)
+    _wake(laptop)
+    _wake(desktop)
+
+    assert _texts(desktop) == []
+    assert [entry.scheduled for entry in desktop.session.reserve] == [None]
+    _agree(laptop, desktop)
+
+
+def test_a_date_taken_off_reaches_a_device_that_woke_before_the_delivery(
+    data_dir: Path,
+) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    item = laptop.add_to_reserve("call the dentist")
+    laptop.schedule_reserve(item.id, TUESDAY)
+    desktop = App.open(data_dir, clock=clock)
+    laptop.unschedule_reserve(item.id)
+
+    clock.morning_of(TUESDAY)
+    _wake(desktop)  # on the version that still holds the date
+    assert _texts(desktop) == ["call the dentist"]
+    _agree(laptop, desktop)
+
+    # A removal spreads as well as an addition.
+    assert _texts(desktop) == []
+    assert [(e.id, e.scheduled) for e in desktop.session.reserve] == [(item.id, None)]
+
+
+def test_an_item_done_on_its_date_does_not_come_back_from_a_late_device(
+    data_dir: Path,
+) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    item = laptop.add_to_reserve("call the dentist")
+    laptop.schedule_reserve(item.id, TUESDAY)
+    desktop = App.open(data_dir, clock=clock)  # then off for a day
+
+    clock.morning_of(TUESDAY)
+    _wake(laptop)
+    laptop.strike(laptop.session.day.tasks[0].id)
+    clock.morning_of(WEDNESDAY)
+    _wake(laptop)
+    laptop.add("wednesday on the laptop")
+    # The desktop wakes on Wednesday with Monday's data, before the sync
+    # tool has delivered anything.
+    _wake(desktop)
+    assert _texts(desktop) == ["call the dentist"]
+
+    _agree(laptop, desktop)
+
+    assert _texts(desktop) == ["wednesday on the laptop"]
+    assert desktop.session.reserve == []
+    struck = load_archive(TUESDAY, data_dir=data_dir).tasks
+    assert [(task.text, task.done) for task in struck] == [("call the dentist", True)]
+
+
+def test_an_item_left_undone_is_in_the_reserve_only_after_a_late_wake(
+    data_dir: Path,
+) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    item = laptop.add_to_reserve("call the dentist")
+    laptop.schedule_reserve(item.id, TUESDAY)
+    desktop = App.open(data_dir, clock=clock)
+
+    clock.morning_of(TUESDAY)
+    _wake(laptop)
+    laptop.add("tuesday on the laptop")
+    clock.morning_of(WEDNESDAY)
+    _wake(laptop)
+    laptop.add("wednesday on the laptop")
+    _wake(desktop)
+
+    _agree(laptop, desktop)
+
+    assert _texts(desktop) == ["wednesday on the laptop"]
+    assert [entry.text for entry in desktop.session.reserve] == [
+        "call the dentist",
+        "tuesday on the laptop",
+    ]
+    assert all(entry.scheduled is None for entry in desktop.session.reserve)
+
+
+def test_a_skip_reaches_a_device_that_woke_before_the_delivery(data_dir: Path) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    template = laptop.add_recurring("water the plants", [TUESDAY.weekday()])
+    desktop = App.open(data_dir, clock=clock)
+    laptop.skip_tomorrow(template.id)
+
+    clock.morning_of(TUESDAY)
+    _wake(desktop)  # without the skip: the task is there
+    assert _texts(desktop) == ["water the plants"]
+    _agree(laptop, desktop)
+
+    assert _texts(desktop) == []
+    assert _texts(laptop) == []
+
+
+def test_a_restored_skip_reaches_a_device_that_woke_before_the_delivery(
+    data_dir: Path,
+) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    template = laptop.add_recurring("water the plants", [TUESDAY.weekday()])
+    laptop.skip_tomorrow(template.id)
+    desktop = App.open(data_dir, clock=clock)
+    laptop.restore_tomorrow(template.id)
+
+    clock.morning_of(TUESDAY)
+    _wake(desktop)  # still skipping: nothing injected
+    assert _texts(desktop) == []
+    _agree(laptop, desktop)
+
+    assert _texts(desktop) == ["water the plants"]
+    assert desktop.session.recurring[0].skipped == []
+
+
+def test_a_pause_reaches_a_device_that_woke_before_the_delivery(
+    data_dir: Path,
+) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    template = laptop.add_recurring("water the plants", list(range(7)))
+    desktop = App.open(data_dir, clock=clock)
+    laptop.edit_recurring(template.id, paused=True)
+
+    clock.morning_of(TUESDAY)
+    _wake(desktop)
+    assert _texts(desktop) == ["water the plants"]
+    _agree(laptop, desktop)
+
+    assert _texts(desktop) == []
+    assert desktop.session.recurring[0].paused
+
+
+def test_the_end_of_a_pause_reaches_a_device_that_rolled_over_paused(
+    data_dir: Path,
+) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    template = laptop.add_recurring("water the plants", list(range(7)), paused=True)
+    desktop = App.open(data_dir, clock=clock)
+    laptop.edit_recurring(template.id, paused=False)
+
+    clock.morning_of(TUESDAY)
+    _wake(desktop)  # still paused here
+    assert _texts(desktop) == []
+    _agree(laptop, desktop)
+
+    assert _texts(desktop) == ["water the plants"]
+    assert not desktop.session.recurring[0].paused
+
+
+def test_a_monthly_template_is_injected_alike_on_both_devices(data_dir: Path) -> None:
+    clock = _Ticking()
+    laptop = App.open(data_dir, clock=clock)
+    laptop.add_recurring("pay the rent", [], Cadence.MONTHLY, month_day=TUESDAY.day)
+    desktop = App.open(data_dir, clock=clock)
+
+    clock.morning_of(TUESDAY)
+    _wake(laptop)
+    _wake(desktop)
+
+    assert _texts(laptop) == ["pay the rent"]
+    assert _as_dict(laptop.session) == _as_dict(desktop.session)
+    _agree(laptop, desktop)

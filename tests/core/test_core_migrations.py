@@ -182,8 +182,8 @@ V1_ARCHIVE = {
 }
 
 
-def test_version_five_is_current() -> None:
-    assert CURRENT_VERSION == 5
+def test_version_six_is_current() -> None:
+    assert CURRENT_VERSION == 6
 
 
 def _with_priority(entries: list[dict]) -> list[dict]:
@@ -572,7 +572,7 @@ def _v4(name: str) -> dict:
 
 def test_a_real_version_4_main_file_gains_the_merge_fields_and_loses_nothing() -> None:
     original = _v4("data.json")
-    migrated = migrate(copy.deepcopy(original))
+    migrated = migrate(copy.deepcopy(original), target=5)
     assert migrated == {
         **original,
         "version": 5,
@@ -586,8 +586,9 @@ def test_a_real_version_4_main_file_gains_the_merge_fields_and_loses_nothing() -
         "reserve_order_modified": EPOCH_TEXT,
         "tomorrow_order_modified": EPOCH_TEXT,
     }
-    store = storage.Store.from_dict(migrated)
-    assert store.to_dict() == migrated
+    current = migrate(migrated)
+    store = storage.Store.from_dict(current)
+    assert store.to_dict() == current
 
 
 def test_two_migrations_of_the_same_file_are_identical() -> None:
@@ -605,7 +606,9 @@ def test_a_real_version_4_archive_gains_the_days_fields_only() -> None:
     assert migrated["deletions"] == original["deletions"]
 
 
-def test_a_real_version_4_folder_opens_and_writes_version_5(tmp_path: Path) -> None:
+def test_a_real_version_4_folder_opens_and_writes_the_current_version(
+    tmp_path: Path,
+) -> None:
     shutil.copytree(V4_DIR, tmp_path / "data")
     app = App.open(
         tmp_path / "data", clock=lambda: datetime(2026, 8, 27, 18, 0, tzinfo=PARIS)
@@ -613,7 +616,125 @@ def test_a_real_version_4_folder_opens_and_writes_version_5(tmp_path: Path) -> N
     assert app.startup is StartupOutcome.LOADED
     app.add("trigger a save")
     on_disk = json.loads((tmp_path / "data" / "data.json").read_text(encoding="utf-8"))
-    assert on_disk["version"] == 5
+    assert on_disk["version"] == CURRENT_VERSION
     # The backup before migration keeps the version 4 file byte for byte.
     backup = tmp_path / "data" / "data.json.v4.bak"
     assert backup.read_bytes() == (V4_DIR / "data.json").read_bytes()
+
+
+# Step 5 -> 6: a date on reserve items, three options on templates
+# (docs/adr/0012), on files written by a released version.
+
+V5_DIR = Path(__file__).parents[1] / "data" / "formats" / "v2.4.0"
+
+
+def _v5(name: str) -> dict:
+    return json.loads((V5_DIR / name).read_text(encoding="utf-8"))
+
+
+def test_a_real_version_5_main_file_gains_the_four_fields_and_loses_nothing() -> None:
+    original = _v5("data.json")
+    assert original["version"] == 5
+    assert original["reserve"] and original["recurring"] and original["tomorrow"]
+
+    migrated = migrate(copy.deepcopy(original))
+
+    assert migrated == {
+        **original,
+        "version": 6,
+        "reserve": [{**item, "scheduled": None} for item in original["reserve"]],
+        "recurring": [
+            {**item, "month_day": None, "skipped": [], "paused": False}
+            for item in original["recurring"]
+        ],
+    }
+    store = storage.Store.from_dict(migrated)
+    assert store.to_dict() == migrated
+
+
+def test_the_version_6_migration_changes_no_modification_time() -> None:
+    # Two devices migrating the same file must hold the same items for the
+    # merge, dated as before: any real change still wins over them.
+    original = _v5("data.json")
+    migrated = migrate(copy.deepcopy(original))
+    for key in ("tasks", "reserve", "tomorrow", "recurring"):
+        assert [entry["modified"] for entry in migrated[key]] == [
+            entry["modified"] for entry in original[key]
+        ]
+    assert migrated["removed"] == original["removed"]
+
+
+def test_two_version_6_migrations_of_the_same_file_are_identical() -> None:
+    for name in ("data.json", "archive/2026-08-26.json"):
+        assert json.dumps(migrate(_v5(name))) == json.dumps(migrate(_v5(name)))
+
+
+def test_the_version_6_migration_leaves_its_input_untouched() -> None:
+    original = _v5("data.json")
+    before = copy.deepcopy(original)
+    migrate(original)
+    assert original == before
+
+
+def test_a_real_version_5_archive_only_gets_the_version_bump() -> None:
+    original = _v5("archive/2026-08-26.json")
+    assert migrate(copy.deepcopy(original)) == {**original, "version": 6}
+
+
+def test_a_migrated_version_5_file_behaves_as_before(tmp_path: Path) -> None:
+    shutil.copytree(V5_DIR, tmp_path / "data")
+    # 2026-08-27 is the Thursday the sample was written on: no rollover.
+    app = App.open(
+        tmp_path / "data", clock=lambda: datetime(2026, 8, 27, 18, 0, tzinfo=PARIS)
+    )
+
+    assert app.startup is StartupOutcome.LOADED
+    assert all(item.scheduled is None for item in app.session.reserve)
+    for template in app.session.recurring:
+        assert template.month_day is None
+        assert template.skipped == []
+        assert not template.paused
+    assert app.scheduled_for_tomorrow() == []
+
+
+def test_a_real_version_5_folder_opens_and_writes_version_6(tmp_path: Path) -> None:
+    shutil.copytree(V5_DIR, tmp_path / "data")
+    app = App.open(
+        tmp_path / "data", clock=lambda: datetime(2026, 8, 27, 18, 0, tzinfo=PARIS)
+    )
+    app.add("trigger a save")
+
+    on_disk = json.loads((tmp_path / "data" / "data.json").read_text(encoding="utf-8"))
+    assert on_disk["version"] == 6
+    assert all("scheduled" in item for item in on_disk["reserve"])
+    # The backup before migration keeps the version 5 file byte for byte.
+    backup = tmp_path / "data" / "data.json.v5.bak"
+    assert backup.read_bytes() == (V5_DIR / "data.json").read_bytes()
+
+
+@pytest.mark.parametrize("key", ["reserve", "recurring"])
+def test_a_list_that_is_not_a_list_is_left_for_validation_to_refuse(key: str) -> None:
+    damaged = {**_v5("data.json"), key: {"not": "a list"}}
+    assert migrate(damaged)[key] == {"not": "a list"}
+    with pytest.raises(TypeError, match=f"{key}: expected a list"):
+        storage.Store.from_dict(migrate(damaged))
+
+
+@pytest.mark.parametrize("key", ["reserve", "recurring"])
+def test_a_version_5_entry_that_is_not_an_object_is_rejected(key: str) -> None:
+    with pytest.raises(TypeError):
+        migrate({**_v5("data.json"), key: ["not an object"]})
+
+
+def test_a_version_1_main_file_migrates_to_6_with_no_loss() -> None:
+    migrated = migrate(copy.deepcopy(V1_MAIN))
+    assert migrated["version"] == 6
+    assert [item["text"] for item in migrated["reserve"]] == [
+        item["text"] for item in V1_MAIN["reserve"]
+    ]
+    assert all(item["scheduled"] is None for item in migrated["reserve"])
+    assert all(
+        (item["month_day"], item["skipped"], item["paused"]) == (None, [], False)
+        for item in migrated["recurring"]
+    )
+    storage.Store.from_dict(migrated)

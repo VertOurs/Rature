@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from rature.core import export, recurrence, search, stats, storage
+from rature.core import dates, export, recurrence, search, stats, storage
 from rature.core.merge import (
     TRACE_DAYS,
     changes,
@@ -1138,6 +1138,33 @@ class App:
             )
         )
 
+    def schedule_reserve(self, item_id: str, day: date) -> None:
+        """Give a reserve item the date it enters the day (§2.5, §3.3)."""
+        self._gesture(
+            lambda session: session.schedule_reserve(
+                item_id, day, today=reference_date(self.clock()), now=self.clock()
+            )
+        )
+
+    def unschedule_reserve(self, item_id: str) -> None:
+        self._gesture(
+            lambda session: session.unschedule_reserve(item_id, now=self.clock())
+        )
+
+    def first_schedulable_day(self) -> date:
+        """The earliest date schedule_reserve accepts: the interface computes none."""
+        return reference_date(self.clock()) + timedelta(days=1)
+
+    def scheduled_text(self, item: ReserveItem) -> str | None:
+        """``item``'s date as its row shows it, None without one (§3.3)."""
+        if item.scheduled is None:
+            return None
+        return dates.short_date(item.scheduled, today=reference_date(self.clock()))
+
+    def scheduled_for_tomorrow(self) -> list[ReserveItem]:
+        """Reserve items the next rollover would bring into the day (§3.16)."""
+        return self.session.scheduled_for_tomorrow(reference_date(self.clock()))
+
     def draw_from_reserve(self, item_id: str) -> Task:
         return self._gesture(
             lambda session: session.draw_from_reserve(item_id, now=self.clock())
@@ -1206,12 +1233,17 @@ class App:
         text: str,
         weekdays: list[int],
         cadence: Cadence = Cadence.WEEKLY,
+        *,
+        month_day: int | None = None,
+        paused: bool = False,
     ) -> RecurringItem:
         return self._gesture(
             lambda session: session.add_recurring(
                 text,
                 weekdays,
                 cadence=cadence,
+                month_day=month_day,
+                paused=paused,
                 today=reference_date(self.clock()),
                 now=self.clock(),
             )
@@ -1224,6 +1256,8 @@ class App:
         text: str | None = None,
         weekdays: list[int] | None = None,
         cadence: Cadence | None = None,
+        month_day: int | None = None,
+        paused: bool | None = None,
     ) -> RecurringItem:
         return self._gesture(
             lambda session: session.edit_recurring(
@@ -1231,10 +1265,38 @@ class App:
                 text=text,
                 weekdays=weekdays,
                 cadence=cadence,
+                month_day=month_day,
+                paused=paused,
                 today=reference_date(self.clock()),
                 now=self.clock(),
             )
         )
+
+    def skip_tomorrow(self, item_id: str) -> None:
+        """Keep a template out of the day after the reference date (§3.16)."""
+        self._gesture(
+            lambda session: session.skip_recurring(
+                item_id,
+                self._tomorrow(),
+                today=reference_date(self.clock()),
+                now=self.clock(),
+            )
+        )
+
+    def restore_tomorrow(self, item_id: str) -> None:
+        """Undo skip_tomorrow (§3.16)."""
+        self._gesture(
+            lambda session: session.restore_recurring(
+                item_id, self._tomorrow(), now=self.clock()
+            )
+        )
+
+    def skips_tomorrow(self, item: RecurringItem) -> bool:
+        """Whether ``item`` skips the day after the reference date (§3.16)."""
+        return self._tomorrow() in item.skipped
+
+    def _tomorrow(self) -> date:
+        return reference_date(self.clock()) + timedelta(days=1)
 
     def cadence(self, item: RecurringItem) -> Cadence:
         """``item``'s cadence seen from the reference date's week.
@@ -1245,7 +1307,11 @@ class App:
         return recurrence.cadence_on(item, reference_date(self.clock()))
 
     def recurring_due_tomorrow(self) -> list[RecurringItem]:
-        """Templates due the day after the reference date (§3.16)."""
+        """Templates due the day after the reference date (§3.16).
+
+        One that skips that day is listed too (skips_tomorrow tells), a
+        paused one is not.
+        """
         return self.session.recurring_due_tomorrow(reference_date(self.clock()))
 
     def delete_recurring(self, item_id: str) -> None:

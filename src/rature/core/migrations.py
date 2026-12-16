@@ -9,7 +9,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-CURRENT_VERSION = 5
+CURRENT_VERSION = 6
 _logger = logging.getLogger(__name__)
 
 
@@ -117,6 +117,31 @@ def _modification_times(data: dict[str, Any]) -> dict[str, Any]:
     if "reserve" in data:
         migrated["reserve_order_modified"] = _EPOCH_TEXT
         migrated["tomorrow_order_modified"] = _EPOCH_TEXT
+    return migrated
+
+
+@_migration(5)
+def _schedule_and_recurring_options(data: dict[str, Any]) -> dict[str, Any]:
+    """Version 6: a date on reserve items, three options on templates.
+
+    docs/adr/0012-schedule-and-recurring-options.md. Every reserve item
+    gains "scheduled", null; every template gains "month_day", null,
+    "skipped", empty, and "paused", false: what every version 5 entry
+    was. No "modified" changes, so two devices migrating the same file
+    get the same bytes and the merge sees the same items as before.
+    Archive files carry neither list and get the version bump alone. A
+    new dict; an entry that is not an object raises TypeError, and a list
+    that is not a list is left for validation to refuse, like the steps
+    above.
+    """
+    migrated = {**data, "version": 6}
+    if isinstance(data.get("reserve"), list):
+        migrated["reserve"] = [{**item, "scheduled": None} for item in data["reserve"]]
+    if isinstance(data.get("recurring"), list):
+        migrated["recurring"] = [
+            {**item, "month_day": None, "skipped": [], "paused": False}
+            for item in data["recurring"]
+        ]
     return migrated
 
 

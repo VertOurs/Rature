@@ -67,6 +67,13 @@ def integer(data: dict[str, Any], key: str) -> int:
     return value
 
 
+def optional_integer(data: dict[str, Any], key: str) -> int | None:
+    value = data[key]
+    if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
+        raise TypeError(f"{key}: expected int or null, got {_type_name(value)}")
+    return value
+
+
 def flag(data: dict[str, Any], key: str) -> bool:
     value = data[key]
     if not isinstance(value, bool):
@@ -89,4 +96,14 @@ def integers(data: dict[str, Any], key: str) -> list[int]:
     for entry in value:
         if not isinstance(entry, int) or isinstance(entry, bool):
             raise TypeError(f"{key}: expected int entries, got {_type_name(entry)}")
+    return list(value)
+
+
+def texts(data: dict[str, Any], key: str) -> list[str]:
+    value = data[key]
+    if not isinstance(value, list):
+        raise TypeError(f"{key}: expected a list, got {_type_name(value)}")
+    for entry in value:
+        if not isinstance(entry, str):
+            raise TypeError(f"{key}: expected str entries, got {_type_name(entry)}")
     return list(value)
