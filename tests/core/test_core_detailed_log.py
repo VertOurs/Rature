@@ -8,8 +8,10 @@ text of a task.
 """
 
 import errno
+import json
 import logging
 import os
+import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -381,3 +383,108 @@ def test_no_gesture_ever_puts_a_text_in_the_log(
     assert "day rolled over" in detailed.text
     for text in _TEXTS:
         assert text not in detailed.text
+
+
+def test_a_file_dated_beyond_the_calendar_still_reads(
+    app: App,
+    data_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    detailed: pytest.LogCaptureFixture,
+) -> None:
+    # Some file systems keep any time (tmpfs does, ext4 clamps it): the
+    # line of the log must not be what makes the read fail.
+    task = app.add("call the dentist")
+    real_fstat = os.fstat
+
+    def far_future(descriptor: int) -> os.stat_result:
+        fields = list(real_fstat(descriptor))
+        fields[8] = 300_000_000_000  # st_mtime, year 11476
+        return os.stat_result(fields)
+
+    monkeypatch.setattr(os, "fstat", far_future)
+    detailed.clear()
+
+    app.reread()
+    app.strike(task.id)
+
+    assert "modified out of range (300000000000 seconds)" in detailed.text
+    assert app.session.day.tasks[0].done
+
+
+def test_a_gesture_whose_write_fails_outside_the_file_gives_the_cause(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    now = [_NOW]
+    app = App.open(data_dir, clock=lambda: now[0])
+    app.add("call the dentist")
+    now[0] = _NOW + timedelta(days=1)
+    app.ensure_day()
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    # The archive of the day that ended cannot be written: not a failure
+    # of the data file's own write, which storage reports itself.
+    monkeypatch.setattr(storage, "archive", refuse)
+    with (
+        caplog.at_level(logging.WARNING, logger="rature.core.app"),
+        pytest.raises(PermissionError),
+    ):
+        app.add("buy bread")
+
+    assert (
+        f"could not write the gesture add in {data_dir}: EACCES (13): Permission denied"
+    ) in caplog.text
+
+
+def test_joining_notes_the_new_folder_and_a_failed_join_its_cause(
+    app: App,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    detailed: pytest.LogCaptureFixture,
+) -> None:
+    app.add("call the dentist")
+    target = tmp_path / "shared"
+    target.mkdir()
+
+    def refuse(*_args: object, **_kwargs: object) -> str:
+        raise OSError(errno.EROFS, "Read-only file system")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", refuse)
+        with pytest.raises(OSError, match="Read-only"):
+            app.join(app.examine(target))
+    assert (
+        f"could not join the data folder {target}: EROFS (30): Read-only file system"
+    ) in detailed.text
+
+    app.join(app.examine(target))
+    assert f"data folder: {target} (chosen)" in detailed.text
+
+
+@pytest.mark.parametrize("field", ["origin", "modified"])
+def test_a_set_aside_that_fails_carries_no_text_of_the_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, field: str
+) -> None:
+    # The interface logs this OSError with its whole chain: the reading
+    # error, whose message quotes the file, must not be part of it.
+    app = App.open(tmp_path / "rature", clock=lambda: _NOW)
+    app.add("call the dentist")
+    path = tmp_path / "rature" / "data.json"
+    data = json.loads(path.read_text())
+    data["tasks"][0][field] = "call the dentist"
+    path.write_text(json.dumps(data))
+
+    def refuse(*_args: object, **_kwargs: object) -> Path:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(storage, "set_aside", refuse)
+    with pytest.raises(PermissionError) as at_startup:
+        App.start_empty(tmp_path / "rature", clock=lambda: _NOW)
+    with pytest.raises(PermissionError) as while_running:
+        app.save_device_data()
+
+    for caught in (at_startup, while_running):
+        assert caught.value.__context__ is None
+        report = "".join(traceback.format_exception(caught.value))
+        assert "call the dentist" not in report

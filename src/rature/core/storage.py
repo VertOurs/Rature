@@ -113,13 +113,21 @@ def _read(path: Path) -> bytes:
     with open(path, "rb") as handle:
         content = handle.read()
         modified = os.fstat(handle.fileno()).st_mtime
-    _logger.debug(
-        "read %s: %d bytes, modified %s",
-        path,
-        len(content),
-        datetime.fromtimestamp(modified, tz=UTC).isoformat(timespec="seconds"),
-    )
+    if _logger.isEnabledFor(logging.DEBUG):
+        _logger.debug(
+            "read %s: %d bytes, modified %s", path, len(content), _file_time(modified)
+        )
     return content
+
+
+def _file_time(seconds: float) -> str:
+    # A file can carry any time, one no calendar holds included: a line of
+    # the log must never be what makes a read fail.
+    try:
+        moment = datetime.fromtimestamp(seconds, tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return f"out of range ({seconds:.0f} seconds)"
+    return moment.isoformat(timespec="seconds")
 
 
 def xdg_data_dir() -> Path:

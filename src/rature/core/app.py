@@ -290,6 +290,15 @@ def _check_reachable(data_dir: Path) -> None:
         raise DataFolderUnreachableError(data_dir) from error
 
 
+def _set_unreadable_file_aside(now: datetime, data_dir: Path) -> None:
+    # Called once the reading error is handled, never from inside its
+    # except block: an OSError raised here would carry that error as its
+    # context, and the interface logs the whole chain. The message of a
+    # reading error can quote the file, which holds the texts (§3.18).
+    aside = storage.set_aside(now, data_dir=data_dir)
+    _logger.warning("set an unreadable data file aside: %s", aside)
+
+
 def _made(result: object) -> str:
     """What a gesture created, for the log: an identifier, never a text."""
     if isinstance(result, Task):
@@ -431,13 +440,15 @@ class App:
         A failed write leaves write_failed set, for the banner of §3.6
         situation 3. A failed set-aside raises OSError, situation 4.
         """
+        unreadable = False
         try:
             return cls.open(data_dir, chosen=chosen, clock=clock)
         except DataFileMissingError:
             pass
         except DataFileUnreadableError:
-            aside = storage.set_aside(clock(), data_dir=data_dir)
-            _logger.warning("set an unreadable data file aside: %s", aside)
+            unreadable = True
+        if unreadable:
+            _set_unreadable_file_aside(clock(), data_dir)
         app = cls._empty(data_dir, clock, StartupOutcome.STARTED_EMPTY, chosen=chosen)
         app._take_private_copy(Store.from_session(app.session))
         if app._fingerprint is None and not app._write_failed:
@@ -458,15 +469,17 @@ class App:
         writes without asking: the user has already chosen. A failed set-aside
         raises OSError, situation 4.
         """
+        unreadable = False
         try:
             self.reread()
         except DataFileMissingError:
             pass
         except DataFileUnreadableError:
-            aside = storage.set_aside(self.clock(), data_dir=self.data_dir)
-            _logger.warning("set an unreadable data file aside: %s", aside)
+            unreadable = True
         else:
             return
+        if unreadable:
+            _set_unreadable_file_aside(self.clock(), self.data_dir)
         self._fingerprint = None
         self._save_confirmed()
 
@@ -984,15 +997,21 @@ class App:
         taken = None
         if contents.main is not None:
             taken = _parse(contents.main, folder), contents.main
-        if storage.data_dir_exists(data_dir=self.data_dir):
-            self._write_pending_archives()
-        # A first launch before any gesture: its folder does not exist, and
-        # its days rolled over in memory are empty. Nothing to keep.
-        self._pending_archives.clear()
-        if taken is None:
-            outcome = self._copy_into(preview)
-        else:
-            outcome = self._take(preview, *taken)
+        try:
+            if storage.data_dir_exists(data_dir=self.data_dir):
+                self._write_pending_archives()
+            # A first launch before any gesture: its folder does not exist,
+            # and its days rolled over in memory are empty. Nothing to keep.
+            self._pending_archives.clear()
+            if taken is None:
+                outcome = self._copy_into(preview)
+            else:
+                outcome = self._take(preview, *taken)
+        except OSError as error:
+            _logger.warning(
+                "could not join the data folder %s: %s", folder, storage.cause(error)
+            )
+            raise
         self.data_dir = folder
         self._chosen = True
         self._write_failed = False
@@ -1004,6 +1023,7 @@ class App:
         self._look_for_conflict_copies()
         self.ensure_day()
         _logger.info("joined the data folder %s", folder)
+        self.log_context()
         return outcome
 
     def _forget_private_copy(self) -> None:
@@ -1166,7 +1186,18 @@ class App:
             raise GestureRefusedError from error
         _logger.debug("gesture %s applied%s", name, _made(result))
         self._filter_undo_stack()
-        self._save()
+        try:
+            self._save()
+        except OSError as error:
+            # Not every failure comes from the file itself: a folder that
+            # cannot be created, an archive that cannot be merged (§3.18).
+            _logger.warning(
+                "could not write the gesture %s in %s: %s",
+                name,
+                self.data_dir,
+                storage.cause(error),
+            )
+            raise
         return result
 
     # Mutations below name the matching Session method for _gesture, and
