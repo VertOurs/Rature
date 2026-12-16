@@ -17,7 +17,7 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
   FAITE. Son journal, avec ses décisions à valider A1 à A11, est sur cette
   branche-là.
 - Branche B, `feat/schedule-and-pause`, depuis `origin/main` (`a84f330`) :
-  étapes 2 à 7, dans l'ordre. Étape 2 FAITE. Étape en cours : 3 (core).
+  étapes 2 à 7, dans l'ordre. Étapes 2 et 3 FAITES. Étape en cours : 4 (interface de U1).
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
   section 3.
 
@@ -436,7 +436,38 @@ B3, tous corrigés, plus aucun échec ensuite :
 
 ### Étape 4 : interface de U1
 
-État : à faire.
+État : EN COURS (code et tests écrits ; relecture et CI à venir).
+
+**Ce qui est fait**
+
+- Ligne de la réserve : la date à la suite du texte (`· Dec 23`, atténuée),
+  entrées de menu `Schedule…` ou `Change date…` et `Remove date`.
+- `ScheduleDialog` (`schedule_dialog.py` et `.ui`) : un `AdwDialog` avec un
+  `GtkCalendar`, `Cancel` et `Schedule` ; `Schedule` insensible sur la
+  date de référence ou avant ; le premier jour possible vient de `core`.
+- Demain : les items programmés pour le lendemain à la suite des
+  récurrentes, dans la même ligne en lecture seule ; la vue n'est plus
+  « vide » quand il n'y a qu'eux.
+- Tests : `tests/ui/test_schedule.py` (15 tests de comportement).
+
+**DÉCISIONS À VALIDER**
+
+- **D1. `GtkCalendar.set_date` avec repli.** GTK 4.20 déprécie
+  `select_day` au profit de `set_date` (documentation GTK vérifiée le
+  16 décembre 2026). Le dialogue appelle `set_date` quand il existe,
+  sinon `select_day` : aucune API dépréciée sur le runtime, et le
+  dialogue marche aussi sur un GTK plus ancien.
+- **D2. Pas de phrase d'explication dans le dialogue** : titre
+  `Schedule`, calendrier, deux boutons. La spec ne liste aucune phrase,
+  et §2.3 demande de ne rien commenter.
+- **D3. Une seule ligne en lecture seule dans Demain** pour les
+  récurrentes et les items programmés (`TomorrowRecurringRow`), plutôt
+  qu'un second modèle de ligne identique.
+
+**Ce qui n'a pas pu être testé ici** (checklist dans la PR) : le rendu de
+la date sur la ligne (alignement, texte long qui s'enroule), le
+calendrier dans le dialogue, en anglais et en français ; le format court
+de la date dans les six langues.
 
 ### Étape 5 : interface de U2
 
