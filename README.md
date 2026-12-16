@@ -115,6 +115,9 @@ it once with the log switched on from the environment:
 flatpak run --env=RATURE_DETAILED_LOG=1 io.github.vertours.Rature
 ```
 
+With a package or a build from source, the same variable goes before the
+command: `RATURE_DETAILED_LOG=1 rature`.
+
 The files are in
 `~/.var/app/io.github.vertours.Rature/.local/state/rature/logs/` for the
 Flatpak, and in `~/.local/state/rature/logs/` otherwise. They stay on the

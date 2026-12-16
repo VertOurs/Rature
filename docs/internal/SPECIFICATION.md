@@ -2205,7 +2205,10 @@ démarrage, avant d'ouvrir les données, et à chaque changement, qui que ce
 soit qui change la clé. Activée, le journal détaillé démarre tout de
 suite et note d'où il part (version, dossier de données, ce que la mémoire
 contient, en nombres). Désactivée, il s'arrête tout de suite ; son fichier
-reste. Réactivé pendant la même session, il reprend dans le même fichier.
+reste. Réactivé pendant la même session, il reprend dans le même fichier,
+ou dans un nouveau si l'utilisateur a supprimé le fichier entre-temps.
+Après avoir rejoint un autre dossier (§3.17), le journal note le nouveau
+dossier de la même façon.
 
 **Variable d'environnement.** `RATURE_DETAILED_LOG` à `1`, `true`, `yes`
 ou `on` (casse indifférente) démarre le journal détaillé dès le lancement,
@@ -2245,9 +2248,10 @@ sortie d'erreur, pas celui du fichier.
 sous aucune forme : des identifiants, des numéros et des nombres. Un test
 joue tous les gestes et vérifie qu'aucun texte n'atteint le journal.
 
-- en tête de chaque fichier : version de Rature, version du format de
-  données, version de Python, Flatpak ou non ; puis les versions de GTK
-  et de libadwaita
+- en tête de chaque fichier, fichier de suite compris : version de
+  Rature, version du format de données, version de Python, Flatpak ou
+  non. Puis, au démarrage du journal seulement : les versions de GTK et
+  de libadwaita
 - le dossier de données : son chemin, par défaut ou choisi, et, pour un
   chemin rendu par le portail (`/run/user/…/doc/…`), le chemin réel sur
   l'hôte quand le portail le donne (attribut
@@ -2273,7 +2277,9 @@ joue tous les gestes et vérifie qu'aucun texte n'atteint le journal.
   geste fait pendant l'attente du fichier, et la réponse donnée à chaque
   message bloquant, en anglais quelle que soit la langue de l'interface
 - **chaque erreur système avec sa cause** : nom et numéro de l'`errno`,
-  et son texte (`EACCES (13): Permission denied`)
+  et son texte (`EACCES (13): Permission denied`), y compris pour un geste
+  dont l'écriture échoue ailleurs que sur le fichier lui-même (dossier
+  impossible à créer, archive)
 
 **Même désactivé**, toute ligne du journal habituel qui rapporte une
 erreur système donne désormais cette cause, à commencer par `cannot reach
