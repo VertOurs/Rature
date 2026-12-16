@@ -861,6 +861,51 @@ mêmes données, sans perte.
 
 ---
 
+## Améliorations issues de l'usage (16 décembre 2026)
+
+Hors des chantiers numérotés : cinq améliorations issues de l'usage
+quotidien sur plusieurs PC, cadrées par VertOurs le 16 décembre 2026 et
+faites en session autonome (`docs/internal/MODE-AUTONOME.md`). Deux
+branches, deux PR brouillon, parce que le format de données ne bouge que
+pour quatre d'entre elles.
+
+Sans changement de format, branche `feat/detailed-session-log` :
+
+- [ ] U5. Journal détaillé par session : fenêtre Preferences, interrupteur
+      `Detailed Log`, variable `RATURE_DETAILED_LOG`, un fichier par
+      session sans aucun texte de tâche (`SPECIFICATION.md` §3.18)
+
+Format de données version 6 (ADR 0012), branche
+`feat/schedule-and-pause` :
+
+- [ ] U1. Programmer un item de la réserve : à sa date, il entre de
+      lui-même dans la journée (`SPECIFICATION.md` §2.5, §3.3)
+- [ ] U2. Récurrente mensuelle, « tous les mois, le N » (§2.5, §3.4)
+- [ ] U3. Sauter une récurrente pour le lendemain, depuis Demain (§2.5,
+      §3.16)
+- [ ] U4. Mettre une récurrente en pause, sans date de fin (§2.5, §3.4)
+
+**Ordre de sortie.** U5 peut sortir seule. U1 à U4 ne sortent qu'avec un
+APK du compagnon Android reconstruit avec le nouveau `core` (fusion de
+`main` dans `feat/android-companion`), installé le même jour que la mise
+à jour de tous les PC : une version antérieure, compagnon compris, refuse
+d'écrire un fichier en version 6.
+
+**Critère de fin** : checklist à l'écran de chaque PR déroulée par
+VertOurs sur un dossier de test, puis une semaine d'usage réel sur tous
+les appareils sans perte.
+
+**Pour plus tard**, relevé au même cadrage, à ne pas traiter dans ces
+deux branches. Trois entrées pour le compagnon Android (chantier 11,
+branche `feat/android-companion`) :
+
+- l'aspect du compagnon Android
+- ses boutons flèches
+- sa vue Demain (hors périmètre du chantier 11 à ce jour : la rouvrir
+  demande une décision)
+
+---
+
 ## Outil d'appoint : script d'installation de Filen
 
 Hors des chantiers numérotés : un outil facultatif, rangé dans
@@ -925,15 +970,6 @@ Noté ici pour ne pas y penser pendant les chantiers.
   candidate, hors v3 (30 octobre 2026). Si le besoin ressurgit,
   attention : un suivi de régularité frôle la série de jours consécutifs que `SPECIFICATION.md`
   §2.3 interdit explicitement.
-- **Mettre une récurrente en pause sans la supprimer.** Candidate,
-  relevée le 12 octobre 2026 : pendant les vacances scolaires, une
-  activité s'arrête puis reprend. Aujourd'hui il faut la supprimer puis
-  la recréer, ou décocher tous ses jours, ce que `SPECIFICATION.md`
-  §2.7.2 interdit ; le besoin rejoint le motif de ce cas tranché (une
-  désactivation ne doit jamais passer par une liste de jours vide). Non
-  retenue au cadrage de la priorité (7.2), ni en v3 (30 octobre 2026) ;
-  demanderait sa propre migration de format (5 → 6 depuis la fusion).
-  Rien de codé.
 - **Version mobile complète de l'application.** Écartée le 24 août 2026,
   confirmé le 30 octobre 2026 : le chantier 11 n'ouvre qu'un compagnon
   limité aux vues Jour et Réserve, sur le même `core`. Le coût d'une
@@ -966,3 +1002,9 @@ chantier 9.
 
 Sortie le 1er décembre 2026 : « Passage du jour déterministe » entre au
 chantier 10, avec la fusion (ADR 0010).
+
+Sortie le 16 décembre 2026 : « Mettre une récurrente en pause sans la
+supprimer », relevée le 12 octobre 2026, devient U4 des améliorations
+issues de l'usage (ADR 0012). « Agenda à la semaine ou au mois » reste
+écartée : un item de réserve programmé (U1) n'est pas une tâche datée, il
+n'est jamais montré en retard.
