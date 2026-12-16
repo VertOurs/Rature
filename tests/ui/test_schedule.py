@@ -6,12 +6,13 @@ The row's date and menu, the calendar dialog, and the read-only rows of
 the Tomorrow view (§3.16). The clock of the tests is 24 August 2026.
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 from gi.repository import GLib
 from ui_helpers import process_events, type_into
 
+from rature.core import storage
 from rature.core.app import App
 from rature.ui import list_helpers
 from rature.ui.reserve_row import ReserveRow
@@ -46,6 +47,13 @@ def _pick(dialog: ScheduleDialog, day: date) -> None:
     moment = GLib.DateTime.new_local(day.year, day.month, day.day, 0, 0, 0)
     (getattr(dialog.calendar, "set_date", None) or dialog.calendar.select_day)(moment)
     process_events()
+
+
+def _closes(dialog: ScheduleDialog, monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Spy on close: broadway has no frame clock to finish the animation."""
+    closed: list[bool] = []
+    monkeypatch.setattr(dialog, "close", lambda: closed.append(True))
+    return closed
 
 
 def _tomorrow_texts(window: RatureWindow) -> list[str]:
@@ -109,15 +117,17 @@ def test_a_month_or_year_changed_from_the_header_is_checked_too(
 
 
 def test_scheduling_dates_the_item_and_shows_the_date_on_its_row(
-    window: RatureWindow, app: App
+    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _add(window, "sort the photos", "call the dentist")
     dialog = _open_dialog(window, _rows(window)[1])
+    closed = _closes(dialog, monkeypatch)
     _pick(dialog, LATER)
 
     dialog.schedule_button.emit("clicked")
     process_events()
 
+    assert closed == [True]
     assert app.session.reserve[1].scheduled == LATER
     # The reserve keeps its order: a date sorts nothing.
     assert [row.item.text for row in _rows(window)] == [
@@ -130,14 +140,18 @@ def test_scheduling_dates_the_item_and_shows_the_date_on_its_row(
     assert _rows(window)[0].date_label.get_label() == ""
 
 
-def test_cancel_changes_nothing(window: RatureWindow, app: App) -> None:
+def test_cancel_closes_and_changes_nothing(
+    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _add(window, "call the dentist")
     dialog = _open_dialog(window, _rows(window)[0])
+    closed = _closes(dialog, monkeypatch)
     _pick(dialog, LATER)
 
     dialog.cancel_button.emit("clicked")
     process_events()
 
+    assert closed == [True]
     assert app.session.reserve[0].scheduled is None
     assert _rows(window)[0].date_label.get_label() == ""
 
@@ -179,6 +193,100 @@ def test_remove_date_takes_the_date_off_without_asking(
     assert row.schedule_button.get_label() == "Schedule…"
 
 
+def test_a_failed_write_keeps_the_dialog_open_behind_the_banner(
+    window: RatureWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _add(window, "call the dentist")
+    dialog = _open_dialog(window, _rows(window)[0])
+    closed = _closes(dialog, monkeypatch)
+    _pick(dialog, LATER)
+
+    def refuse(*_args: object, **_kwargs: object) -> str:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(storage, "save", refuse)
+    dialog.schedule_button.emit("clicked")
+    process_events()
+
+    assert closed == []
+    assert window.day_view.banner.get_revealed()
+    assert window.day_view.banner.get_title() == "Changes could not be saved to disk."
+
+
+def test_a_date_already_reached_opens_the_dialog_on_the_first_day(
+    window: RatureWindow, app: App
+) -> None:
+    # An item that came through a merge after its date (§2.5): set here
+    # straight on the model, since no gesture can date an item in the past.
+    _add(window, "call the dentist")
+    app.session.reserve[0].scheduled = TODAY
+    window.reserve_view.refresh()
+    row = _rows(window)[0]
+    assert row.schedule_button.get_label() == "Change date…"
+
+    dialog = _open_dialog(window, row)
+
+    assert dialog.selected_day() == TOMORROW
+    assert dialog.schedule_button.get_sensitive()
+
+
+def test_a_day_that_rolled_over_under_the_dialog_is_checked_at_the_click(
+    window: RatureWindow,
+    app: App,
+    now: list[datetime],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _add(window, "call the dentist")
+    dialog = _open_dialog(window, _rows(window)[0])
+    closed = _closes(dialog, monkeypatch)
+    assert dialog.selected_day() == TOMORROW
+
+    # The next day starts while the dialog is open: its selection is now
+    # the reference date, which core refuses.
+    now[0] += timedelta(days=1)
+    dialog.schedule_button.emit("clicked")
+    process_events()
+
+    assert closed == []
+    assert not dialog.schedule_button.get_sensitive()
+    assert app.session.reserve[0].scheduled is None
+
+
+def test_scheduling_is_allowed_on_a_frozen_day(window: RatureWindow, app: App) -> None:
+    _add(window, "call the dentist")
+    app.lock()
+    window.reserve_view.refresh()
+    dialog = _open_dialog(window, _rows(window)[0])
+
+    dialog.schedule_button.emit("clicked")
+    process_events()
+
+    assert app.session.reserve[0].scheduled == TOMORROW
+    _rows(window)[0].remove_date_button.emit("clicked")
+    process_events()
+    assert app.session.reserve[0].scheduled is None
+
+
+def test_renaming_a_dated_item_hides_the_date_with_the_text(
+    window: RatureWindow, app: App
+) -> None:
+    _add(window, "call the dentist")
+    app.schedule_reserve(app.session.reserve[0].id, LATER)
+    window.reserve_view.refresh()
+    row = _rows(window)[0]
+    assert row.date_label.get_visible()
+
+    row.rename_button.emit("clicked")
+    process_events()
+
+    # The entry takes the whole width, as on a row without a date.
+    assert not row.text_label.get_visible()
+    assert not row.date_label.get_visible()
+    type_into(row.rename_entry, "call the dentist at nine")
+    assert app.session.reserve[0].text == "call the dentist at nine"
+    assert app.session.reserve[0].scheduled == LATER
+
+
 def test_a_date_in_another_year_shows_its_year(window: RatureWindow, app: App) -> None:
     _add(window, "renew the passport")
     app.schedule_reserve(app.session.reserve[0].id, date(2027, 1, 5))
@@ -204,15 +312,17 @@ def test_a_dated_item_can_still_be_sent_to_the_day(
 def test_tomorrow_lists_the_items_scheduled_for_tomorrow_read_only(
     window: RatureWindow, app: App
 ) -> None:
-    _add(window, "sort the photos", "call the dentist", "book the train")
+    _add(window, "sort the photos", "call the dentist", "book the train", "x")
     reserve = app.session.reserve
+    # Scheduled in another order than the reserve's.
+    app.schedule_reserve(reserve[3].id, TOMORROW)
     app.schedule_reserve(reserve[1].id, TOMORROW)
     app.schedule_reserve(reserve[2].id, LATER)
     app.add_recurring("water the plants", [TOMORROW.weekday()])
     window.tomorrow_view.refresh()
 
     # After the recurring tasks, in reserve order; the later date is absent.
-    assert _tomorrow_texts(window) == ["water the plants", "call the dentist"]
+    assert _tomorrow_texts(window) == ["water the plants", "call the dentist", "x"]
     assert window.tomorrow_view.stack.get_visible_child_name() == "tasks"
     row = list(list_helpers.rows(window.tomorrow_view.recurring_list))[1]
     assert isinstance(row, TomorrowRecurringRow)

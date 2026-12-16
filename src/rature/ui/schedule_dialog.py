@@ -26,9 +26,14 @@ class ScheduleDialog(Adw.Dialog):
     One dialog for a first date and for a change of date. It computes no
     date of its own: the first day that can be chosen comes from core, and
     Schedule is insensitive on any earlier day, so core's refusal never
-    shows as an error (SPECIFICATION.md §3.3). ``schedule`` runs the
-    gesture and says whether it was written; a failed write keeps the
-    dialog open, like the recurring form.
+    shows as an error (SPECIFICATION.md §3.3). ``first_day`` is asked
+    again at each check: the day may roll over while the dialog is open.
+
+    ``schedule`` runs the gesture and says whether it was written. A
+    failed write keeps the dialog open, like the recurring form; the date
+    is then set in memory all the same (App never undoes a change it could
+    not write), and Cancel does not take it back. An item gone meanwhile
+    is a refused command, logged by the window: the dialog stays open.
     """
 
     __gtype_name__ = "RatureScheduleDialog"
@@ -40,7 +45,7 @@ class ScheduleDialog(Adw.Dialog):
     def __init__(
         self,
         *,
-        first_day: date,
+        first_day: Callable[[], date],
         selected: date | None,
         schedule: Callable[[date], bool],
         **kwargs,
@@ -49,10 +54,10 @@ class ScheduleDialog(Adw.Dialog):
         self._first_day = first_day
         self._schedule = schedule
 
-        # A date already reached cannot be kept: open on the first day.
-        shown = (
-            selected if selected is not None and selected >= first_day else first_day
-        )
+        # A date already reached cannot be kept (an item that came through
+        # a merge after its date, §2.5): open on the first day instead.
+        earliest = first_day()
+        shown = selected if selected is not None and selected >= earliest else earliest
         moment = GLib.DateTime.new_local(shown.year, shown.month, shown.day, 0, 0, 0)
         # set_date since GTK 4.20, which deprecates select_day.
         (getattr(self.calendar, "set_date", None) or self.calendar.select_day)(moment)
@@ -75,9 +80,12 @@ class ScheduleDialog(Adw.Dialog):
         moment = self.calendar.get_date()
         return date(moment.get_year(), moment.get_month(), moment.get_day_of_month())
 
-    def _validate(self) -> None:
-        self.schedule_button.set_sensitive(self.selected_day() >= self._first_day)
+    def _validate(self) -> bool:
+        valid = self.selected_day() >= self._first_day()
+        self.schedule_button.set_sensitive(valid)
+        return valid
 
     def _on_schedule_clicked(self, _button: Gtk.Button) -> None:
-        if self._schedule(self.selected_day()):
+        # Checked again: the day rolled over since the last selection.
+        if self._validate() and self._schedule(self.selected_day()):
             self.close()

@@ -14,12 +14,16 @@
         <property name="margin-bottom">8</property>
         <!-- SPECIFICATION.md §3.3: the date follows the text, "call the
              dentist · Dec 23", so the text gives up its expansion to the
-             date label, empty and still expanding on an item without one. -->
+             date label, empty and still expanding on an item without one.
+             natural-wrap-mode none: without hexpand, a wrapping label
+             would otherwise ask for the narrowest width that fits the
+             row's height, and wrap a short text. -->
         <child>
           <object class="GtkLabel" id="text_label">
             <property name="xalign">0</property>
             <property name="wrap">True</property>
             <property name="wrap-mode">word-char</property>
+            <property name="natural-wrap-mode">none</property>
           </object>
         </child>
         <child>
@@ -32,6 +36,9 @@
           <object class="GtkLabel" id="date_label">
             <property name="xalign">0</property>
             <property name="hexpand">True</property>
+            <!-- Hidden with the text during a rename, so the entry takes
+                 the whole width, as before the date existed. -->
+            <property name="visible" bind-source="text_label" bind-property="visible" bind-flags="sync-create"/>
             <style>
               <class name="dim-label"/>
               <class name="numeric"/>

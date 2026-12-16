@@ -137,7 +137,7 @@ class ReserveRow(EditableRow):
             return run_action(lambda: app.schedule_reserve(item_id, day))
 
         ScheduleDialog(
-            first_day=app.first_schedulable_day(),
+            first_day=app.first_schedulable_day,
             selected=self.item.scheduled,
             schedule=schedule,
         ).present(self.get_root())

@@ -31,7 +31,6 @@ class TomorrowRecurringRow(Gtk.ListBoxRow):
 
     def __init__(self, item: RecurringItem | ReserveItem, **kwargs) -> None:
         super().__init__(**kwargs)
-        self.item = item
         # Neither drawn nor focusable, but keeps its width.
         self.spacer.set_child_visible(False)
         self.text_label.set_label(item.text)
