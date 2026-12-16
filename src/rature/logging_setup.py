@@ -96,9 +96,8 @@ class _SessionLogHandler(logging.Handler):
         self._clock = clock
         # Started by RATURE_DETAILED_LOG: the preference cannot stop it.
         self.kept_for_the_run = False
-        self._size = 0
         _make_private_dir(directory)
-        self.path, self._file = self._open_next()
+        self.path, self._file, self._size = self._open_next(b"")
 
     @property
     def running(self) -> bool:
@@ -108,9 +107,16 @@ class _SessionLogHandler(logging.Handler):
         self.setLevel(_SILENT)
 
     def resume(self) -> None:
+        """Take lines again, in a new file if the user removed this one.
+
+        Raises OSError when that new file cannot be created.
+        """
+        if os.fstat(self._file).st_nlink == 0:
+            self._move_on(b"")
         self.setLevel(logging.DEBUG)
 
-    def _open_next(self) -> tuple[Path, int]:
+    def _open_next(self, opening: bytes) -> tuple[Path, int, int]:
+        """A new file, its descriptor and the size of what it opens on."""
         stamp = self._clock().strftime("%Y%m%d-%H%M%S")
         path = self._directory / f"rature-{stamp}.log"
         suffix = 2
@@ -125,20 +131,27 @@ class _SessionLogHandler(logging.Handler):
             except FileExistsError:
                 path = self._directory / f"rature-{stamp}-{suffix}.log"
                 suffix += 1
-        self._size = os.write(descriptor, self._preamble)
-        _prune(self._directory)
-        return path, descriptor
+        try:
+            size = os.write(descriptor, self._preamble + opening)
+            _prune(self._directory, keep=path)
+        except BaseException:
+            os.close(descriptor)
+            raise
+        return path, descriptor, size
+
+    def _move_on(self, opening: bytes) -> None:
+        # The new file first: if it cannot be opened, this one stays the
+        # handler's own. Closed first, its descriptor's number would go to
+        # whatever the process opens next, and be closed under it later.
+        path, descriptor, size = self._open_next(opening)
+        os.close(self._file)
+        self.path, self._file, self._size = path, descriptor, size
 
     def emit(self, record: logging.LogRecord) -> None:
         try:
             line = (self.format(record) + "\n").encode("utf-8", "backslashreplace")
             if self._size + len(line) > SESSION_LOG_MAX_BYTES:
-                previous = self.path.name
-                os.close(self._file)
-                self.path, self._file = self._open_next()
-                self._size += os.write(
-                    self._file, f"continued from {previous}\n".encode()
-                )
+                self._move_on(f"continued from {self.path.name}\n".encode())
             self._size += os.write(self._file, line)
         except Exception:
             # A log that cannot be written stops, Rature goes on: one
@@ -153,19 +166,25 @@ class _SessionLogHandler(logging.Handler):
         super().close()
 
 
-def _prune(directory: Path) -> None:
+def _prune(directory: Path, *, keep: Path) -> None:
     """Remove the oldest detailed logs of ``directory`` beyond SESSION_LOGS_KEPT.
 
-    Exact names only, and never through a symbolic link. A file that
-    cannot be removed is left: the next session tries again.
+    ``keep``, the file just opened, counts among those kept and is never
+    removed, even when a clock set back makes its name the oldest. Exact
+    names only, and never through a symbolic link. A file that cannot be
+    removed is left: the next session tries again.
     """
     logs: list[tuple[tuple[str, int], str]] = []
     with os.scandir(directory) as entries:
         for entry in entries:
             name = _SESSION_LOG_NAME.fullmatch(entry.name)
-            if name is not None and entry.is_file(follow_symlinks=False):
+            if (
+                name is not None
+                and entry.name != keep.name
+                and entry.is_file(follow_symlinks=False)
+            ):
                 logs.append(((name[1], int(name[2] or 1)), entry.path))
-    for _order, path in sorted(logs)[:-SESSION_LOGS_KEPT]:
+    for _order, path in sorted(logs)[: -(SESSION_LOGS_KEPT - 1)]:
         with contextlib.suppress(OSError):
             os.unlink(path)
 
@@ -197,7 +216,7 @@ def start_session_log(
     Returns its file, or None when the folder or the file cannot be
     created: a warning says why on stderr, and Rature goes on without it.
     Switched off then on again in the same session, the log goes on in the
-    same file.
+    same file, or in a new one if the user removed it meanwhile.
     """
     logger = logging.getLogger(LOGGER_NAME)
     handler = _session_handler()
@@ -219,7 +238,16 @@ def start_session_log(
         logger.addHandler(handler)
     elif handler.running:
         return handler.path
-    handler.resume()
+    else:
+        try:
+            handler.resume()
+        except OSError as error:
+            logger.warning(
+                "could not start the detailed log again in %s: %s",
+                handler.path.parent,
+                cause(error),
+            )
+            return None
     _follow_the_handlers(logger)
     logger.info("detailed log started: %s", handler.path)
     return handler.path

@@ -11,6 +11,7 @@ import errno
 import io
 import logging
 import os
+import re
 import stat
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -151,6 +152,8 @@ def test_each_line_carries_its_time_with_the_utc_offset(tmp_path: Path) -> None:
     line = path.read_text().splitlines()[-1]
     moment, level, logger, message = line.split(maxsplit=3)
     assert datetime.fromisoformat(moment).tzinfo is not None
+    # To the millisecond, with the offset: 2026-08-24T10:00:00.123+02:00.
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d\d:\d\d", moment)
     assert (level, logger, message) == ("DEBUG", "rature.somewhere:", "a detail")
 
 
@@ -356,3 +359,119 @@ def test_the_state_folder_stays_private_when_the_log_creates_it(
     # create it with the default mode before the copy does.
     configure(environ={DETAILED_ENV_VAR: "1"}, stream=io.StringIO())
     assert stat.S_IMODE(state_dir.stat().st_mode) == 0o700
+
+
+def test_a_clock_set_back_never_removes_the_file_just_opened(tmp_path: Path) -> None:
+    for day in range(1, 11):
+        (tmp_path / f"rature-202609{day:02d}-100000.log").write_text("later\n")
+
+    path = _start(tmp_path)  # 24 August: the oldest name of all
+    logging.getLogger("rature.somewhere").debug("a detail")
+
+    assert path.exists()
+    assert "a detail" in path.read_text()
+    assert len(list(tmp_path.iterdir())) == SESSION_LOGS_KEPT
+    assert not (tmp_path / "rature-20260901-100000.log").exists()
+
+
+def test_a_handover_that_fails_keeps_the_file_it_has(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(logging_setup, "SESSION_LOG_MAX_BYTES", 300)
+    path = _start(tmp_path)
+    logger = logging.getLogger("rature.somewhere")
+    closed: list[int] = []
+    real_close, real_open = os.close, os.open
+
+    def refuse(*_args: object, **_kwargs: object) -> int:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def close(descriptor: int) -> None:
+        closed.append(descriptor)
+        real_close(descriptor)
+
+    monkeypatch.setattr(os, "close", close)
+    monkeypatch.setattr(os, "open", refuse)
+    for number in range(6):
+        logger.debug("line %d %s", number, "x" * 60)
+
+    # The descriptor of the file it still holds was never closed: its
+    # number would go to whatever the process opens next.
+    assert closed == []
+    assert capsys.readouterr().err.count("--- Logging error ---") == 1
+
+    # Switched on again once there is room: the same session goes on.
+    monkeypatch.setattr(os, "open", real_open)
+    again = _start(tmp_path, _START + timedelta(minutes=5))
+    logger.debug("after")
+    assert again is not None
+    assert "after" in "".join(p.read_text() for p in tmp_path.iterdir())
+    assert path.exists()
+
+
+def test_a_new_file_that_cannot_be_written_is_not_left_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stream = io.StringIO()
+    configure(environ={}, stream=stream)
+    opened: list[int] = []
+    closed: list[int] = []
+    real_open, real_close = os.open, os.close
+
+    def note_open(*args: object, **kwargs: object) -> int:
+        descriptor = real_open(*args, **kwargs)
+        opened.append(descriptor)
+        return descriptor
+
+    def note_close(descriptor: int) -> None:
+        closed.append(descriptor)
+        real_close(descriptor)
+
+    def full(_descriptor: int, _data: bytes) -> int:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(os, "open", note_open)
+    monkeypatch.setattr(os, "close", note_close)
+    monkeypatch.setattr(os, "write", full)
+
+    assert _start(tmp_path) is None
+
+    assert opened and closed == opened
+    assert "ENOSPC (28): No space left on device" in stream.getvalue()
+
+
+def test_switched_on_again_after_its_file_was_removed_the_log_takes_a_new_one(
+    tmp_path: Path,
+) -> None:
+    first = _start(tmp_path)
+    stop_session_log()
+    first.unlink()
+
+    second = _start(tmp_path)
+    logging.getLogger("rature.somewhere").debug("a detail")
+
+    # A file on disk again, not lines sent to the one that was removed.
+    assert second.exists()
+    assert second.read_text().startswith("Rature 9.9.9, data format ")
+    assert "a detail" in second.read_text()
+
+
+def test_a_log_that_cannot_start_again_only_warns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stream = io.StringIO()
+    configure(environ={}, stream=stream)
+    first = _start(tmp_path)
+    stop_session_log()
+    first.unlink()
+
+    def refuse(*_args: object, **_kwargs: object) -> int:
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(os, "open", refuse)
+
+    assert _start(tmp_path, _START + timedelta(hours=1)) is None
+    assert "could not start the detailed log again" in stream.getvalue()
+    assert "EACCES (13): Permission denied" in stream.getvalue()
