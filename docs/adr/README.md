@@ -15,10 +15,10 @@ Some records refer to milestones: the numbered stages of the roadmap,
 | [0005](0005-deletion-log.md) | Deletion log | accepted | 2026-08-24 | Each day keeps a log of its deletions, archived with it and never shown: the Statistics window counts them, and undo restores a task exactly. |
 | [0006](0006-install-under-datadir.md) | Install the package under datadir | accepted | 2026-08-29 | The package lives under `<datadir>/rature/rature` and the launcher puts it on `sys.path`, so any prefix works. |
 | [0007](0007-text-inbox.md) | Text inbox | abandoned on 2026-09-28 | 2026-09-22 | Text files dropped into a chosen folder joined the reserve; withdrawn after a week of use, the gesture being heavier than dictation. |
-| [0008](0008-prepare-tomorrow.md) | Prepare tomorrow | accepted | 2026-10-12 | A Tomorrow view holds the next day's list, which enters the day at the rollover, after the recurring tasks. |
+| [0008](0008-prepare-tomorrow.md) | Prepare tomorrow | accepted, one rejected alternative reopened by 0012 | 2026-10-12 | A Tomorrow view holds the next day's list, which enters the day at the rollover, after the recurring tasks. |
 | [0009](0009-sync-through-a-chosen-folder.md) | Synchronisation through a chosen folder | accepted, partly superseded by 0010 | 2026-10-31 | The data folder, chosen through the portal, is shared by a tool that copies whole files; Rature reads the file again before every write. |
 | [0010](0010-merge-across-devices.md) | Merge the data across devices, like KeePass | accepted, supersedes part of 0009 | 2026-12-03 | Rature merges the file it reads again with what it holds, item by item: the most recent change wins, and removals leave a trace. |
-| [0012](0012-schedule-and-recurring-options.md) | Data format 6, scheduled reserve items and recurring options | accepted, extends 0010 | 2026-12-16 | A reserve item can carry the date it enters the day; a recurring template can be monthly, skip one date or be paused. Each field travels with its item in the merge. |
+| [0012](0012-schedule-and-recurring-options.md) | Data format 6, scheduled reserve items and recurring options | accepted, extends 0010 | 2026-12-16 | A reserve item can carry the date it enters the day; a recurring template can be monthly, skip one date or be paused. Each field travels with its item in the merge, which gains one rule: a task made from a scheduled item gives way to a later version of that item. |
 
 ADR 0011, the Android companion, lives on its own branch until it is
 merged.

@@ -178,7 +178,43 @@ porte le détail.
 
 ### Étape 2, branche B : documents (ADR du format 6, spec, ROADMAP)
 
-État : EN COURS (documents écrits ; relecture et CI à venir).
+État : FAITE, sous réserve de la CI du dernier push (documents seuls).
+
+**Commits** : `14894ad` (ADR 0012), `dee8299` (spec), `5744e6f` (ROADMAP),
+`1750b5d` (journal), puis la correction issue de la relecture.
+
+**Barrière**
+
+1. Contrôles : aucun code dans cette étape ; `pytest --cov
+   --ignore=tests/ui` inchangé (1370 réussis, 100 %).
+2. Documents : c'est l'étape.
+3. Relecture indépendante (sous-agent neuf, lecture seule, scénarios à
+   deux appareils rejoués sur le vrai `core`) : **un bloquant**, six « à
+   corriger », neuf détails. Tous traités dans les documents :
+   - bloquant : un item programmé ressuscitait quand un appareil passait
+     le jour sur des données périmées (réveil avant la livraison du
+     fichier), sans aucun geste concurrent, y compris un item rayé la
+     veille. La limite B3 d'origine (« un doublon pendant une journée »)
+     ne tenait pas. Tranché par une règle de fusion, voir B3 ci-dessous
+   - une trace de réserve datée d'un `modified` ancien est purgée à la
+     première écriture : le retour en réserve d'une tâche tirée d'un item
+     programmé date l'item strictement après la tâche, trace ou non
+   - la trace d'une récurrente retenue (B5) aurait donné une trace de
+     réserve parasite au passage suivant : le passage du jour reconnaît
+     ces traces et n'en dérive rien
+   - l'ADR 0012 dit désormais qu'il rouvre une alternative écartée par
+     l'ADR 0008 (items datés en réserve), addendum à l'ADR 0008
+   - « jamais en retard » nuancé (item daté arrivé par fusion après le
+     passage du jour) ; l'interrupteur `Paused` reprend l'état du modèle
+     en édition
+   - détails : renvoi vers §3.18 (qui n'existe que sur la branche A)
+     reformulé, critère de fin inventé retiré de la ROADMAP, §2.4 et
+     §2.7.7 mis à jour, invariants de `skipped` précisés, casse de phrase
+     pour les entrées de menu (`Change date…`, `Remove date`), limites
+     ajoutées (pause et dates de référence différentes, dédoublonnage du
+     point 3 face à un item programmé)
+4. CI : voir la PR #266.
+5. Journal poussé.
 
 **Ce qui est fait**
 
@@ -208,16 +244,22 @@ porte le détail.
   préparées. Retenu parce que Demain montre les items programmés dans son
   bloc du haut, au-dessus des tâches préparées : la vue garde l'ordre de
   la journée qu'elle annonce. Écarté : après les tâches préparées.
-- **B3. Date retirée pendant que l'autre appareil passe le jour.** Si un
-  appareil retire la date d'un item et qu'un autre, sans avoir reçu ce
-  retrait, passe le jour à cette date, l'item reste en réserve sans date
-  et la tâche tirée de l'ancienne version reste dans la journée, une
-  journée ; le passage suivant les réunit. Rien n'est perdu. C'est la
-  limite connue de l'ADR 0010 (modifié ici, déplacé là). Écarté pour
-  l'instant : une règle de fusion entre listes (une tâche tirée d'un item
-  s'efface devant une version plus récente de cet item), possible plus
-  tard. Dans le cas courant (le retrait arrive avant le passage du jour),
-  le retrait se propage comme un ajout.
+- **B3. Une règle de plus dans la fusion, entre deux listes.** Le cadrage
+  demande que les nouveaux champs suivent les règles de l'ADR 0010 ; la
+  relecture a montré qu'elles ne suffisent pas pour U1. Le passage du
+  jour d'un item programmé est le premier à sortir de lui-même quelque
+  chose de la réserve : un appareil qui passe le jour sur des données
+  périmées tire une tâche d'un item déjà traité ailleurs (rayé la veille,
+  supprimé, rendu, date retirée). Retenu : à la fusion, une tâche non
+  rayée tirée d'un item programmé par le passage vers cette journée
+  s'efface quand la réserve fusionnée contient son item dans une version
+  plus récente qu'elle, ou une trace plus récente de cet item. Une tâche
+  rayée ne s'efface jamais. Avec cette règle, une date retirée se propage
+  aussi bien qu'un ajout, ce que le cadrage exige. Écarté : accepter le
+  doublon d'une journée (premier choix, invalidé par la relecture), une
+  trace par item de réserve et par jour, le report des traces de jour en
+  jour. **C'est la décision la plus lourde de la branche : elle étend
+  l'ADR 0010.**
 - **B4. Les sauts sont une liste de dates**, pas une seule : deux
   appareils dont la date de référence diffère (autour de 04:00) sautent
   deux dates différentes. Le saut de la date D reste jusqu'au passage du

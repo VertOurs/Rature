@@ -1,10 +1,13 @@
 # ADR 0012: data format 6, scheduled reserve items and recurring options
 
 - **Date**: 2026-12-16
-- **Status**: accepted. Extends [ADR 0010](0010-merge-across-devices.md),
-  whose merge rules it applies unchanged to four new fields, and
-  [ADR 0008](0008-prepare-tomorrow.md) for the Tomorrow view. The number
-  0011 belongs to the Android companion, on its own branch
+- **Status**: accepted. Extends [ADR 0010](0010-merge-across-devices.md):
+  its rules apply unchanged to four new fields, and the merge gains one
+  rule, for a task made from a scheduled item. Reopens an alternative
+  [ADR 0008](0008-prepare-tomorrow.md) had rejected, "dated tasks in the
+  reserve, which would move over at the day rollover", on VertOurs's
+  decision of 16 December 2026, and extends its Tomorrow view. The
+  number 0011 belongs to the Android companion, on its own branch
 
 ## Context
 
@@ -25,10 +28,15 @@ All four change `data.json`. They share one format bump, 5 to 6, so that
 the devices move once.
 
 U1 touches something set very early: the method is "without planning"
-(`CLAUDE.md` §1), and a weekly or monthly agenda was set aside because
-dated tasks "show lateness by construction" (ADR 0008). The decision
-below keeps that line: a date on a reserve item is not a deadline and is
-never shown as late. It only says on which morning the item draws itself.
+(`CLAUDE.md` §1). ADR 0008 set a weekly or monthly calendar aside
+because dated tasks mean delays, which a calendar shows by construction,
+and rejected dated tasks in the reserve by name, as a calendar let in
+through the back door. VertOurs reopened that second point on
+16 December 2026, after two months of use with the Tomorrow view. The
+decision below keeps what the rejection protected: a date on a reserve
+item is not a deadline, no view lists the items by date, and nothing
+marks an item as late. The date only says on which morning the item
+draws itself.
 
 ## Decision
 
@@ -46,8 +54,11 @@ A reserve item gains `scheduled`, a plain date or `null`.
   back to the reserve at the next rollover, **without a date**. A date
   that passed while Rature was closed is not lost: the item enters the
   first day that opens after it.
-- Nothing ever shows an item as late. An item whose date has passed is in
-  the day, or back in the reserve with no date.
+- Nothing marks an item as late. An item whose date has passed is in the
+  day, or back in the reserve with no date. One exception lasts until
+  the next rollover: an item that reached this device through a merge,
+  after its rollover, with a date already reached. Its row shows that
+  date like any other, with nothing added.
 - The Tomorrow view lists, read-only, the items the next rollover would
   bring in if it happened tomorrow: those dated the day after the
   reference date or earlier.
@@ -108,6 +119,8 @@ A template gains `paused`, a boolean, with no end date.
 
 The unit of the merge is still the whole item (ADR 0010): each new field
 travels with its item, and the version modified most recently wins whole.
+`core` writes `skipped` sorted and without duplicates whatever it was
+given, so that two equal lists are the same data.
 No field is merged on its own. In particular the `skipped` lists of two
 versions are never united: a date removed by "Restore", a date taken off
 a reserve item and the end of a pause are changes like the others, dated
@@ -130,6 +143,10 @@ depends on the data and on the date it rolls to.
   item leaves a trace in the reserve dated by its own `modified`: the
   same version of the item, on the other device, goes; a version changed
   since stays.
+- Such a task that goes back to the reserve at the next rollover gives an
+  item dated strictly after it, by one microsecond at least, whether the
+  trace of its entry is still there or not: an item scheduled long ago
+  leaves a trace old enough to be purged at the next write.
 - A template due on the date that opens but paused, or skipping that
   date, is not injected, and leaves in the new day a trace of the task it
   would have made (the identifier derived from the date and the
@@ -141,26 +158,78 @@ depends on the data and on the date it rolls to.
   struck or changed in the day after the trace stays, as any item changed
   after its trace.
 - These traces name tasks of recurring origin, which become nothing in
-  the reserve: the next rollover derives no reserve trace from them.
+  the reserve. ADR 0010 reads any trace of the ending day whose task is
+  not in Tomorrow as a task born in the day, and derives a reserve trace
+  from it. The rollover therefore sets these apart: it derives nothing
+  from a trace whose identifier is the one a template still present
+  would give a task on the ending day. A template deleted in between
+  leaves one such reserve trace, on an identifier nobody creates, for its
+  30 days: without effect.
+
+### One new rule in the merge: a task gives way to its item
+
+The rollover of a scheduled item is the first one that takes something
+out of the reserve by itself. A device that rolls over on data it has
+not refreshed (it wakes before the sync tool has delivered the file,
+common according to ADR 0009) therefore makes a task from an item the
+other device has already handled: entered on the date and struck,
+entered and gone back to the reserve, deleted, drawn by hand, or
+relieved of its date. When the two devices rolled over to different
+dates the two tasks have different identifiers, and no rule of ADR 0010
+relates the second to what happened to the first.
+
+So the merge, once the lists are merged, applies one rule across two
+lists:
+
+- it concerns a task of the merged day that is not struck, has a reserve
+  source, and whose identifier is the one derived from the day's date
+  and that source: a task the rollover made from a scheduled item, and
+  no other;
+- that task gives way when the merged reserve holds the item of its
+  source in a version modified strictly after the task, or a trace of
+  that item strictly later than the task: the item has lived on since
+  the version the task was made from;
+- the task then leaves the day, with a trace of the day dated by that
+  later time, so that the archives agree too.
+
+The rule reads the merged data only: it is symmetric, and merging the
+result again changes nothing. A task struck in the day never gives way:
+it records something done, and a duplicate is better than a silent loss
+(rule 1). A task changed after the item (renamed, marked) stays as well,
+like any item changed after its trace.
+
+What the rule settles, each case replayed by a two-device test:
+
+- a date taken off, or changed, on one device while the other rolls over
+  with the older version: the task goes, the item stays as it was left.
+  A removal spreads as well as an addition;
+- a device that skipped the date and rolls over later, on data from
+  before it: its task goes when the other device struck or deleted the
+  first one, sent it back, or let it return to the reserve;
+- an item deleted from the reserve, or drawn by hand, before its date on
+  the other device.
 
 **Known limits**:
 
-- A date taken off a reserve item on one device, while another device,
-  which has not received the change, rolls over on that date: the item
-  stays in the reserve, without its date, and the task made from the
-  older version stays in the day. Both for one day: at the next rollover
-  the task returns into that same item, or removes it if it was struck.
-  This is the limit of ADR 0010 ("an item changed on one device while it
-  is moved on the other can end up in both places"), and its rule 1: a
-  duplicate rather than a silent loss. *To be validated by VertOurs*; the
-  option set aside is below.
-- Two devices that roll over to different dates give a scheduled task
-  different identifiers. The merge rolls the older version over to the
-  other's date first, where the task has already gone back into its
-  reserve item, so a single version remains.
+- Traces live 30 days (ADR 0010). A device that rolls over on data more
+  than 30 days old can bring back a scheduled item struck or deleted
+  elsewhere, as it can any item removed that long ago.
+- A task from a scheduled item struck on the late device, while the item
+  was changed later on the other: both stay, the struck task in the day
+  and the item in the reserve.
 - An item scheduled, on a device whose day is behind, for a date another
   device has already opened enters the day when the first device rolls
-  over, or at the other's next rollover.
+  over, or at the other's next rollover. Until then its row in the
+  reserve shows a date already reached.
+- A template paused on a device whose day is behind, after the task of
+  that day was struck on the other: the trace of the pause, later than
+  the strike, removes the struck task at the merge. It takes two devices
+  on different reference dates at the same moment, around 04:00 or in
+  two time zones.
+- The duplicate check of the rollover (`SPECIFICATION.md` §2.7.8) also
+  sees scheduled items: an unfinished task of the day whose text is that
+  of a scheduled item is dropped as its duplicate, and comes back on the
+  item's date.
 
 ### Format version 6
 
@@ -189,12 +258,20 @@ rebuilt with this one first.
 - **Merging `skipped` as a union of both versions.** A date removed by
   "Restore" would come back from the other device's older version. The
   whole item wins, as everywhere else.
+- **Accepting a duplicate for a day** when a device rolls over with an
+  older version of a scheduled item, as for an item "changed on one
+  device while it is moved on the other" (ADR 0010). First retained,
+  then set aside at the review of this ADR: a device that merely skipped
+  the date brought back an item struck the day before, with no
+  concurrent gesture at all, and deleting the duplicate removed the item
+  the user had kept.
 - **A removal trace for a date taken off an item.** The device that takes
   the date off no longer knows which day the other device may open with
-  the older version. Covering it would take a trace per reserve item and
-  per day, or a new cross-list rule in the merge (a task derived from an
-  item gives way to a more recent version of that item). The second is
-  possible later; the duplicate it avoids lasts a day and loses nothing.
+  the older version: it would take a trace per reserve item and per day.
+- **Handing the traces on from day to day**, as for the tasks prepared in
+  Tomorrow. A prepared task keeps its identifier when it enters the day;
+  a scheduled task's identifier depends on the date, and cannot be found
+  again from a trace.
 - **Purging a skip as soon as it is used.** The device that rolls over
   first would no longer hold the date the second needs to roll over the
   same way.
@@ -205,8 +282,10 @@ rebuilt with this one first.
 
 ## Consequences
 
-- `docs/internal/SPECIFICATION.md` §2.5, §2.7.2, §3.3, §3.4, §3.8 and
-  §3.16 follow this ADR
+- `docs/internal/SPECIFICATION.md` §2.4, §2.5, §2.7.2, §2.7.7, §2.9,
+  §3.3, §3.4, §3.8 and §3.16 follow this ADR
+- ADR 0008 gains an addendum: dated items in the reserve are no longer
+  rejected, a calendar still is
 - `core/` gains no dependency and still imports no GTK
 - The four features ship together, in a release coordinated with a
   rebuilt Android companion. The detailed session log (U5 of the same

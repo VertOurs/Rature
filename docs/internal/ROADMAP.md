@@ -873,7 +873,8 @@ Sans changement de format, branche `feat/detailed-session-log` :
 
 - [ ] U5. Journal détaillé par session : fenêtre Preferences, interrupteur
       `Detailed Log`, variable `RATURE_DETAILED_LOG`, un fichier par
-      session sans aucun texte de tâche (`SPECIFICATION.md` §3.18)
+      session sans aucun texte de tâche. Sa spécification, une section
+      3.18 nouvelle, arrive avec cette branche-là
 
 Format de données version 6 (ADR 0012), branche
 `feat/schedule-and-pause` :
@@ -890,10 +891,6 @@ APK du compagnon Android reconstruit avec le nouveau `core` (fusion de
 `main` dans `feat/android-companion`), installé le même jour que la mise
 à jour de tous les PC : une version antérieure, compagnon compris, refuse
 d'écrire un fichier en version 6.
-
-**Critère de fin** : checklist à l'écran de chaque PR déroulée par
-VertOurs sur un dossier de test, puis une semaine d'usage réel sur tous
-les appareils sans perte.
 
 **Pour plus tard**, relevé au même cadrage, à ne pas traiter dans ces
 deux branches. Trois entrées pour le compagnon Android (chantier 11,
@@ -1006,5 +1003,7 @@ chantier 10, avec la fusion (ADR 0010).
 Sortie le 16 décembre 2026 : « Mettre une récurrente en pause sans la
 supprimer », relevée le 12 octobre 2026, devient U4 des améliorations
 issues de l'usage (ADR 0012). « Agenda à la semaine ou au mois » reste
-écartée : un item de réserve programmé (U1) n'est pas une tâche datée, il
-n'est jamais montré en retard.
+écartée. U1 rouvre en revanche, sur décision de VertOurs du 16 décembre
+2026, les « tâches datées dans la réserve » que l'ADR 0008 écartait : un
+item de réserve peut porter la date de son entrée dans la journée, sans
+vue par date et sans rien qui le signale en retard.
