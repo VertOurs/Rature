@@ -1430,7 +1430,10 @@ ADR 0012).
 - **`Schedule…` et `Change date…`** ouvrent le même `AdwDialog` : un
   calendrier (`GtkCalendar`), `Cancel` et `Schedule` dans l'en-tête, comme
   le formulaire des récurrentes (§3.4). Il s'ouvre sur la date de l'item,
-  ou sur le lendemain de la date de référence. **`Schedule` est
+  ou sur le lendemain de la date de référence ; sur ce lendemain aussi
+  quand la date de l'item est déjà atteinte (item arrivé par la fusion
+  après le passage du jour, §2.5). La date se masque avec le texte
+  pendant un renommage en place. **`Schedule` est
   insensible sur la date de référence ou une date passée** : le refus de
   `core` se traduit par un bouton inactif, jamais par une erreur. Le
   premier jour possible vient de `core`, l'interface ne calcule aucune

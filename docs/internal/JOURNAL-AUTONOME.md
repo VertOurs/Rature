@@ -436,7 +436,35 @@ B3, tous corrigés, plus aucun échec ensuite :
 
 ### Étape 4 : interface de U1
 
-État : EN COURS (code et tests écrits ; relecture et CI à venir).
+État : FAITE, sous réserve de la CI du dernier push (voir « Barrière »).
+
+**Commits** : `2920abc`, `4bb9b9e`, puis les corrections de la relecture.
+
+**Barrière**
+
+1. Contrôles : `ruff`, `mypy`, `pytest --cov --ignore=tests/ui` (100 %)
+   verts ; `tests/ui` hors SDK verts.
+2. Documents : spec §3.3 précisée, `docs/ARCHITECTURE.md`.
+3. Relecture indépendante (mutations et mesures de mise en page) : aucun
+   bloquant, cinq « à corriger », sept détails. Traités :
+   - A1 : sans `hexpand`, le texte d'une ligne de réserve s'enroulait trop
+     tôt (mesuré). `natural-wrap-mode` à `none` sur le libellé
+   - A2 : le champ de renommage perdait un tiers de sa largeur. La date
+     se masque avec le texte pendant le renommage
+   - A3, A4, A5 : tests ajoutés (le dialogue se ferme, reste ouvert sur un
+     échec d'écriture, s'ouvre sur le premier jour possible quand la date
+     est déjà atteinte, ce que la spec dit désormais)
+   - D1 : le premier jour possible est redemandé à chaque vérification et
+     au clic (passage du jour pendant que le dialogue est ouvert)
+   - D2, D4, D7 : attribut mort retiré, ordre de la réserve vérifié dans
+     Demain, test sur une journée figée
+   Laissés : D3 (le test des flèches du calendrier vérifie le câblage des
+   signaux, pas un vrai clic), D5 (`dim-label` est déprécié depuis
+   libadwaita 1.7 au profit de `dimmed`, comme dans deux fichiers
+   existants : noté dans les idées).
+4. CI : sur `4bb9b9e`, six jobs verts ; `ui` en échec sur la panne du
+   runner à l'installation du SDK, relancé une fois (résultat dans la PR).
+5. Journal poussé.
 
 **Ce qui est fait**
 
@@ -489,6 +517,9 @@ de la date dans les six langues.
   modifie. Changerait l'ADR 0010, donc hors périmètre (décision C1).
 - Une entrée `Pause` / `Resume` dans le menu de ligne des récurrentes, en
   plus de l'interrupteur du formulaire (décision B7).
+- Remplacer la classe de style `dim-label`, dépréciée depuis libadwaita
+  1.7, par `dimmed` dans tous les `.ui` (trois fichiers) : possible dès
+  que la plus ancienne cible est en 1.7 ou plus.
 
 ## 5. Fin de session
 
