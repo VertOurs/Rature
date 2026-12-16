@@ -18,3 +18,7 @@ Some records refer to milestones: the numbered stages of the roadmap,
 | [0008](0008-prepare-tomorrow.md) | Prepare tomorrow | accepted | 2026-10-12 | A Tomorrow view holds the next day's list, which enters the day at the rollover, after the recurring tasks. |
 | [0009](0009-sync-through-a-chosen-folder.md) | Synchronisation through a chosen folder | accepted, partly superseded by 0010 | 2026-10-31 | The data folder, chosen through the portal, is shared by a tool that copies whole files; Rature reads the file again before every write. |
 | [0010](0010-merge-across-devices.md) | Merge the data across devices, like KeePass | accepted, supersedes part of 0009 | 2026-12-03 | Rature merges the file it reads again with what it holds, item by item: the most recent change wins, and removals leave a trace. |
+| [0012](0012-schedule-and-recurring-options.md) | Data format 6, scheduled reserve items and recurring options | accepted, extends 0010 | 2026-12-16 | A reserve item can carry the date it enters the day; a recurring template can be monthly, skip one date or be paused. Each field travels with its item in the merge. |
+
+ADR 0011, the Android companion, lives on its own branch until it is
+merged.
