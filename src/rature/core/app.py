@@ -170,6 +170,11 @@ def _default_clock() -> datetime:
     return datetime.now().astimezone()
 
 
+def _short(fingerprint: str | None) -> str:
+    # Enough to tell two versions of the file apart in a log line.
+    return fingerprint[:12] if fingerprint is not None else "none"
+
+
 def _same_folder(folder: Path, current: Path) -> bool:
     # By identity, not by text: the portal hands out its own path to a
     # folder (/run/user/…/doc/…). A current folder out of reach is not the
@@ -188,10 +193,14 @@ def _examine(folder: Path, current: Path) -> storage.FolderContents:
     except FutureVersionError as error:
         raise JoinRefusedError(folder, JoinRefusal.NEWER_VERSION) from error
     except OSError as error:
-        _logger.warning("cannot examine the folder %s", folder)
+        _logger.warning(
+            "cannot examine the folder %s: %s", folder, storage.cause(error)
+        )
         raise JoinRefusedError(folder, JoinRefusal.UNREACHABLE) from error
     except (ValueError, KeyError, TypeError) as error:
-        _logger.warning("the data file of %s cannot be read", folder)
+        _logger.warning(
+            "the data file of %s cannot be read (%s)", folder, type(error).__name__
+        )
         raise JoinRefusedError(folder, JoinRefusal.UNREADABLE) from error
 
 
@@ -241,7 +250,11 @@ def _parse(content: bytes, data_dir: Path) -> Store:
         return storage.parse_main(content, data_dir=data_dir)
     except (ValueError, KeyError, TypeError) as error:
         path = storage.main_file_path(data_dir=data_dir)
-        _logger.warning("the data file cannot be read: %s", path)
+        # The kind of error, never its message: it can quote the file, and
+        # the file holds the texts (SPECIFICATION.md §3.18).
+        _logger.warning(
+            "the data file cannot be read: %s (%s)", path, type(error).__name__
+        )
         raise DataFileUnreadableError(path) from error
 
 
@@ -271,8 +284,19 @@ def _check_reachable(data_dir: Path) -> None:
     try:
         os.stat(data_dir)
     except OSError as error:
-        _logger.warning("cannot reach the data folder %s", data_dir)
+        _logger.warning(
+            "cannot reach the data folder %s: %s", data_dir, storage.cause(error)
+        )
         raise DataFolderUnreachableError(data_dir) from error
+
+
+def _made(result: object) -> str:
+    """What a gesture created, for the log: an identifier, never a text."""
+    if isinstance(result, Task):
+        return f": task {result.id}, number {result.num}"
+    if isinstance(result, (PreparedTask, ReserveItem, RecurringItem)):
+        return f": item {result.id}"
+    return ""
 
 
 class _Patience:
@@ -385,6 +409,7 @@ class App:
         else:
             app = cls._empty(resolved_dir, clock, StartupOutcome.FIRST_LAUNCH)
         app.ensure_day()
+        app.log_context()
         return app
 
     @classmethod
@@ -419,6 +444,7 @@ class App:
             # No copy to merge, or one that adds nothing: the merge wrote
             # nothing, and the empty day still has to reach the disk.
             app._save_confirmed()
+        app.log_context()
         return app
 
     def save_device_data(self) -> None:
@@ -449,8 +475,45 @@ class App:
         # set, for the banner of §3.6 situation 3.
         try:
             self._save()
-        except OSError:
-            _logger.warning("could not write the data in %s", self.data_dir)
+        except OSError as error:
+            _logger.warning(
+                "could not write the data in %s: %s",
+                self.data_dir,
+                storage.cause(error),
+            )
+
+    def log_context(self) -> None:
+        """Note the data folder and what memory holds in the detailed log.
+
+        SPECIFICATION.md §3.18: counts and identifiers only, never a text.
+        At the end of every opening, and when the detailed log is switched
+        on while running, so that the file says what it starts from.
+        """
+        if not _logger.isEnabledFor(logging.DEBUG):
+            return
+        session = self.session
+        _logger.debug(
+            "data folder: %s (%s)",
+            self.data_dir,
+            storage.describe_folder(self.data_dir, chosen=self._chosen),
+        )
+        _logger.debug(
+            "in memory: day %s, %d tasks, %d deletions, counter %d, %s; "
+            "reserve %d, tomorrow %d, recurring %d, traces %d; "
+            "fingerprint %s, %d archives to write, write failed: %s",
+            session.day.date,
+            len(session.day.tasks),
+            len(session.day.deletions),
+            session.day.counter,
+            "frozen" if session.day.locked else "not frozen",
+            len(session.reserve),
+            len(session.tomorrow),
+            len(session.recurring),
+            len(session.day.removed) + len(session.removed),
+            _short(self._fingerprint),
+            len(self._pending_archives),
+            self._write_failed,
+        )
 
     @classmethod
     def _load(
@@ -467,12 +530,14 @@ class App:
             # Never on a chosen folder (§2.9): its rights belong to the user.
             try:
                 storage.restrict_data_dir_permissions(data_dir=data_dir)
-            except OSError:
+            except OSError as error:
                 # Self-healing, not a startup requirement (ADR 0003 addendum):
                 # the folder exists, since the file was just read from it, and
                 # a permission narrowing is nice, not essential, to have.
                 _logger.warning(
-                    "could not restrict data directory permissions: %s", data_dir
+                    "could not restrict data directory permissions: %s: %s",
+                    data_dir,
+                    storage.cause(error),
                 )
         app = cls(
             data_dir=data_dir,
@@ -495,9 +560,19 @@ class App:
             copy = storage.read_private_copy()
         except FileNotFoundError:
             return
-        except (OSError, ValueError, KeyError, TypeError, FutureVersionError):
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            FutureVersionError,
+        ) as error:
             path = storage.private_copy_path()
-            _logger.warning("ignored a private copy that does not load: %s", path)
+            _logger.warning(
+                "ignored a private copy that does not load: %s (%s)",
+                path,
+                type(error).__name__,
+            )
             return
         if not _same_folder(copy.data_dir, self.data_dir):
             _logger.info("ignored the private copy of another data folder")
@@ -539,6 +614,15 @@ class App:
         self._pending_archives.append(archived)
         _logger.info(
             "day rolled over from %s to %s", archived.date, self.session.day.date
+        )
+        _logger.debug(
+            "rollover: %d tasks in the day that ended, %d in the day that "
+            "opens; reserve %d, tomorrow %d, %d archives to write",
+            len(archived.tasks),
+            len(self.session.day.tasks),
+            len(self.session.reserve),
+            len(self.session.tomorrow),
+            len(self._pending_archives),
         )
         return archived
 
@@ -659,6 +743,11 @@ class App:
         )
         self._write_failed = False
         self._merge_unsaved = False
+        _logger.debug(
+            "wrote the data file: day %s, fingerprint %s",
+            store.day.date,
+            _short(self._fingerprint),
+        )
         self._keep_private_copy(store)
         self._look_for_conflict_copies()
 
@@ -670,9 +759,11 @@ class App:
             storage.keep_private_copy(
                 store, data_dir=self.data_dir, written_at=self.clock()
             )
-        except OSError:
+        except OSError as error:
             path = storage.private_copy_path()
-            _logger.warning("could not keep the private copy: %s", path)
+            _logger.warning(
+                "could not keep the private copy: %s: %s", path, storage.cause(error)
+            )
 
     def _look_for_conflict_copies(self) -> None:
         # SPECIFICATION.md §3.17: at startup, with every read of the main file
@@ -680,8 +771,12 @@ class App:
         # about the copies, so the last answer stands.
         try:
             self._conflict_copies = storage.has_conflict_copies(data_dir=self.data_dir)
-        except OSError:
-            _logger.warning("could not look for conflict copies in %s", self.data_dir)
+        except OSError as error:
+            _logger.warning(
+                "could not look for conflict copies in %s: %s",
+                self.data_dir,
+                storage.cause(error),
+            )
 
     @property
     def has_conflict_copies(self) -> bool:
@@ -732,6 +827,11 @@ class App:
         # Parsed before the fingerprint is taken: a file that does not load
         # must stay "changed", so that every read raises again (§3.6).
         fresh = _parse(content, self.data_dir)
+        _logger.debug(
+            "the data file changed: fingerprint %s, was %s",
+            _short(digest),
+            _short(self._fingerprint),
+        )
         self._fingerprint = digest
         self._merge(Store.from_session(self.session), fresh)
         self._reloaded = True
@@ -744,6 +844,13 @@ class App:
         """
         memory = Store.from_session(self.session)
         merged = merge(mine, fresh)
+        _logger.debug(
+            "merging: this device holds the day %s, the file the day %s, "
+            "the result the day %s",
+            mine.day.date,
+            fresh.day.date,
+            merged.store.day.date,
+        )
         if merged.store.to_dict() != memory.to_dict():
             # docs/adr/0010, "Technical log": counts only, never a text. A
             # merge that only reorders or freezes logs zeros.
@@ -768,10 +875,13 @@ class App:
         # the back and forth between two open devices; with no archive left
         # to write, nothing then lives only in memory.
         if merged.store.to_dict() != fresh.to_dict():
+            _logger.debug("the merge differs from the file: writing it")
             self._write_merge()
-        elif not self._pending_archives:
-            self._write_failed = False
-            self._merge_unsaved = False
+        else:
+            _logger.debug("the merge equals the file: nothing to write")
+            if not self._pending_archives:
+                self._write_failed = False
+                self._merge_unsaved = False
         self.ensure_day()
 
     def _write_merge(self) -> None:
@@ -781,9 +891,13 @@ class App:
         # banner, and the next read tries again.
         try:
             self._save()
-        except OSError:
+        except OSError as error:
             if not self._merge_unsaved:
-                _logger.warning("could not write the merged data in %s", self.data_dir)
+                _logger.warning(
+                    "could not write the merged data in %s: %s",
+                    self.data_dir,
+                    storage.cause(error),
+                )
             self._merge_unsaved = True
 
     def _add_pending_archive(self, day: Day) -> None:
@@ -895,9 +1009,11 @@ class App:
     def _forget_private_copy(self) -> None:
         try:
             storage.forget_private_copy()
-        except OSError:
+        except OSError as error:
             path = storage.private_copy_path()
-            _logger.warning("could not remove the private copy: %s", path)
+            _logger.warning(
+                "could not remove the private copy: %s: %s", path, storage.cause(error)
+            )
 
     def _write_pending_archives(self) -> None:
         # The previous folder exists: never created here, whoever chose it.
@@ -948,10 +1064,15 @@ class App:
             return self.reread()
         except (DataFileUnreadableError, DataFileMissingError) as error:
             if self._patience.lasts(self.clock()):
+                _logger.debug("the data file is not ready yet: nothing is written")
                 raise DataFileNotReadyError(*error.args) from error
             raise
         except OSError as error:
-            _logger.warning("cannot reach the data folder %s", self.data_dir)
+            _logger.warning(
+                "cannot reach the data folder %s: %s",
+                self.data_dir,
+                storage.cause(error),
+            )
             raise DataFolderUnreachableError(self.data_dir) from error
 
     def try_again(self) -> bool:
@@ -1013,8 +1134,13 @@ class App:
         reloaded, self._reloaded = self._reloaded, False
         return reloaded
 
-    def _gesture[T](self, apply: Callable[[Session], T]) -> T:
+    def _gesture[T](
+        self, name: str, apply: Callable[[Session], T], target: str | None = None
+    ) -> T:
         """One gesture (§2.9): read again, apply once, write.
+
+        name and target are for the detailed log (§3.18): the action and
+        the identifier it aims at, never a text.
 
         A file missing or unreadable for less than 30 seconds stops the
         gesture with DataFileNotReadyError, unwritten (_read_before_writing).
@@ -1027,15 +1153,18 @@ class App:
         """
         # SPECIFICATION.md §3.6 situation 2: a read refused before a gesture
         # is out of reach, not a failed write.
+        _logger.debug("gesture %s%s", name, f" on {target}" if target else "")
         fresh = copy.deepcopy(self.session) if self._read_before_writing() else None
         try:
             result = apply(self.session)
         except (LockedError, KeyError, ValueError) as error:
             if fresh is None:
+                _logger.debug("gesture %s refused: %s", name, type(error).__name__)
                 raise
             self.session = fresh
-            _logger.info("a gesture no longer applies to the fresh data")
+            _logger.info("the gesture %s no longer applies to the fresh data", name)
             raise GestureRefusedError from error
+        _logger.debug("gesture %s applied%s", name, _made(result))
         self._filter_undo_stack()
         self._save()
         return result
@@ -1046,25 +1175,41 @@ class App:
     # Session when the data did not change.
 
     def add(self, text: str) -> Task:
-        return self._gesture(lambda session: session.add(text, now=self.clock()))
+        return self._gesture("add", lambda session: session.add(text, now=self.clock()))
 
     def add_struck(self, text: str) -> Task:
-        return self._gesture(lambda session: session.add_struck(text, now=self.clock()))
+        return self._gesture(
+            "add_struck", lambda session: session.add_struck(text, now=self.clock())
+        )
 
     def strike(self, task_id: str) -> None:
-        self._gesture(lambda session: session.strike(task_id, now=self.clock()))
+        self._gesture(
+            "strike",
+            lambda session: session.strike(task_id, now=self.clock()),
+            task_id,
+        )
 
     def unstrike(self, task_id: str) -> None:
-        self._gesture(lambda session: session.unstrike(task_id, now=self.clock()))
+        self._gesture(
+            "unstrike",
+            lambda session: session.unstrike(task_id, now=self.clock()),
+            task_id,
+        )
 
     def rename(self, task_id: str, text: str) -> None:
-        self._gesture(lambda session: session.rename(task_id, text, now=self.clock()))
+        self._gesture(
+            "rename",
+            lambda session: session.rename(task_id, text, now=self.clock()),
+            task_id,
+        )
 
     def set_priority(self, task_id: str, *, priority: bool) -> None:
         self._gesture(
+            "set_priority",
             lambda session: session.set_priority(
                 task_id, priority=priority, now=self.clock()
-            )
+            ),
+            f"{task_id} to {priority}",
         )
 
     def delete(self, task_id: str) -> None:
@@ -1074,11 +1219,13 @@ class App:
             # (see the class docstring), and it stays undoable.
             self._undo_stack.append(task_id)
 
-        self._gesture(apply)
+        self._gesture("delete", apply, task_id)
 
     def move_before(self, task_id: str, target_id: str | None) -> None:
         self._gesture(
-            lambda session: session.move_before(task_id, target_id, now=self.clock())
+            "move_before",
+            lambda session: session.move_before(task_id, target_id, now=self.clock()),
+            f"{task_id} before {target_id}",
         )
 
     def undo_last_deletion(self) -> Task:
@@ -1099,106 +1246,136 @@ class App:
             self._undo_stack.pop()
             return task
 
-        return self._gesture(apply)
+        return self._gesture("undo_last_deletion", apply, target)
 
     def lock(self) -> None:
-        self._gesture(lambda session: session.lock(now=self.clock()))
+        self._gesture("lock", lambda session: session.lock(now=self.clock()))
 
     def unlock(self) -> None:
-        self._gesture(lambda session: session.unlock(now=self.clock()))
+        self._gesture("unlock", lambda session: session.unlock(now=self.clock()))
 
     def add_to_reserve(self, text: str) -> ReserveItem:
         return self._gesture(
+            "add_to_reserve",
             lambda session: session.add_to_reserve(
                 text, today=reference_date(self.clock()), now=self.clock()
-            )
+            ),
         )
 
     def rename_reserve(self, item_id: str, text: str) -> None:
         self._gesture(
-            lambda session: session.rename_reserve(item_id, text, now=self.clock())
+            "rename_reserve",
+            lambda session: session.rename_reserve(item_id, text, now=self.clock()),
+            item_id,
         )
 
     def set_reserve_priority(self, item_id: str, *, priority: bool) -> None:
         self._gesture(
+            "set_reserve_priority",
             lambda session: session.set_reserve_priority(
                 item_id, priority=priority, now=self.clock()
-            )
+            ),
+            f"{item_id} to {priority}",
         )
 
     def delete_from_reserve(self, item_id: str) -> None:
         self._gesture(
-            lambda session: session.delete_from_reserve(item_id, now=self.clock())
+            "delete_from_reserve",
+            lambda session: session.delete_from_reserve(item_id, now=self.clock()),
+            item_id,
         )
 
     def move_reserve_before(self, item_id: str, target_id: str | None) -> None:
         self._gesture(
+            "move_reserve_before",
             lambda session: session.move_reserve_before(
                 item_id, target_id, now=self.clock()
-            )
+            ),
+            f"{item_id} before {target_id}",
         )
 
     def draw_from_reserve(self, item_id: str) -> Task:
         return self._gesture(
-            lambda session: session.draw_from_reserve(item_id, now=self.clock())
+            "draw_from_reserve",
+            lambda session: session.draw_from_reserve(item_id, now=self.clock()),
+            item_id,
         )
 
     def send_to_reserve(self, task_id: str) -> ReserveItem:
         return self._gesture(
+            "send_to_reserve",
             lambda session: session.send_to_reserve(
                 task_id, today=reference_date(self.clock()), now=self.clock()
-            )
+            ),
+            task_id,
         )
 
     def add_to_tomorrow(self, text: str) -> PreparedTask:
         return self._gesture(
-            lambda session: session.add_to_tomorrow(text, now=self.clock())
+            "add_to_tomorrow",
+            lambda session: session.add_to_tomorrow(text, now=self.clock()),
         )
 
     def rename_tomorrow(self, task_id: str, text: str) -> None:
         self._gesture(
-            lambda session: session.rename_tomorrow(task_id, text, now=self.clock())
+            "rename_tomorrow",
+            lambda session: session.rename_tomorrow(task_id, text, now=self.clock()),
+            task_id,
         )
 
     def set_tomorrow_priority(self, task_id: str, *, priority: bool) -> None:
         self._gesture(
+            "set_tomorrow_priority",
             lambda session: session.set_tomorrow_priority(
                 task_id, priority=priority, now=self.clock()
-            )
+            ),
+            f"{task_id} to {priority}",
         )
 
     def delete_from_tomorrow(self, task_id: str) -> None:
         self._gesture(
-            lambda session: session.delete_from_tomorrow(task_id, now=self.clock())
+            "delete_from_tomorrow",
+            lambda session: session.delete_from_tomorrow(task_id, now=self.clock()),
+            task_id,
         )
 
     def move_tomorrow_before(self, task_id: str, target_id: str | None) -> None:
         self._gesture(
+            "move_tomorrow_before",
             lambda session: session.move_tomorrow_before(
                 task_id, target_id, now=self.clock()
-            )
+            ),
+            f"{task_id} before {target_id}",
         )
 
     def move_to_tomorrow(self, task_id: str) -> PreparedTask:
         return self._gesture(
-            lambda session: session.move_to_tomorrow(task_id, now=self.clock())
+            "move_to_tomorrow",
+            lambda session: session.move_to_tomorrow(task_id, now=self.clock()),
+            task_id,
         )
 
     def move_reserve_to_tomorrow(self, item_id: str) -> PreparedTask:
         return self._gesture(
-            lambda session: session.move_reserve_to_tomorrow(item_id, now=self.clock())
+            "move_reserve_to_tomorrow",
+            lambda session: session.move_reserve_to_tomorrow(item_id, now=self.clock()),
+            item_id,
         )
 
     def move_to_today(self, task_id: str) -> Task:
         return self._gesture(
-            lambda session: session.move_to_today(task_id, now=self.clock())
+            "move_to_today",
+            lambda session: session.move_to_today(task_id, now=self.clock()),
+            task_id,
         )
 
     def send_tomorrow_to_reserve(self, task_id: str) -> ReserveItem:
         return self._gesture(
+            "send_tomorrow_to_reserve",
             lambda session: session.send_tomorrow_to_reserve(
                 task_id, today=reference_date(self.clock()), now=self.clock()
-            )
+            ),
+            task_id,
         )
 
     def add_recurring(
@@ -1208,13 +1385,14 @@ class App:
         cadence: Cadence = Cadence.WEEKLY,
     ) -> RecurringItem:
         return self._gesture(
+            "add_recurring",
             lambda session: session.add_recurring(
                 text,
                 weekdays,
                 cadence=cadence,
                 today=reference_date(self.clock()),
                 now=self.clock(),
-            )
+            ),
         )
 
     def edit_recurring(
@@ -1226,6 +1404,7 @@ class App:
         cadence: Cadence | None = None,
     ) -> RecurringItem:
         return self._gesture(
+            "edit_recurring",
             lambda session: session.edit_recurring(
                 item_id,
                 text=text,
@@ -1233,7 +1412,8 @@ class App:
                 cadence=cadence,
                 today=reference_date(self.clock()),
                 now=self.clock(),
-            )
+            ),
+            item_id,
         )
 
     def cadence(self, item: RecurringItem) -> Cadence:
@@ -1250,7 +1430,9 @@ class App:
 
     def delete_recurring(self, item_id: str) -> None:
         self._gesture(
-            lambda session: session.delete_recurring(item_id, now=self.clock())
+            "delete_recurring",
+            lambda session: session.delete_recurring(item_id, now=self.clock()),
+            item_id,
         )
 
 
