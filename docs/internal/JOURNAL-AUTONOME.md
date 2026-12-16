@@ -178,7 +178,81 @@ porte le détail.
 
 ### Étape 2, branche B : documents (ADR du format 6, spec, ROADMAP)
 
-État : EN COURS.
+État : EN COURS (documents écrits ; relecture et CI à venir).
+
+**Ce qui est fait**
+
+- `docs/adr/0012-schedule-and-recurring-options.md` (numéro 0012 : le
+  0011 est pris par le compagnon Android sur sa branche), index des ADR.
+- `SPECIFICATION.md` : §2.5 (item programmé, récurrente mensuelle, saut,
+  pause, format 6, points 6 et 6 bis du passage du jour, passage
+  déterministe, limite), §2.7.2, §2.9 (gestes, fusion), §3.3, §3.4, §3.8,
+  §3.16.
+- `ROADMAP.md` : section « Améliorations issues de l'usage » (U1 à U5,
+  ordre de sortie, trois entrées pour plus tard sur le compagnon
+  Android) ; la pause sort de « Repoussé volontairement ».
+
+**DÉCISIONS À VALIDER**
+
+- **B1. « Règles de fusion champ par champ ».** L'ADR 0010 fusionne
+  l'élément entier et écarte expressément la fusion champ par champ. Lu
+  ainsi : chaque nouveau champ suit ces règles, donc voyage avec son
+  élément, la version la plus récente gagnant en entier. Un retrait (date
+  enlevée, « Restore », fin de pause) est une modification datée et
+  l'emporte sur une version plus ancienne. Écarté : une date de
+  modification par champ, que l'ADR 0010 refuse, et l'union des listes de
+  sauts, qui ferait revenir un saut annulé.
+- **B2. Ordre de la journée qui s'ouvre** : récurrentes, items
+  programmés, puis tâches préparées dans Demain. Le cadrage dit « à la
+  fin de la journée, après les récurrentes » sans situer les tâches
+  préparées. Retenu parce que Demain montre les items programmés dans son
+  bloc du haut, au-dessus des tâches préparées : la vue garde l'ordre de
+  la journée qu'elle annonce. Écarté : après les tâches préparées.
+- **B3. Date retirée pendant que l'autre appareil passe le jour.** Si un
+  appareil retire la date d'un item et qu'un autre, sans avoir reçu ce
+  retrait, passe le jour à cette date, l'item reste en réserve sans date
+  et la tâche tirée de l'ancienne version reste dans la journée, une
+  journée ; le passage suivant les réunit. Rien n'est perdu. C'est la
+  limite connue de l'ADR 0010 (modifié ici, déplacé là). Écarté pour
+  l'instant : une règle de fusion entre listes (une tâche tirée d'un item
+  s'efface devant une version plus récente de cet item), possible plus
+  tard. Dans le cas courant (le retrait arrive avant le passage du jour),
+  le retrait se propage comme un ajout.
+- **B4. Les sauts sont une liste de dates**, pas une seule : deux
+  appareils dont la date de référence diffère (autour de 04:00) sautent
+  deux dates différentes. Le saut de la date D reste jusqu'au passage du
+  jour suivant D, pour qu'un appareil qui passe le jour plus tard le lise
+  encore ; seuls les sauts antérieurs à la date qui s'ouvre sont purgés.
+- **B5. Trace pour une récurrente retenue.** Une récurrente due mais en
+  pause, ou qui saute la date, laisse dans la nouvelle journée la trace
+  de la tâche qu'elle aurait créée, datée de la modification du modèle.
+  C'est ce qui fait disparaître, à la fusion, la tâche injectée par un
+  appareil qui n'avait pas encore reçu la pause ou le saut, et ce qui
+  laisse vivre une récurrente reprise ou restaurée ailleurs. Écarté : ne
+  rien tracer, la pause ou le saut ne se propageant alors que s'ils
+  arrivent avant le passage du jour.
+- **B6. Libellé mensuel** : `Every month on day %d`, sans ordinal. « The
+  5th » demande une règle d'ordinaux par langue (1st, 2nd, 3rd, 21st ; le
+  1er ; 5-го) que gettext ne fournit pas. Le libellé du cadrage est
+  indicatif.
+- **B7. L'interrupteur `Paused` est dans le formulaire** de la
+  récurrente, pas sur la ligne : sur la ligne, un interrupteur sans
+  libellé par récurrente ne dirait pas ce qu'il fait. La ligne est
+  grisée et son sous-titre finit par `· paused`, lisible par un lecteur
+  d'écran. Écarté : une entrée `Pause` / `Resume` dans le menu de ligne,
+  plus rapide (deux clics au lieu de quatre), à préférer si la pause
+  sert souvent.
+- **B8. Demain montre les items datés du lendemain ou d'avant** : un item
+  daté d'aujourd'hui arrivé par la fusion après le passage du jour
+  entrera aussi dans la journée au prochain passage.
+- **B9. Date courte avec l'année** quand ce n'est pas celle de la date de
+  référence (`Jan 5, 2028`) : sans elle, une date à plus d'un an se lit
+  mal.
+- **B10. Hebdomadaire ou mensuelle, jamais les deux** : changer de
+  cadence dans le formulaire remplace l'une par l'autre, les jours cochés
+  d'une récurrente devenue mensuelle ne sont pas gardés.
+- **B11. Tirer à la main un item daté** (vers le jour ou vers Demain)
+  reste permis ; la date part avec l'item et ne revient pas.
 
 ### Étape 3 : core (format 6, migration, fusion, passage du jour)
 
