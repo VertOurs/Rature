@@ -13,8 +13,8 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
 
 ## 1. Reprise
 
-- Branche A, `feat/detailed-session-log`, depuis `origin/main` (`a84f330`).
-  Étape 1 (U5) : EN COURS.
+- Branche A, `feat/detailed-session-log`, depuis `origin/main` (`a84f330`),
+  PR brouillon #265. Étape 1 (U5) : FAITE.
 - Branche B, `feat/schedule-and-pause`, depuis `origin/main` : pas encore
   créée. Étapes 2 à 7 à faire, dans l'ordre.
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
@@ -172,8 +172,50 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
 
 ### Étape 1, branche A : U5, journal détaillé par session
 
-État : EN COURS (code, tests, spec et catalogues écrits ; relecture et CI
-à venir).
+État : FAITE, sous réserve de la CI du dernier push (voir « Barrière »).
+
+**Commits** : `270e33c` (spec), `7d01af2` (core), `c8648f2` (journal de
+session), `75b1c1f` (préférences), `a101c03` (catalogues), `8050fcb`
+(documents), `78ae082` (état), puis les corrections de la relecture :
+`aaf6d05`, `a986bf6`, `0aa9f46`, `7273c61`.
+
+**Barrière (section 4 de `MODE-AUTONOME.md`)**
+
+1. Contrôles : `ruff check`, `ruff format --check`, `mypy` verts ;
+   `pytest --cov --ignore=tests/ui` : 1432 réussis, 8 ignorés (root),
+   couverture 100 %. `tests/ui` hors SDK (GTK 4.14, libadwaita 1.5) : 141
+   réussis.
+2. Documents : spec §3.18, ARCHITECTURE, README, SYNCING, CHANGELOG, STATE.
+3. Relecture indépendante (sous-agent neuf, lecture seule) : aucun
+   bloquant, cinq « à corriger », sept détails. Tous les « à corriger »
+   sont corrigés :
+   - C1 : un texte de tâche pouvait atteindre le journal par la chaîne
+     d'exceptions d'une mise de côté refusée. La mise de côté sort du bloc
+     `except`, test à l'appui
+   - C2 : un geste dont l'écriture échoue ailleurs que sur le fichier
+     (dossier, archive) ne laissait aucune ligne. `_gesture` et `join`
+     journalisent la cause
+   - C3 : après un passage de main en échec, le journal fermait un
+     descripteur qui n'était plus le sien. Le nouveau fichier est ouvert
+     avant de fermer l'ancien
+   - C4 : une date de fichier hors calendrier faisait échouer la lecture,
+     journal désactivé compris. La ligne ne se calcule qu'au niveau
+     `DEBUG`, et ne lève plus
+   - C5 : trois lignes de `ui/` sans test. Trois tests ajoutés dans
+     `tests/ui/test_startup_dialogs.py`
+   Détails traités : D1 (la purge ne retire jamais le fichier tout juste
+   ouvert), D2 (réactivé après suppression de son fichier, le journal en
+   prend un nouveau), D3 (`join` note le nouveau dossier), D5 (test de la
+   milliseconde), D7 (README hors Flatpak), plus `Ctrl+,` deux fois, qui
+   empilait deux fenêtres. Détails laissés : D4 (un fichier de suite ne
+   répète pas les versions de GTK ni le dossier, la spec le dit
+   désormais ; chaque ligne de lecture porte le chemin), D6
+   (`preferences_dialog.py` journalise avec `exc_info` plutôt qu'avec la
+   cause seule, l'`errno` y figure).
+4. CI : sur `78ae082`, six jobs verts ; `ui` en échec à l'installation du
+   SDK (« Invalid cross-device link », panne connue du runner), vert à la
+   relance (run `49857597222`). CI du dernier push : voir la PR.
+5. Journal poussé.
 
 **Ce qui est fait**
 
@@ -246,8 +288,18 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
   décalage horaire, pour lire côte à côte les journaux de deux appareils.
 
 **Tests existants modifiés** : aucun. `tests/static/test_logging_setup.py`
-est complété ; sa fixture ferme désormais les fichiers ouverts par un
-test.
+et `tests/ui/test_startup_dialogs.py` sont complétés ; la fixture du
+premier ferme désormais les fichiers ouverts par un test.
+
+**Points que la relecture demande de porter à VertOurs**
+
+- A4 avec A5 : « un fichier par session » n'est plus tenu pour une longue
+  session. À environ 2,5 Mo par jour de fenêtre ouverte, une session
+  laissée ouverte vingt jours occupe les dix fichiers et chasse les
+  journaux des sessions précédentes.
+- A3 : avec la variable d'environnement, l'interrupteur affiche
+  « désactivé » pendant que le journal tourne, et le basculer n'a pas
+  d'effet. Conforme à §3.18, à valider à l'écran.
 
 **Traductions à relire par VertOurs** : `Préférences`, `Dépannage`,
 `Journal détaillé`, `Enregistre ce que fait Rature, dans un fichier par
