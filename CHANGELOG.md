@@ -12,6 +12,22 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Added
+
+- A detailed log, for troubleshooting: switched on from the new
+  Preferences window (`Ctrl+,`) or with `RATURE_DETAILED_LOG=1` when
+  Rature does not start, it writes one file per session with every read
+  and write of the data, every merge, every change by its identifier and
+  every error with its system cause. It never holds the text of a task.
+  The ten latest files are kept, 5 MB each at most, and "Open Log Folder"
+  shows them. Off by default.
+
+### Changed
+
+- A log line about a folder or a file Rature cannot use now gives the
+  system cause, such as `EACCES (13): Permission denied`, whether the
+  detailed log is on or not.
+
 ## [2.4.2] - 2026-12-13
 
 Two fixes for a data file that is missing or cannot be read: "Start
