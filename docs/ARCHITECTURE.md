@@ -47,10 +47,12 @@ rature/
 │   │   ├── task_row.py         Row shared by both Day-view blocks
 │   │   ├── tomorrow_view.py    Tomorrow view, §3.16
 │   │   ├── prepared_row.py     Prepared task row of the Tomorrow view
-│   │   ├── tomorrow_recurring_row.py Read-only recurring row of the
-│   │   │                       Tomorrow view
+│   │   ├── tomorrow_recurring_row.py Read-only row of the Tomorrow view:
+│   │   │                       a recurring task or a scheduled item
 │   │   ├── reserve_view.py     Reserve view, §3.3
-│   │   ├── reserve_row.py      Reserve row: send button, drag source
+│   │   ├── reserve_row.py      Reserve row: send button, drag source,
+│   │   │                       scheduled date
+│   │   ├── schedule_dialog.py  Calendar to schedule a reserve item, §3.3
 │   │   ├── recurring_view.py   Recurring view, §3.4
 │   │   ├── recurring_form.py   AdwDialog to create/edit a recurring task
 │   │   ├── recurring_row.py    Recurring row: text and weekday subtitle

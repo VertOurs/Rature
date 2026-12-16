@@ -12,10 +12,12 @@
         <property name="margin-end">12</property>
         <property name="margin-top">8</property>
         <property name="margin-bottom">8</property>
+        <!-- SPECIFICATION.md §3.3: the date follows the text, "call the
+             dentist · Dec 23", so the text gives up its expansion to the
+             date label, empty and still expanding on an item without one. -->
         <child>
           <object class="GtkLabel" id="text_label">
             <property name="xalign">0</property>
-            <property name="hexpand">True</property>
             <property name="wrap">True</property>
             <property name="wrap-mode">word-char</property>
           </object>
@@ -24,6 +26,16 @@
           <object class="GtkEntry" id="rename_entry">
             <property name="hexpand">True</property>
             <property name="visible">False</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="date_label">
+            <property name="xalign">0</property>
+            <property name="hexpand">True</property>
+            <style>
+              <class name="dim-label"/>
+              <class name="numeric"/>
+            </style>
           </object>
         </child>
         <child>
@@ -92,6 +104,25 @@
                     <child>
                       <object class="GtkButton" id="move_to_tomorrow_button">
                         <property name="label" translatable="yes">Move to tomorrow</property>
+                        <property name="halign">fill</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
+                    <!-- "Schedule…" or "Change date…", set from Python
+                         with the item's state, like the priority entry. -->
+                    <child>
+                      <object class="GtkButton" id="schedule_button">
+                        <property name="halign">fill</property>
+                        <style>
+                          <class name="flat"/>
+                        </style>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkButton" id="remove_date_button">
+                        <property name="label" translatable="yes">Remove date</property>
                         <property name="halign">fill</property>
                         <style>
                           <class name="flat"/>

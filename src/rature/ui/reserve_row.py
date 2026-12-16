@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from gettext import gettext as _
 from typing import TYPE_CHECKING, ClassVar
 
 import gi
@@ -14,9 +15,11 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GObject, Gtk  # noqa: E402
 
 from rature.ui.editable_row import EditableRow  # noqa: E402
+from rature.ui.schedule_dialog import ScheduleDialog  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import date
 
     from rature.core.app import App
     from rature.core.models import ReserveItem
@@ -24,10 +27,11 @@ if TYPE_CHECKING:
 
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/reserve_row.ui")
 class ReserveRow(EditableRow):
-    """Text, a send-to-day button, and a row menu (Rename, then Delete).
+    """Text, its scheduled date if any, a send-to-day button, a row menu.
 
-    No number: reserve items are undated and unnumbered (SPECIFICATION.md
-    §2.5). The created date is never shown (SPECIFICATION.md §3.3).
+    No number: reserve items are unnumbered (SPECIFICATION.md §2.5). The
+    created date is never shown; the date an item is scheduled for is,
+    after its text (SPECIFICATION.md §3.3).
     """
 
     __gtype_name__ = "RatureReserveRow"
@@ -48,8 +52,11 @@ class ReserveRow(EditableRow):
     rename_button: Gtk.Button = Gtk.Template.Child()
     priority_button: Gtk.Button = Gtk.Template.Child()
     move_to_tomorrow_button: Gtk.Button = Gtk.Template.Child()
+    schedule_button: Gtk.Button = Gtk.Template.Child()
+    remove_date_button: Gtk.Button = Gtk.Template.Child()
     delete_button: Gtk.Button = Gtk.Template.Child()
     priority_icon: Gtk.Image = Gtk.Template.Child()
+    date_label: Gtk.Label = Gtk.Template.Child()
 
     def __init__(
         self,
@@ -78,6 +85,17 @@ class ReserveRow(EditableRow):
         self.move_to_tomorrow_button.connect(
             "clicked", self._on_move_to_tomorrow_clicked
         )
+
+        # SPECIFICATION.md §3.3: the text of the date comes from core, the
+        # separator is not translated, like the one of a recurring row.
+        scheduled = app.scheduled_text(item)
+        self.date_label.set_label(f"· {scheduled}" if scheduled else "")
+        self.schedule_button.set_label(
+            _("Change date…") if scheduled else _("Schedule…")
+        )
+        self.remove_date_button.set_visible(scheduled is not None)
+        self.schedule_button.connect("clicked", self._on_schedule_clicked)
+        self.remove_date_button.connect("clicked", self._on_remove_date_clicked)
 
     def _rename_in_core(self, text: str) -> None:
         self.app.rename_reserve(self.item.id, text)
@@ -108,3 +126,22 @@ class ReserveRow(EditableRow):
     def _on_move_to_tomorrow_clicked(self, _button: Gtk.Button) -> None:
         self.row_popover.popdown()
         self.move_to_tomorrow(self.item.id)
+
+    def _on_schedule_clicked(self, _button: Gtk.Button) -> None:
+        self.row_popover.popdown()
+        # The dialog keeps the item's id and the window's run_action, not
+        # this row: a re-read may rebuild the rows while it is open.
+        item_id, app, run_action = self.item.id, self.app, self.run_action
+
+        def schedule(day: date) -> bool:
+            return run_action(lambda: app.schedule_reserve(item_id, day))
+
+        ScheduleDialog(
+            first_day=app.first_schedulable_day(),
+            selected=self.item.scheduled,
+            schedule=schedule,
+        ).present(self.get_root())
+
+    def _on_remove_date_clicked(self, _button: Gtk.Button) -> None:
+        self.row_popover.popdown()
+        self.run_action(lambda: self.app.unschedule_reserve(self.item.id))

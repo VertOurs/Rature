@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/tomorrow_view.ui")
 class TomorrowView(Adw.Bin):
-    """Recurring tasks due tomorrow on top, read-only; prepared tasks below.
+    """Recurring tasks and scheduled items due tomorrow on top; prepared tasks below.
 
     Wraps an AdwToolbarView rather than subclassing it, like DayView.
     """
@@ -78,12 +78,17 @@ class TomorrowView(Adw.Bin):
         # The interface computes neither the weekday nor the parity:
         # App gives the templates due on the reference date plus one.
         recurring = self.app.recurring_due_tomorrow()
+        # After them, the reserve items the next rollover would bring in.
+        scheduled = self.app.scheduled_for_tomorrow()
         prepared = self.app.session.tomorrow
         with list_helpers.keeping_place(
             self.scrolled_window, self.recurring_list, self.prepared_list
         ):
             list_helpers.clear(self.recurring_list)
             for item in recurring:
+                self.recurring_list.append(TomorrowRecurringRow(item))
+            for item in scheduled:
+                # Same read-only row: text only, the date stays in the reserve.
                 self.recurring_list.append(TomorrowRecurringRow(item))
             list_helpers.clear(self.prepared_list)
             for task in prepared:
@@ -98,10 +103,12 @@ class TomorrowView(Adw.Bin):
                     )
                 )
             # SPECIFICATION.md §3.16: an empty block is not shown.
-            self.recurring_list.set_visible(bool(recurring))
+            self.recurring_list.set_visible(bool(recurring or scheduled))
             self.prepared_list.set_visible(bool(prepared))
         # The status page only when both blocks are empty.
-        self.stack.set_visible_child_name("tasks" if recurring or prepared else "empty")
+        self.stack.set_visible_child_name(
+            "tasks" if recurring or scheduled or prepared else "empty"
+        )
 
     def _on_entry_activate(self, _entry: Gtk.Entry) -> None:
         self._submit()
