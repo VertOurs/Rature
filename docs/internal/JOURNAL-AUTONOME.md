@@ -298,8 +298,48 @@ porte le détail.
 
 ### Étape 3 : core (format 6, migration, fusion, passage du jour)
 
-État : EN COURS (code et tests écrits, contrôles verts ; relecture et CI à
-venir).
+État : FAITE, sous réserve de la CI du dernier push (voir « Barrière »).
+
+**Commits** : `6153445` (core), `a93d965` (documents), puis les
+corrections de la relecture.
+
+**Barrière**
+
+1. Contrôles : `ruff`, `mypy` verts ; `pytest --cov --ignore=tests/ui` à
+   100 % ; `tests/ui` hors SDK : 128 réussis (aucun code d'interface
+   touché à cette étape).
+2. Documents : ADR 0012, spec §2.5, `docs/ARCHITECTURE.md`. CHANGELOG et
+   `STATE.md` : étape 7, comme le veut le cadrage.
+3. Relecture indépendante (sous-agent neuf, lecture seule, 31 mutations,
+   scénarios rejoués à travers `App`, 3000 graines à horloges décalées) :
+   aucun bloquant, quatre « à corriger », six détails. Traités :
+   - AC1 : item aux deux endroits, supprimer la copie en réserve retirait
+     aussi la tâche du jour, sans annulation. La suppression laisse
+     désormais la tâche (décision C2 revue ci-dessous)
+   - AC2 : une tâche rayée pouvait s'effacer devant une trace plus
+     tardive posée par l'autre appareil. Les traces de la règle sont
+     datées par la tâche elle-même : elles retirent cette version et les
+     plus anciennes, jamais une rature faite depuis
+   - AC3 : le correctif de l'ordre de la journée n'avait pas de test
+     dans le dépôt. Test ciblé ajouté, vérifié par mutation
+   - AC4 : quatre tests ne vérifiaient pas ce qu'ils annonçaient
+     (horaires identiques), deux conditions sans test. Tests refaits et
+     complétés
+   - D1 : la moitié « jamais avant ce qu'elle était » de la garde
+     d'horloge n'était pas nécessaire à la règle : retirée (C1 revue)
+   - D2 : renvoi manuel avec une horloge en retard, item aux deux
+     endroits : le texte de la tâche est gardé, comme au passage du jour
+   - D3, D6 : limites ajoutées à l'ADR (archive d'une journée terminée
+     avant la fusion ; trace de réserve sans effet)
+   - D4 : trois tests ajoutés (supprimée à sa date, renvoyée à sa date,
+     dédoublonnage face à un item programmé)
+   - D5 : le générateur aléatoire de `test_core_merge.py` décale
+     désormais l'horloge d'un des deux appareils
+4. CI : sur `a93d965`, cinq jobs verts ; `ui` et `flatpak` en échec sur la
+   panne connue du runner (« Invalid cross-device link » à l'installation
+   du SDK). À la relance, `flatpak` vert, `ui` de nouveau en échec sur la
+   même panne, avant tout test : noté, le push suivant relance la CI.
+5. Journal poussé.
 
 **Ce qui est fait**
 
@@ -328,9 +368,10 @@ venir).
 **Ce que les tests aléatoires ont trouvé, et corrigé**
 
 Rejoués hors dépôt sur beaucoup plus de graines que les réglages commités
-(60 et 15) : 6000 graines des trois propriétés de la fusion (18 046
-vérifications) et 800 simulations de deux applications derrière un outil
-de synchro qui écrase. Trois défauts de la première écriture de la règle
+(60 et 15) : jusqu'à 6000 graines des trois propriétés de la fusion, puis
+4000 avec des horloges décalées après la relecture (12 046
+vérifications), et jusqu'à 800 simulations de deux applications derrière
+un outil de synchro qui écrase. Trois défauts de la première écriture de la règle
 B3, tous corrigés, plus aucun échec ensuite :
 
 - horloge en retard : un geste local datait la tâche avant sa propre
@@ -347,19 +388,23 @@ B3, tous corrigés, plus aucun échec ensuite :
 
 **DÉCISIONS À VALIDER**
 
-- **C1. Garde d'horloge sur une seule sorte de tâche.** Seule une tâche
-  tirée d'un item programmé par le passage du jour est datée « jamais
-  avant ce qu'elle était » ; toute autre tâche reste datée par l'horloge,
-  comme dans l'ADR 0010. Écarté : étendre cette garde à tous les gestes,
-  qui corrigerait aussi une faiblesse existante (un renommage fait avec
-  une horloge en retard perd contre la version qu'il modifie) mais change
-  l'ADR 0010 au-delà du cadrage. Noté dans les idées.
-- **C2. Un geste sur l'item retire sa tâche programmée plus ancienne.**
-  Ne concerne qu'un item présent aux deux endroits après une fusion
-  (rare) : le renommer, le dater ou le supprimer en réserve retire de la
-  journée la tâche non rayée que le passage du jour en avait tirée.
-  Cohérent avec la règle B3 ; écarté : laisser la fusion suivante le
-  faire, sous les mains de l'utilisateur.
+- **C1. Garde d'horloge sur une seule sorte de tâche.** Un geste sur une
+  tâche tirée d'un item programmé la date après tout ce que la réserve
+  contient sur son item, à commencer par la trace de sa propre entrée ;
+  toute autre tâche reste datée par l'horloge, comme dans l'ADR 0010.
+  Écarté : une garde générale (« jamais avant la version modifiée ») pour
+  tous les gestes, qui corrigerait aussi une faiblesse existante mais
+  change l'ADR 0010 au-delà du cadrage. Noté dans les idées.
+- **C2. Item aux deux endroits : le dernier geste sur l'item l'emporte,
+  sauf la suppression.** Cas rare (la tâche a été modifiée sur l'appareil
+  en retard après que l'item l'a été ailleurs). Renommer, marquer, dater,
+  tirer ou préparer pour Demain la copie en réserve retire tout de suite
+  de la journée la tâche plus ancienne et non rayée, et perd ce qui avait
+  été changé sur elle. Supprimer la copie en réserve laisse la tâche, qui
+  retournera en réserve au passage du jour : supprimer un apparent
+  doublon ne doit pas tout détruire sans annulation. Écarté : laisser la
+  fusion suivante retirer la tâche, sous les mains de l'utilisateur.
+  **À regarder de près : c'est le cas le plus proche d'une perte.**
 - **C3. Le formulaire porte la pause** : `add_recurring` et
   `edit_recurring` reçoivent `paused`, il n'y a pas de geste « pause »
   séparé (voir B7).

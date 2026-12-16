@@ -189,11 +189,13 @@ lists:
   source in a version modified strictly after the task, or a trace of
   that item strictly later than the task: the item has lived on since
   the version the task was made from;
-- the task then gets a trace of the day dated by that later time, and
-  the merge of the day removes it like any task its trace outlived. A
-  trace rather than a plain removal, so that the order of the day is
-  settled on the tasks kept (ADR 0010, "The order of the lists") and the
-  archives agree too.
+- the task then gets a trace of the day, and the merge of the day
+  removes it like any task its trace outlived. A trace rather than a
+  plain removal, so that the order of the day is settled on the tasks
+  kept (ADR 0010, "The order of the lists") and an archive of that day
+  agrees too. The trace is dated by the task itself, not by what
+  outlived it: it removes that version and the older ones, never a
+  strike made on another device since.
 
 The rule reads the merged data only: it is symmetric, and merging the
 result again changes nothing. A task struck in the day never gives way:
@@ -206,24 +208,36 @@ next merge, as ADR 0010 does when a derived trace removes an item "at
 once, as the merge would":
 
 - a gesture on such a task (strike, unstrike, rename, priority, a
-  deletion undone, a return from Tomorrow) dates it after what it was
-  and after anything the reserve holds about its item, whatever this
-  device's clock says. Every other task is dated by the clock, as
-  before. Without this, a device whose clock is behind the one that
-  scheduled the item would date a rename before the trace of the task's
-  own entry, and the merge would take the task out;
+  deletion undone, a return from Tomorrow) dates it after anything the
+  reserve holds about its item, the trace of its own entry first of all,
+  whatever this device's clock says. Every other task is dated by the
+  clock, as before. Without this, a device whose clock is behind the one
+  that scheduled the item would date a rename before that trace, and the
+  merge would take the task out;
 - a gesture on the item while such a task, older and not struck, is
-  still in the day (the item is in both places after a merge) takes the
-  task out at once, with the same trace.
+  still in the day (the item is in both places after a merge: the task
+  was changed on the late device after the item was changed elsewhere)
+  takes the task out at once, with the same trace. Renaming, marking,
+  dating, drawing or moving the copy in the reserve is the latest
+  gesture on the item, and it wins whole, as between two devices;
+- **deleting** the copy in the reserve is the exception: the task stays,
+  dated after the deletion, and goes back to the reserve at the next
+  rollover if it is not done. Deleting what looks like a duplicate must
+  never remove both: nothing would be left of the item, and nothing to
+  undo. The other way round follows ADR 0010 unchanged: deleting the
+  task removes, at the next rollover, the item it came from.
 
-Settled at step 3, on random runs: two devices with clocks of their own,
-6000 seeds of the three properties of ADR 0010 (symmetry, idempotence,
-convergence) with the new gestures, and 800 runs of two applications
-behind a sync tool that overwrites whole files. The first runs found
-the three cases above (the slow clock, the order of the day, the item in
-both places); none remains.
+Settled at step 3, on random runs outside the committed settings: two
+devices whose clocks differ by minutes, hours or more than a day, 4000
+seeds of the three properties of ADR 0010 (symmetry, idempotence,
+convergence) with the new gestures, and 500 runs of two applications
+behind a sync tool that overwrites whole files. The first runs found the
+cases above (the slow clock, the order of the day, the item in both
+places), and the review of the step two more (a strike removed by a
+later trace, the deleted copy); none remains.
 
-What the rule settles, each case replayed by a two-device test:
+What the rule settles, each case replayed by a test on two versions of
+the data:
 
 - a date taken off, or changed, on one device while the other rolls over
   with the older version: the task goes, the item stays as it was left.
@@ -239,6 +253,17 @@ What the rule settles, each case replayed by a two-device test:
 - Traces live 30 days (ADR 0010). A device that rolls over on data more
   than 30 days old can bring back a scheduled item struck or deleted
   elsewhere, as it can any item removed that long ago.
+- The rule applies to the day the two versions share. A late device
+  that passes a whole day before it receives anything archives that day
+  with the task it made, not struck: the current data is right on both
+  devices and both hold the same archive, but that archive keeps a task
+  the same merge, a day earlier, would have removed.
+- An item in both places, its copy in the reserve renamed, marked or
+  dated: the task leaves the day and what was changed on it since
+  (its own rename) is lost, as for one item changed on two devices.
+- A task that gave way leaves, at the next rollover, a reserve trace on
+  an identifier nobody creates, for its 30 days, like any trace of the
+  day whose task is not in Tomorrow (ADR 0010): without effect.
 - A task from a scheduled item struck on the late device, while the item
   was changed later on the other: both stay, the struck task in the day
   and the item in the reserve.

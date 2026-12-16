@@ -462,12 +462,23 @@ bien qu'un ajout, et un item fait la veille ne revient pas.
 
 Pour qu'un appareil ne défasse pas ses propres gestes à sa fusion
 suivante : un geste sur une telle tâche (rayer, dérayer, renommer,
-marquer, annuler sa suppression, la ramener de Demain) la date après ce
-qu'elle était et après tout ce que la réserve contient sur son item,
-quelle que soit l'horloge de l'appareil ; et un geste sur l'item, quand
-une telle tâche plus ancienne et non rayée est encore dans la journée
-(l'item est aux deux endroits après une fusion), la retire tout de suite,
-comme la fusion le ferait. Toute autre tâche reste datée par l'horloge.
+marquer, annuler sa suppression, la ramener de Demain) la date après
+tout ce que la réserve contient sur son item, quelle que soit l'horloge
+de l'appareil. Toute autre tâche reste datée par l'horloge.
+
+**Item aux deux endroits.** Après une fusion, un item peut être à la fois
+en réserve et dans la journée, sous la forme de cette tâche : elle a été
+modifiée sur l'appareil en retard après que l'item l'a été ailleurs. Un
+geste sur la copie en réserve (renommer, marquer, dater, tirer, préparer
+pour Demain) est alors le dernier geste sur l'item et l'emporte en
+entier : la tâche plus ancienne et non rayée quitte la journée tout de
+suite, comme la fusion le ferait, et ce qui avait été changé sur elle est
+perdu, comme pour un élément modifié sur deux appareils. **Supprimer** la
+copie en réserve fait exception : la tâche reste dans la journée, et
+retournera en réserve au passage du jour si elle n'est pas faite.
+Supprimer ce qui ressemble à un doublon ne doit jamais retirer les deux,
+il ne resterait rien de l'item et rien à annuler. Dans l'autre sens, rien
+ne change : supprimer la tâche détruit l'item dont elle vient (§2.7.3).
 
 Limites acceptées du format 6 : les traces vivent 30 jours (§2.9), donc
 un appareil qui passe le jour sur des données vieilles de plus de
