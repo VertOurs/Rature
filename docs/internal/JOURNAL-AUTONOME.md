@@ -1,0 +1,183 @@
+# Journal de session autonome
+
+Session cloud du 16 décembre 2026, lancée par VertOurs. Règles :
+`CLAUDE.md`, puis `docs/internal/MODE-AUTONOME.md` (conduite, barrière de
+qualité de la section 4, relecture par sous-agent de la section 8, journal,
+PR). Le message de cadrage de VertOurs tient lieu de fiche : ses décisions
+sont validées, il est recopié ci-dessous. Ce qui, dans `MODE-AUTONOME.md`,
+est propre à la fusion (fiche `CADRAGE-FUSION.md`, branche
+`feat/merge-like-keepass`, file E1 à E7) ne s'applique pas.
+
+Ce fichier est retiré avant la fusion dans `main` : son contenu durable
+passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
+
+## 1. Reprise
+
+- Branche A, `feat/detailed-session-log`, depuis `origin/main` (`a84f330`).
+  Étape 1 (U5) : EN COURS.
+- Branche B, `feat/schedule-and-pause`, depuis `origin/main` : pas encore
+  créée. Étapes 2 à 7 à faire, dans l'ordre.
+- Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
+  section 3.
+
+## 2. Cadrage de VertOurs (recopié, fait foi)
+
+### Contexte
+
+- Améliorations issues de l'usage quotidien de Rature sur PC. Pas de
+  fichier `CADRAGE-*.md` : les décisions vont dans le journal, l'ADR et la
+  spec.
+- Hors périmètre : l'interface du compagnon Android (branche
+  `feat/android-companion`), les blocages SY3 et UI2, le chemin A (API
+  pCloud).
+- Contraintes : aucune dépendance nouvelle ; rien de plus récent que
+  libadwaita 1.8 (Mageia 10) ; textes d'interface en anglais avec `_()` et
+  catalogues selon `CONTRIBUTING.md` (les libellés du cadrage sont
+  indicatifs) ; jamais de texte de tâche dans un journal ; données fictives
+  uniquement.
+
+### Point critique : le format
+
+- U1 à U4 changent `data.json` : une seule montée de format, 5 vers 6, pour
+  les quatre.
+- Les autres PC (2.4.2) et le téléphone (compagnon construit avec le core
+  v5, copié par `android/stage.py`) ne liront pas un fichier v6. Donc aucun
+  test sur les vraies données, et une sortie coordonnée plus tard. U5 ne
+  touche pas au format : il part sur sa propre branche pour pouvoir sortir
+  seul en 2.4.3.
+- Les nouveaux champs suivent les règles de fusion champ par champ de §2.9
+  et de l'ADR 0010. Un retrait (date enlevée, « Restore », fin de pause)
+  doit se propager aussi bien qu'un ajout : pas d'union naïve qui ferait
+  revenir un élément retiré. Scénarios à deux appareils dans
+  `tests/core/test_core_two_devices.py`.
+- L'injection au passage du jour reste déterministe : même résultat sur
+  deux appareils qui passent le même jour.
+
+### Décisions
+
+**U1. Programmer un item de la réserve**
+
+- Menu de l'item : « Schedule… » (date postérieure au jour de référence),
+  puis « Change Date… » et « Remove Date ».
+- La date s'affiche sur la ligne, au format court localisé (ex.
+  « Dentist · Dec 23 »). L'ordre de la réserve ne change pas.
+- Au passage du jour vers D, chaque item daté au plus tard D quitte la
+  réserve et arrive à la fin de la journée, après les récurrentes, comme un
+  envoi manuel vers le jour : il garde son `source_id` et, s'il n'est pas
+  fait, revient en réserve sans date. Un item dont la date passe pendant
+  que Rature est fermé arrive au passage suivant : jamais perdu.
+- Dans Demain, les items datés du lendemain apparaissent dans le bloc en
+  lecture seule, avec les récurrentes.
+
+**U2. Récurrente mensuelle**
+
+- Le formulaire propose deux cadences : jours de la semaine (l'existant,
+  avec « une semaine sur deux ») ou « tous les mois, le N » (N de 1 à 31).
+  Une récurrente est l'une ou l'autre.
+- Mois plus court que N : le dernier jour du mois. Sous-titre dans la vue
+  Recurring (ex. « Every month on the 5th »).
+- Jour où Rature n'est pas ouvert : même règle que les récurrentes
+  actuelles (§2.5).
+
+**U3. Sauter une récurrente depuis Demain**
+
+- Chaque récurrente du bloc de Demain reçoit un bouton « Skip Tomorrow ».
+  La ligne reste visible, grisée, avec « Restore ». Toujours ni numéro ni
+  glissement.
+- Le saut vaut pour une date précise (jour de référence + 1) : pas
+  d'injection ce jour-là, rien de changé pour les fois suivantes. Les sauts
+  passés sont purgés au passage du jour.
+
+**U4. Pause des récurrentes**
+
+- Un interrupteur « Paused » par récurrente, sans date de fin. En pause :
+  ni injectée, ni affichée dans Demain, ligne grisée dans Recurring. La
+  reprise garde jours et cadence ; la parité d'« une semaine sur deux » ne
+  bouge pas (§2.7.7).
+
+**U5. Journal détaillé par session**
+
+- Interrupteur « Detailed Log » dans les préférences (GSettings, désactivé
+  par défaut, effet immédiat), plus une variable d'environnement pour les
+  problèmes de démarrage (nom à choisir, documenté).
+- Activé : un fichier par session, horodaté, à côté du journal actuel,
+  niveau DEBUG ; on garde les 10 derniers, 5 Mo maximum chacun.
+- Contenu : version, format, chemin du dossier de données (réel ou
+  portail), chaque lecture et écriture (taille, date), fusions, passage du
+  jour, chaque geste (action, id ou numéro, jamais le texte), chaque erreur
+  avec sa cause système (errno). Les refus de §3.6 y vont aussi.
+- Même désactivé, « cannot reach the data folder » écrit désormais la cause
+  système dans le journal.
+- Bouton « Open Log Folder » dans les préférences.
+
+### Déroulé
+
+- Avant tout : lire dans la spec les §2.5, §2.7, §2.9, §3.3, §3.4, §3.6,
+  §3.8 et §3.16, l'ADR 0010 et `docs/ARCHITECTURE.md` ; installer les
+  outils dans un venv ; lancer les contrôles et noter le résultat comme
+  référence.
+- Numéro d'ADR : le premier libre en tenant compte de
+  `origin/feat/android-companion`, qui porte l'ADR 0011.
+- **Branche A**, `feat/detailed-session-log` depuis `origin/main`, PR
+  brouillon « feat: add a detailed per-session log » :
+  1. U5 complet : spec, code, tests, CHANGELOG (section non publiée),
+     journal.
+- **Branche B**, `feat/schedule-and-pause` depuis `origin/main`, PR
+  brouillon « feat: schedule reserve items and extend recurring tasks » :
+  2. Documents : ADR du format 6, spec mise à jour d'après U1 à U4. Dans
+     `ROADMAP.md` : U1 à U5, plus trois entrées pour plus tard, à ne pas
+     traiter : aspect du compagnon Android, ses boutons flèches, sa vue
+     Demain.
+  3. core : format 6, migration 5 vers 6 testée sur un fichier réaliste,
+     validation des invariants, fusion, passage du jour, couverture 100 %.
+  4. Interface de U1.
+  5. Interface de U2.
+  6. Interface de U3 et U4.
+  7. Catalogues, CHANGELOG (section non publiée), `STATE.md`.
+- Chaque étape passe la barrière de la section 4 de `MODE-AUTONOME.md`,
+  avec des tests de comportement dans `tests/ui` pour chaque nouvelle
+  action.
+- Ne marquer aucune PR prête, ne rien fusionner, ne rien publier, ne pas
+  toucher à `feat/android-companion`.
+
+### Message de fin attendu
+
+- 5 lignes de bilan, puis chaque étape BLOQUÉE et chaque DÉCISION À VALIDER
+  en deux lignes, avec une recommandation.
+- La checklist de test à l'écran de VertOurs, branche par branche. Elle ne
+  doit jamais ouvrir ses vraies données (`~/pCloudDrive/rature`) ni passer
+  par le Flatpak installé : lancement depuis les sources avec un dossier de
+  test, commandes exactes.
+- L'ordre de sortie : A peut sortir seule en 2.4.3 ; B seulement avec un
+  APK du compagnon reconstruit avec le nouveau core (fusion de `main` dans
+  `feat/android-companion`), installé le même jour que la mise à jour de
+  tous les PC.
+
+## 3. Étapes
+
+### Référence (avant toute modification, `origin/main` à `a84f330`)
+
+- `ruff check .` : vert. `ruff format --check .` : vert (142 fichiers).
+  `mypy` : vert (13 fichiers).
+- `pytest --cov --ignore=tests/ui` : 1370 réussis, 8 ignorés (tests de
+  droits, la session tourne sous root), couverture 100 %.
+- `tests/ui` : le SDK GNOME n'est pas disponible dans la session. Lancés
+  hors SDK sur GTK 4.14 et libadwaita 1.5 (paquets Ubuntu), avec PyGObject
+  3.58 sous Python 3.13 : 128 réussis. `data/ui/shortcuts.ui`
+  (`AdwShortcutsDialog`, libadwaita 1.8) n'y charge pas : il est remplacé
+  par un bouchon dans la copie de travail du lanceur local, jamais dans le
+  dépôt. Sans `G_DEBUG=fatal-criticals` : libadwaita 1.5 émet un
+  avertissement critique que le SDK n'émet pas. Le job `ui` de la CI, dans
+  le SDK 51, reste juge.
+
+### Étape 1, branche A : U5, journal détaillé par session
+
+État : EN COURS.
+
+## 4. Idées
+
+Rien pour l'instant.
+
+## 5. Fin de session
+
+À écrire en fin de session.
