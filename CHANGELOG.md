@@ -12,6 +12,40 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+A reserve item can be scheduled for a date, and a recurring task can run
+once a month, skip tomorrow or be paused. The data format moves to
+version 6: update every device on the same day.
+
+### Added
+
+- A reserve item can be scheduled: "Schedule…" in its row menu opens a
+  calendar, and the date shows on the row. On that date the item enters
+  the day by itself, after the recurring tasks, as if it had been drawn by
+  hand. Unfinished, it returns to the reserve without a date. "Change
+  date…" and "Remove date" are in the same menu, and the Tomorrow view
+  lists the items the next day will bring in.
+- A recurring task can run once a month, on a day from 1 to 31. In a
+  shorter month it runs on the last day.
+- "Skip Tomorrow", on each recurring task listed in the Tomorrow view,
+  keeps it out of the next day and of that day only. The row stays in
+  place, dimmed, with "Restore".
+- A recurring task can be paused from its form. It is then neither
+  injected nor listed in Tomorrow, its row is dimmed, and it keeps its
+  days and its cadence for when it resumes.
+
+### Changed
+
+- The data format moves to version 6 (ADR 0012): a reserve item can carry
+  a date, and a recurring task a day of the month, the days it skips and
+  whether it is paused. Opening a version 5 file migrates it, after the
+  usual backup. A version 5 build refuses to write a version 6 file:
+  update every device on the same day.
+- The merge across devices follows the new fields, removals included: a
+  date removed, a skip restored or a pause ended on one device wins over
+  an older copy that still carries it (ADR 0012). A task made from a
+  scheduled item gives way to a later change of that item made on another
+  device.
+
 ## [2.4.2] - 2026-12-13
 
 Two fixes for a data file that is missing or cannot be read: "Start

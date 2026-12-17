@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rature\n"
 "Report-Msgid-Bugs-To: https://github.com/VertOurs/Rature/issues\n"
-"POT-Creation-Date: 2026-12-13 20:00+0100\n"
+"POT-Creation-Date: 2026-12-17 13:17+0000\n"
 "PO-Revision-Date: 2026-10-29 20:00+0100\n"
 "Last-Translator: Machine translation\n"
 "Language-Team: Esperanto\n"
@@ -475,28 +475,28 @@ msgid "Send back to the reserve"
 msgstr "Resendi al la rezervo"
 
 #: data/ui/task_row.ui:63 data/ui/task_row.ui:65 data/ui/prepared_row.ui:47
-#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:46
-#: data/ui/reserve_row.ui:48
+#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:65
+#: data/ui/reserve_row.ui:67
 msgid "Priority"
 msgstr "Prioritata"
 
 #: data/ui/task_row.ui:75 data/ui/task_row.ui:77 data/ui/prepared_row.ui:59
-#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:58
-#: data/ui/reserve_row.ui:60 data/ui/recurring_row.ui:16
+#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:77
+#: data/ui/reserve_row.ui:79 data/ui/recurring_row.ui:16
 #: data/ui/recurring_row.ui:18
 msgid "More options"
 msgstr "Pliaj agoj"
 
-#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:77
+#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:96
 msgid "Rename"
 msgstr "Renomi"
 
-#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:94
+#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:113
 msgid "Move to tomorrow"
 msgstr "Movi al morgaŭ"
 
 #: data/ui/task_row.ui:120 data/ui/prepared_row.ui:104
-#: data/ui/reserve_row.ui:103 data/ui/recurring_row.ui:44
+#: data/ui/reserve_row.ui:141 data/ui/recurring_row.ui:44
 msgid "Delete"
 msgstr "Forigi"
 
@@ -529,9 +529,22 @@ msgstr "Aldoni taskon por morgaŭ…"
 msgid "Nothing is prepared."
 msgstr "Nenio estas preparita."
 
-#: data/ui/reserve_row.ui:32 data/ui/reserve_row.ui:34
+#: data/ui/schedule_dialog.ui:10 data/ui/schedule_dialog.ui:25
+msgid "Schedule"
+msgstr "Plani"
+
+#: data/ui/schedule_dialog.ui:20 data/ui/recurring_form.ui:22
+#: src/rature/ui/application.py:355 src/rature/ui/data_folder.py:206
+msgid "Cancel"
+msgstr "Nuligi"
+
+#: data/ui/reserve_row.ui:51 data/ui/reserve_row.ui:53
 msgid "Send to the day"
 msgstr "Sendi al hodiaŭ"
+
+#: data/ui/reserve_row.ui:132
+msgid "Remove date"
+msgstr "Forigi la daton"
 
 #: data/ui/reserve_view.ui:15
 msgid "Add to the reserve…"
@@ -549,11 +562,6 @@ msgstr "Redakti"
 msgid "Recurring task"
 msgstr "Ripetiĝanta tasko"
 
-#: data/ui/recurring_form.ui:22 src/rature/ui/application.py:295
-#: src/rature/ui/data_folder.py:206
-msgid "Cancel"
-msgstr "Nuligi"
-
 #: data/ui/recurring_form.ui:27
 msgid "Save"
 msgstr "Konservi"
@@ -562,21 +570,41 @@ msgstr "Konservi"
 msgid "Task text"
 msgstr "Teksto de la tasko"
 
-#: data/ui/recurring_form.ui:51
+#: data/ui/recurring_form.ui:59
+msgid "Days of the week"
+msgstr "Tagoj de la semajno"
+
+#: data/ui/recurring_form.ui:65
+msgid "Every month"
+msgstr "Ĉiumonate"
+
+#: data/ui/recurring_form.ui:78
 msgid "Days"
 msgstr "Tagoj"
 
-#: data/ui/recurring_form.ui:71
+#: data/ui/recurring_form.ui:98
 msgid "Every two weeks"
 msgstr "Ĉiun duan semajnon"
 
-#: data/ui/recurring_form.ui:82
+#: data/ui/recurring_form.ui:109
 msgid "This week"
 msgstr "Ĉi tiu semajno"
 
-#: data/ui/recurring_form.ui:88
+#: data/ui/recurring_form.ui:115
 msgid "Next week"
 msgstr "Venonta semajno"
+
+#: data/ui/recurring_form.ui:134
+msgid "Day of the month"
+msgstr "Tago de la monato"
+
+#: data/ui/recurring_form.ui:163
+msgid "In a shorter month, the last day."
+msgstr "En pli mallonga monato, la lasta tago."
+
+#: data/ui/recurring_form.ui:181
+msgid "Paused"
+msgstr "Paŭzigita"
 
 #: data/ui/recurring_view.ui:15 data/ui/recurring_view.ui:17
 msgid "Add a recurring task"
@@ -632,8 +660,8 @@ msgstr "Sume"
 msgid "General"
 msgstr "Ĝenerale"
 
-#: data/ui/shortcuts.ui:15 src/rature/ui/application.py:243
-#: src/rature/ui/application.py:334
+#: data/ui/shortcuts.ui:15 src/rature/ui/application.py:293
+#: src/rature/ui/application.py:394
 msgid "Quit"
 msgstr "Ĉesi"
 
@@ -682,7 +710,7 @@ msgstr "Nuligi redakton"
 #. month without a leading zero, %B the month; the names come out in
 #. your language. Reorder them and add words as your language needs.
 #. Do not translate the codes themselves.
-#: src/rature/core/dates.py:47
+#: src/rature/core/dates.py:48
 msgid "%A %-d %B"
 msgstr "%A, la %-d-a de %B"
 
@@ -691,71 +719,87 @@ msgstr "%A, la %-d-a de %B"
 #. month without a leading zero, %B the month, %Y the year. Reorder
 #. them and add words as your language needs. Do not translate the
 #. codes themselves.
-#: src/rature/core/dates.py:57
+#: src/rature/core/dates.py:58
 msgid "%-d %B %Y"
 msgstr "la %-d-a de %B %Y"
 
-#: src/rature/ui/application.py:135
+#. Translators: a strftime format for a short date without its
+#. year, e.g. "Dec 23", next to a reserve item scheduled for that
+#. day. %b is the abbreviated month, %-d the day of the month
+#. without a leading zero. Reorder them and add words as your
+#. language needs. Do not translate the codes themselves.
+#: src/rature/core/dates.py:73
+msgid "%b %-d"
+msgstr "%-d %b"
+
+#. Translators: the same short date with its year, e.g. "Jan 5, 2028",
+#. for a reserve item scheduled in another year. %Y is the year. Do not
+#. translate the codes themselves.
+#: src/rature/core/dates.py:77
+msgid "%b %-d, %Y"
+msgstr "%-d %b %Y"
+
+#: src/rature/ui/application.py:160
 msgid "This file was saved by a newer version of Rature."
 msgstr "Ĉi tiu dosiero estis konservita de pli nova versio de Rature."
 
-#: src/rature/ui/application.py:137
+#: src/rature/ui/application.py:162
 #, python-format
 msgid "Opening it could overwrite data. Update Rature to open this file: %s"
 msgstr ""
 "Malfermi ĝin povus anstataŭigi datumojn. Ĝisdatigu Rature por malfermi ĉi "
 "tiun dosieron: %s"
 
-#: src/rature/ui/application.py:170
+#: src/rature/ui/application.py:219
 msgid "The data file cannot be read."
 msgstr "La datumdosiero ne legeblas."
 
-#: src/rature/ui/application.py:171
+#: src/rature/ui/application.py:220
 #, python-format
 msgid "It may still be syncing, or it may be damaged: %s"
 msgstr "Eble ĝi ankoraŭ sinkroniĝas, aŭ ĝi estas difektita: %s"
 
-#: src/rature/ui/application.py:172
+#: src/rature/ui/application.py:221
 msgid "Set Aside and Start Empty"
 msgstr "Flankenmeti kaj komenci malplene"
 
-#: src/rature/ui/application.py:174
+#: src/rature/ui/application.py:223
 msgid "Set Aside and Save This Device's Data"
 msgstr "Flankenmeti kaj konservi la datumojn de ĉi tiu aparato"
 
-#: src/rature/ui/application.py:181
+#: src/rature/ui/application.py:230
 msgid "The data file is missing."
 msgstr "La datumdosiero mankas."
 
-#: src/rature/ui/application.py:182
+#: src/rature/ui/application.py:231
 #, python-format
 msgid "No data file was found in this folder: %s"
 msgstr "Neniu datumdosiero troviĝis en ĉi tiu dosierujo: %s"
 
-#: src/rature/ui/application.py:183 src/rature/ui/application.py:284
+#: src/rature/ui/application.py:232 src/rature/ui/application.py:344
 #: src/rature/ui/data_folder.py:180
 msgid "Start Empty"
 msgstr "Komenci malplene"
 
-#: src/rature/ui/application.py:185 src/rature/ui/application.py:291
+#: src/rature/ui/application.py:234 src/rature/ui/application.py:351
 msgid "Save This Device's Data"
 msgstr "Konservi la datumojn de ĉi tiu aparato"
 
-#: src/rature/ui/application.py:193
+#: src/rature/ui/application.py:242
 msgid "Rature cannot reach its data folder."
 msgstr "Rature ne povas atingi sian datumdosierujon."
 
-#: src/rature/ui/application.py:194
+#: src/rature/ui/application.py:243
 #, python-format
 msgid "It may have been moved or deleted, or access to it removed: %s"
 msgstr ""
 "Eble ĝi estis movita aŭ forigita, aŭ la aliro al ĝi estis forprenita: %s"
 
-#: src/rature/ui/application.py:196 src/rature/ui/window.py:566
+#: src/rature/ui/application.py:245 src/rature/ui/window.py:641
 msgid "Choose a Folder…"
 msgstr "Elekti dosierujon…"
 
-#: src/rature/ui/application.py:243
+#: src/rature/ui/application.py:293
 msgid "Try Again"
 msgstr "Reprovi"
 
@@ -763,20 +807,18 @@ msgstr "Reprovi"
 #. into the folder as soon as it is confirmed. On a second
 #. computer, an empty folder has most often not finished its
 #. first sync: the empty day would go to the other device.
-#: src/rature/ui/application.py:279 src/rature/ui/data_folder.py:172
+#: src/rature/ui/application.py:329 src/rature/ui/data_folder.py:172
 msgid "Start from an empty day?"
 msgstr "Ĉu komenci per malplena tago?"
 
-#. App.start_empty merges this folder's private copy
-#. into the day it writes (docs/adr/0010).
-#: src/rature/ui/application.py:290
+#: src/rature/ui/application.py:335
 msgid ""
 "Rature brings back what this device last saved, if it still holds a copy."
 msgstr ""
 "Rature revenigas tion, kion ĉi tiu aparato laste konservis, se ĝi ankoraŭ "
 "havas kopion."
 
-#: src/rature/ui/application.py:281 src/rature/ui/application.py:288
+#: src/rature/ui/application.py:339 src/rature/ui/application.py:348
 #: src/rature/ui/data_folder.py:175
 msgid ""
 "Changes made on your other synced devices will come back at their next sync."
@@ -784,16 +826,16 @@ msgstr ""
 "Ŝanĝoj faritaj en viaj aliaj sinkronigitaj aparatoj revenos ĉe ilia venonta "
 "sinkronigo."
 
-#: src/rature/ui/application.py:286
+#: src/rature/ui/application.py:346
 msgid "Save this device's data?"
 msgstr "Ĉu konservi la datumojn de ĉi tiu aparato?"
 
 #. SPECIFICATION.md §3.6 situation 4.
-#: src/rature/ui/application.py:303
+#: src/rature/ui/application.py:363
 msgid "Rature could not use its data folder."
 msgstr "Rature ne povis uzi sian datumdosierujon."
 
-#: src/rature/ui/application.py:306
+#: src/rature/ui/application.py:366
 #, python-format
 msgid ""
 "Check that this folder can be read and written, and that the disk is not "
@@ -802,8 +844,8 @@ msgstr ""
 "Kontrolu, ke ĉi tiu dosierujo estas legebla kaj skribebla, kaj ke la disko "
 "ne estas plena: %s"
 
-#: src/rature/ui/application.py:319 src/rature/ui/data_folder.py:144
-#: src/rature/ui/window.py:564
+#: src/rature/ui/application.py:379 src/rature/ui/data_folder.py:144
+#: src/rature/ui/window.py:639
 msgid "Close"
 msgstr "Fermi"
 
@@ -886,17 +928,36 @@ msgstr "Forigi la prioritaton"
 msgid "Mark as priority"
 msgstr "Marki kiel prioritatan"
 
-#: src/rature/ui/recurring_row.py:71
+#: src/rature/ui/recurring_row.py:70
+msgid "paused"
+msgstr "paŭzigita"
+
+#. No ordinal ("the 5th"): its rules differ in every language,
+#. and gettext has none for them.
+#: src/rature/ui/recurring_row.py:78
+#, python-format
+msgid "Every month on day %d"
+msgstr "Ĉiumonate, la %d-an"
+
+#: src/rature/ui/recurring_row.py:85
 msgid "this week"
 msgstr "ĉi-semajne"
 
-#: src/rature/ui/recurring_row.py:73
+#: src/rature/ui/recurring_row.py:87
 msgid "next week"
 msgstr "venontsemajne"
 
-#: src/rature/ui/recurring_row.py:74
+#: src/rature/ui/recurring_row.py:88
 msgid "every two weeks"
 msgstr "ĉiun duan semajnon"
+
+#: src/rature/ui/reserve_row.py:94
+msgid "Change date…"
+msgstr "Ŝanĝi la daton…"
+
+#: src/rature/ui/reserve_row.py:94
+msgid "Schedule…"
+msgstr "Plani…"
 
 #: src/rature/ui/task_row.py:70
 msgid "Undo the strike"
@@ -906,40 +967,48 @@ msgstr "Malforstreki"
 msgid "Strike through"
 msgstr "Forstreki"
 
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Restore"
+msgstr "Restarigi"
+
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Skip Tomorrow"
+msgstr "Preterlasi morgaŭ"
+
 #: src/rature/ui/window.py:507
 msgid "The data file is not ready yet. Try again in a moment."
 msgstr "La datumdosiero ankoraŭ ne estas preta. Reprovu post momento."
 
-#: src/rature/ui/window.py:446
+#: src/rature/ui/window.py:515
 msgid "This task changed on another device."
 msgstr "Ĉi tiu tasko ŝanĝiĝis en alia aparato."
 
-#: src/rature/ui/window.py:511
+#: src/rature/ui/window.py:586
 msgid "Changes could not be saved to disk."
 msgstr "Ne eblis konservi la ŝanĝojn al la disko."
 
-#: src/rature/ui/window.py:517
+#: src/rature/ui/window.py:592
 msgid "Two devices changed the data at the same time. Both versions were kept."
 msgstr ""
 "Du aparatoj samtempe ŝanĝis la datumojn. Ambaŭ versioj estis konservitaj."
 
-#: src/rature/ui/window.py:521 src/rature/ui/window.py:565
+#: src/rature/ui/window.py:596 src/rature/ui/window.py:640
 msgid "Open Folder"
 msgstr "Malfermi dosierujon"
 
-#: src/rature/ui/window.py:524
+#: src/rature/ui/window.py:599
 msgid "A new day has started."
 msgstr "Nova tago komenciĝis."
 
-#: src/rature/ui/window.py:525
+#: src/rature/ui/window.py:600
 msgid "Dismiss"
 msgstr "Fermi"
 
-#: src/rature/ui/window.py:561
+#: src/rature/ui/window.py:636
 msgid "Data Folder"
 msgstr "Datumdosierujo"
 
-#: src/rature/ui/window.py:562
+#: src/rature/ui/window.py:637
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "Rature konservas siajn datumojn en: %s"

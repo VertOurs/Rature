@@ -70,3 +70,37 @@ def test_the_date_with_year_follows_the_catalogue_or_falls_back(
     assert dates.date_with_year(date(2026, 10, 5)) == "5 de October de 2026"
     dates.use_catalogue_format(enabled=False)
     assert dates.date_with_year(date(2026, 10, 5)) == "5 October 2026"
+
+
+# The short date of a scheduled reserve item (SPECIFICATION.md §3.3).
+
+
+def test_a_short_date_has_no_year_within_the_reference_year() -> None:
+    today = date(2026, 12, 7)
+    assert dates.short_date(date(2026, 12, 23), today=today) == "Dec 23"
+    assert dates.short_date(date(2026, 12, 8), today=today) == "Dec 8"
+
+
+def test_a_short_date_in_another_year_shows_it() -> None:
+    assert dates.short_date(date(2027, 1, 5), today=date(2026, 12, 7)) == "Jan 5, 2027"
+
+
+def test_a_translated_short_date_follows_the_catalogue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    formats = {"%b %-d": "%-d %b", "%b %-d, %Y": "%-d %b %Y"}
+    monkeypatch.setattr(dates, "_", formats.__getitem__)
+    today = date(2026, 12, 7)
+    assert dates.short_date(date(2026, 12, 23), today=today) == "23 Dec"
+    assert dates.short_date(date(2027, 1, 5), today=today) == "5 Jan 2027"
+
+
+def test_without_a_time_locale_the_short_date_keeps_the_source_format(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    formats = {"%b %-d": "%-d %b", "%b %-d, %Y": "%-d %b %Y"}
+    monkeypatch.setattr(dates, "_", formats.__getitem__)
+    monkeypatch.setattr(dates, "_use_catalogue", False)
+    today = date(2026, 12, 7)
+    assert dates.short_date(date(2026, 12, 23), today=today) == "Dec 23"
+    assert dates.short_date(date(2027, 1, 5), today=today) == "Jan 5, 2027"

@@ -88,7 +88,8 @@ le comportement de l'utilisateur est hors sujet.
   la zone de saisie du jour le fait en un geste (§3.2)
 - Le numéro d'une tâche est une étiquette attribuée à son entrée dans la
   journée : à l'ajout, au tirage depuis la réserve, au retour depuis Demain
-  ou au passage du jour pour une tâche préparée (§2.5). Une tâche de Demain
+  ou au passage du jour pour une tâche préparée ou un item de réserve
+  programmé (§2.5). Une tâche de Demain
   n'a pas de numéro. Il ne change jamais, ni à la rature, ni à la suppression, ni au réordonnancement, ni au
   passage d'une tâche dans le bloc « Rayées »
 - L'ordre d'affichage est indépendant du numéro. Une liste réordonnée peut
@@ -100,7 +101,9 @@ le comportement de l'utilisateur est hors sujet.
 
 ### 2.5 Réserve et récurrentes
 
-**Réserve** : liste mère sans date. Tout ce qui traîne. On y puise le matin,
+**Réserve** : liste mère, sans date par défaut (depuis le 16 décembre
+2026, un item peut porter la date de son entrée dans la journée, voir
+« Item programmé » ci-dessous). Tout ce qui traîne. On y puise le matin,
 elle n'est jamais affichée mélangée à la liste du jour.
 
 **Ordre de la réserve** : celui de la liste, sans tri. Un ajout, un renvoi
@@ -141,6 +144,36 @@ l'archive, ni dans le journal de suppressions, donc absente des comptages de
 §2.6, comme si elle n'avait jamais été tirée. Aucune annulation : le geste
 inverse est le tirage.
 
+**Item programmé** : un item de réserve peut porter la date à laquelle il
+entre de lui-même dans la journée (`scheduled`, absente par défaut).
+Ajouté le 16 décembre 2026 (U1 du cadrage du même jour, ADR 0012).
+
+- **Ce n'est pas une échéance.** La date dit seulement quel matin l'item
+  se tire tout seul. Rien ne signale un item « en retard », et aucune vue
+  ne range les items par date : un item dont la date est passée est dans
+  la journée, ou revenu en réserve sans date. C'est ce qui le distingue
+  de l'agenda, toujours écarté ; l'ADR 0008 écartait aussi les items
+  datés en réserve, que VertOurs a rouverts le 16 décembre 2026
+  (ADR 0012). Une seule exception, jusqu'au passage du jour suivant : un
+  item arrivé par la fusion après le passage du jour, avec une date déjà
+  atteinte. Sa ligne affiche cette date comme une autre, sans rien de
+  plus, et il entre dans la journée au passage suivant
+- **Poser, changer, retirer la date** sont des gestes (§2.9). La date
+  posée est toujours postérieure à la date de référence ; `core` refuse
+  les autres. L'ordre de la réserve ne change pas : une date ne trie rien
+- **Au passage du jour vers une date D**, chaque item daté de D ou
+  d'avant quitte la réserve et entre dans la journée (point 6 bis
+  ci-dessous), comme un tirage manuel : la tâche est d'origine réserve et
+  garde l'item dans `source_id`. Non faite, elle retourne en réserve au
+  passage du jour suivant, **sans date**
+- **Jamais perdu** : un item dont la date passe pendant que Rature est
+  fermé entre dans la première journée qui s'ouvre ensuite
+- **Tirer l'item à la main**, ou le préparer pour Demain, avant sa date
+  reste possible : c'est un geste explicite, la tâche prend le relais et
+  la date part avec l'item. Un renvoi manuel ne rend jamais une date
+- La date n'apparaît ni dans les statistiques (§2.6), ni dans la copie
+  texte (§3.12), ni dans les archives : elle ne vit que sur l'item
+
 **Priorité** : un seul niveau, une tâche du jour ou un item de réserve est
 prioritaire ou ne l'est pas (`priority`, faux par défaut). C'est un
 marqueur visuel, rien d'autre : il ne change **ni l'ordre d'affichage, ni
@@ -163,8 +196,34 @@ Les modèles récurrents n'ont pas de priorité. La priorité n'apparaît ni
 dans les statistiques (§2.6), ni dans la copie texte (§3.12), ni dans la
 fenêtre d'archives (§3.5) ; la donnée reste conservée dans les archives.
 
-**Récurrentes** : modèles de tâches associés à des jours de la semaine,
-injectés automatiquement au passage à une nouvelle journée.
+**Récurrentes** : modèles de tâches associés à des jours de la semaine, ou
+depuis le 16 décembre 2026 à un jour du mois, injectés automatiquement au
+passage à une nouvelle journée.
+
+**Récurrente mensuelle** : ajoutée le 16 décembre 2026 (U2, ADR 0012). Un
+modèle est hebdomadaire ou mensuel, jamais les deux. Mensuel, il porte un
+jour du mois (`month_day`, de 1 à 31) et aucun jour de la semaine ; il est
+dû ce jour-là, et le dernier jour d'un mois plus court (le 31 tombe le
+30 avril, le 28 ou le 29 février). Un jour où Rature n'est pas ouvert, la
+règle des autres récurrentes s'applique : seules celles de la date qui
+s'ouvre sont injectées, l'occurrence manquée n'est pas rattrapée.
+
+**Sauter une récurrente** : ajouté le 16 décembre 2026 (U3, ADR 0012). Un
+modèle peut sauter une date précise (`skipped`, une liste de dates). Le
+seul geste saute le lendemain de la date de référence, depuis Demain
+(§3.16), et « Restore » retire ce saut. Ce lendemain est celui que la
+ligne annonçait : un clic entre le changement de jour et le passage du
+jour vise encore ce jour-là. Le saut est refusé pour une date que la
+journée en mémoire a déjà atteinte, la tâche étant alors dans la liste.
+Un modèle n'est pas injecté à une date qu'il saute ; rien d'autre ne
+change, ni ses jours, ni sa parité, ni les fois suivantes. Le passage du
+jour vers une date D retire de chaque modèle les sauts antérieurs à D.
+
+**Pause** : ajoutée le 16 décembre 2026 (U4, ADR 0012). Un modèle peut
+être mis en pause (`paused`), sans date de fin. En pause, il n'est ni
+injecté, ni affiché dans Demain. La reprise ne change que cet état : les
+jours, la cadence et le lundi d'une récurrente une semaine sur deux
+restent tels quels, donc la parité ne bouge pas (§2.7.7).
 
 **Récurrente une semaine sur deux** : un modèle peut ne valoir qu'une
 semaine sur deux. Il porte alors, en plus de ses jours, le lundi d'une
@@ -229,11 +288,16 @@ toute tâche tirée (point 2).
 
 **Récurrentes affichées dans Demain** : celles qui sont dues à la date de
 référence plus un jour, parité comprise (§2.7.7), dans l'ordre où le passage
-du jour les injecterait. En lecture seule : aucune action sur elles depuis
-Demain. Limite acceptée : après plusieurs jours sans ouverture, le passage
+du jour les injecterait. Une récurrente en pause n'y figure pas. Une
+récurrente qui saute cette date y reste, marquée comme sautée. En lecture
+seule, à une exception près depuis le 16 décembre 2026 : sauter le
+lendemain, ou annuler ce saut (§3.16). À leur suite, dans l'ordre de la
+réserve, les **items programmés** que le passage du jour ferait entrer
+s'il avait lieu demain : ceux datés du lendemain de la date de référence,
+ou d'avant. Aucune action sur eux depuis Demain. Limite acceptée : après plusieurs jours sans ouverture, le passage
 du jour injecte les récurrentes de la date qui s'ouvre réellement, qui
 peuvent différer de celles affichées la veille. L'affichage est une
-indication, la règle reste le point 6.
+indication, la règle reste les points 6 et 6 bis.
 
 **Ce que Demain ne touche pas** : ni les statistiques (§2.6), ni la copie
 texte (§3.12), ni les archives. La liste vit dans le fichier principal
@@ -271,6 +335,22 @@ traces vides : deux appareils qui migrent le même fichier obtiennent
 exactement le même résultat, et toute vraie modification l'emporte.
 Sauvegarde avant migration inchangée (§2.7.10).
 
+**Format : version 6.** Ajouté le 16 décembre 2026 (ADR 0012), une seule
+montée pour U1 à U4. Chaque item de réserve gagne `scheduled` (une date,
+ou `null`). Chaque récurrente gagne `month_day` (un entier de 1 à 31, ou
+`null`), `skipped` (une liste de dates, triée, sans doublon) et `paused`
+(un booléen). La migration 5 → 6 donne `null`, `null`, une liste vide et
+`false`, sans toucher aucun `modified` : deux appareils qui migrent le
+même fichier obtiennent le même résultat. Un fichier d'archive ne change
+que de numéro de version. Invariants refusés par `core` au chargement
+comme à la construction : un modèle qui n'est ni hebdomadaire ni mensuel,
+ou les deux ; un `month_day` hors de 1 à 31 ; un modèle mensuel avec un
+lundi de semaine active. Une liste `skipped` non triée ou avec un doublon
+n'est pas refusée : `core` la range et l'écrit triée, sans doublon. Sauvegarde avant migration inchangée (§2.7.10).
+**Tous les appareils passent à cette version le même jour**, compagnon
+Android compris : une version antérieure refuse d'écrire ce fichier
+(§2.9).
+
 **Date de référence** : la date locale, jamais UTC. La bascule d'un jour à
 l'autre a lieu à 04:00 heure locale. Une liste remplie à 01:00 appartient à
 la journée de la veille. Au changement d'heure, la bascule suit l'heure
@@ -290,9 +370,14 @@ changé, et vérifié périodiquement tant que l'application reste ouverte :
 5. Le compteur repart à 1, la liste est déverrouillée. Le journal de
    suppressions part avec l'archive, la nouvelle journée démarre avec un
    journal vide
-6. Les récurrentes du jour sont injectées
+6. Les récurrentes du jour sont injectées, sauf celles en pause et celles
+   qui sautent cette date. Les sauts des dates passées sont retirés
+
+   6 bis. Les items de réserve programmés pour cette date ou avant
+   entrent dans la journée, dans l'ordre de la réserve, à la suite des
+   récurrentes, comme un tirage manuel. Ajouté le 16 décembre 2026
 7. Les tâches préparées dans Demain entrent dans la journée, dans leur
-   ordre, à la suite des récurrentes, comme si elles avaient été dictées en
+   ordre, à la suite des récurrentes et des items programmés, comme si elles avaient été dictées en
    début de journée. Elles reçoivent leurs numéros à ce moment-là et
    gardent leur `id`, leur origine, leur trace de réserve et leur priorité.
    Demain se vide. Ajouté au chantier 7.3
@@ -301,7 +386,8 @@ Si plusieurs jours se sont écoulés depuis la dernière ouverture, le passage
 du jour ne s'exécute qu'une fois. La journée enregistrée est archivée sous sa
 propre date. Les jours intermédiaires n'existent pas, ils ne sont ni
 archivés, ni peuplés. Seules les récurrentes du jour courant sont injectées,
-puis la liste préparée, une seule fois, dans la journée qui s'ouvre.
+puis les items programmés dont la date est atteinte ou passée, puis la
+liste préparée, une seule fois, dans la journée qui s'ouvre.
 
 **Passage du jour déterministe.** Ajouté au chantier 10 (ADR 0010). Deux
 appareils qui passent le même jour sur les mêmes données produisent les
@@ -347,6 +433,62 @@ mêmes éléments, pour que la fusion (§2.9) les reconnaisse :
   termine, en UTC ; la marge couvre tous les fuseaux
 - le passage peut aller jusqu'à une date donnée, celle de l'autre version,
   et pas seulement celle de l'horloge
+- depuis le format 6 (ADR 0012) : un item programmé qui entre dans la
+  journée devient une tâche dont l'identifiant est calculé à partir de la
+  date de la journée qui s'ouvre et de l'item ; elle prend la date de
+  modification de l'item, qui laisse dans la réserve une trace à cette
+  même date. Revenue en réserve au passage suivant, elle donne un item
+  daté strictement après elle, que cette trace soit encore là ou non.
+  Une récurrente due mais en pause, ou qui saute cette date,
+  n'est pas injectée et laisse dans la nouvelle journée la trace de la
+  tâche qu'elle aurait créée, datée de la modification du modèle : sur un
+  appareil qui n'avait pas encore reçu la pause ou le saut, la tâche
+  injectée disparaît à la fusion, et une récurrente reprise ou restaurée
+  ailleurs, plus récente que la trace, reste. Ces traces ne deviennent
+  pas des traces de réserve au passage suivant : le passage reconnaît
+  l'identifiant que chaque modèle présent donnerait à sa tâche de la
+  journée qui se termine. Le retrait des sauts passés ne change aucune
+  date de modification
+
+**Une tâche tirée d'un item programmé s'efface devant son item.** Ajouté
+le 16 décembre 2026 (ADR 0012), seule règle que le format 6 ajoute à la
+fusion (§2.9). Un appareil qui passe le jour sur des données qu'il n'a pas
+rafraîchies tire une tâche d'un item que l'autre appareil a déjà traité :
+entré à sa date puis rayé, supprimé, rendu à la réserve, tiré à la main,
+ou débarrassé de sa date. À la fusion, une tâche du jour non rayée, tirée
+d'un item programmé par le passage vers cette journée, quitte la journée
+quand la réserve fusionnée contient son item dans une version modifiée
+après elle, ou une trace de cet item postérieure à elle. Elle laisse une
+trace dans la journée. Une tâche rayée ne s'efface jamais, une tâche
+modifiée après l'item non plus. Un retrait de date se propage donc aussi
+bien qu'un ajout, et un item fait la veille ne revient pas.
+
+Pour qu'un appareil ne défasse pas ses propres gestes à sa fusion
+suivante : un geste sur une telle tâche (rayer, dérayer, renommer,
+marquer, annuler sa suppression, la ramener de Demain) la date après
+tout ce que la réserve contient sur son item, quelle que soit l'horloge
+de l'appareil. Toute autre tâche reste datée par l'horloge.
+
+**Item aux deux endroits.** Après une fusion, un item peut être à la fois
+en réserve et dans la journée, sous la forme de cette tâche : elle a été
+modifiée sur l'appareil en retard après que l'item l'a été ailleurs. Un
+geste sur la copie en réserve (renommer, marquer, dater, tirer, préparer
+pour Demain) est alors le dernier geste sur l'item et l'emporte en
+entier : la tâche plus ancienne et non rayée quitte la journée tout de
+suite, comme la fusion le ferait, et ce qui avait été changé sur elle est
+perdu, comme pour un élément modifié sur deux appareils. **Supprimer** la
+copie en réserve fait exception : la tâche reste dans la journée, et
+retournera en réserve au passage du jour si elle n'est pas faite.
+Supprimer ce qui ressemble à un doublon ne doit jamais retirer les deux,
+il ne resterait rien de l'item et rien à annuler. Dans l'autre sens, rien
+ne change : supprimer la tâche détruit l'item dont elle vient (§2.7.3).
+
+Limites acceptées du format 6 : les traces vivent 30 jours (§2.9), donc
+un appareil qui passe le jour sur des données vieilles de plus de
+30 jours peut ramener un item programmé rayé ou supprimé ailleurs, comme
+tout élément retiré depuis aussi longtemps. Une tâche non faite du jour
+dont le texte est celui d'un item programmé est écartée comme doublon au
+passage du jour (§2.7.8), et revient à la date de l'item.
 
 Limites acceptées : le dédoublonnage du point 3 (§2.7.8) compare avec la
 réserve de chaque appareil. Un doublon en réserve reste possible,
@@ -450,6 +592,13 @@ explicite de ses jours. « Tous les jours » s'écrit `[0, 1, 2, 3, 4, 5, 6]`.
 L'interface interdit de valider une récurrente sans aucun jour coché. La
 couche `core/` refuse une liste vide et lève une erreur.
 
+Depuis le 16 décembre 2026 (§2.5, ADR 0012), la règle vaut pour une
+récurrente hebdomadaire. Une récurrente mensuelle porte un jour du mois
+et une liste de jours vide ; `core` refuse un modèle sans jours ni jour
+du mois, comme un modèle qui aurait les deux. Le motif ci-dessous tient
+toujours : aucun état d'un modèle ne signifie « tous les jours » par
+accident. Pour arrêter une récurrente sans la supprimer, il y a la pause.
+
 Motif : une liste vide interprétée comme « tous les jours » produit exactement
 l'inverse de ce que l'utilisateur croit faire en décochant tout. Le cas le
 plus probable est une désactivation qui déclenche la récurrente sept jours
@@ -535,7 +684,9 @@ Le choix transmis par l'interface a trois valeurs explicites, une par état
 du formulaire : chaque semaine (case décochée), une semaine sur deux active
 cette semaine, une semaine sur deux active la semaine prochaine. Repasser
 une récurrente en hebdomadaire est donc possible : son
-`every_other_week_from` redevient `null`.
+`every_other_week_from` redevient `null`. Depuis le 16 décembre 2026, une
+quatrième valeur désigne la cadence mensuelle (§2.5), qui n'a ni jours de
+la semaine ni parité : `every_other_week_from` y est toujours `null`.
 
 **Limite acceptée** : un formulaire laissé ouvert pendant la bascule du
 lundi 04:00 interprète le choix avec la nouvelle semaine. « This week »
@@ -648,7 +799,9 @@ active.
 
 **Geste.** Toute action qui modifie les données : ajouter, rayer, dérayer,
 renommer, marquer, supprimer, annuler une suppression, réordonner, figer,
-tirer, renvoyer, décaler, éditer une récurrente. Ni la navigation, ni la
+tirer, renvoyer, décaler, éditer une récurrente, programmer un item de
+réserve ou retirer sa date, sauter une récurrente ou annuler ce saut, la
+mettre en pause ou la reprendre. Ni la navigation, ni la
 copie en texte, ni les archives, ni les statistiques ne sont des gestes :
 elles n'écrivent rien. « Premier geste » en §2.5 désigne le premier geste
 au sens de cette définition.
@@ -688,6 +841,20 @@ du jour, tâche préparée, item de réserve, récurrente.
 - **L'élément entier** : la version modifiée le plus récemment gagne en
   entier, comme une entrée KeePass. Égalité parfaite : un départage fixe,
   le même sur les deux appareils
+- **Les champs du format 6** (date d'un item, jour du mois, sauts et
+  pause d'une récurrente, §2.5) suivent la même règle : ils voyagent avec
+  leur élément, et la version modifiée le plus récemment gagne en entier.
+  Aucun champ ne se fusionne seul ; les listes de sauts de deux versions
+  ne s'additionnent jamais. Une date retirée, un saut annulé, une pause
+  levée sont des modifications comme les autres et l'emportent sur une
+  version plus ancienne qui les porte encore (ADR 0012). Comme pour tout
+  élément, un autre geste plus récent sur le même élément, fait sans
+  avoir reçu le retrait, le fait revenir : c'est la limite connue
+  ci-dessous
+- **Une tâche tirée d'un item programmé** par le passage du jour s'efface
+  devant une version plus récente de cet item, ou une trace plus récente
+  de cet item, dans la réserve fusionnée (§2.5, ADR 0012). C'est la seule
+  règle qui relie deux listes
 - **Les retraits laissent une trace** : quand un élément quitte une liste
   (supprimé, tiré, renvoyé, décalé, passage du jour), Rature garde son
   identifiant, sa liste et la date. À la fusion, un élément ne survit à sa
@@ -1218,7 +1385,10 @@ la réserve, c'est un déplacement et non une copie, §2.5. Il est insensible
 quand la liste du jour est figée.
 
 **Menu de ligne** : Rename, `Mark as priority` ou `Remove priority` selon
-l'état de l'item, `Move to tomorrow` depuis le chantier 7.3, puis Delete. Le
+l'état de l'item, `Move to tomorrow` depuis le chantier 7.3, puis, depuis
+le 16 décembre 2026, `Schedule…` sur un item sans date, ou `Change date…`
+et `Remove date` sur un item daté, puis Delete. Les entrées de ce menu
+sont en casse de phrase, comme `Mark as priority`. Le
 renommage est en place, comme en §3.2. La
 priorité s'affiche comme en §3.2 : même icône, même colonne, juste avant le
 bouton de menu. Marquer est autorisé sur une liste du jour figée, qui ne
@@ -1245,6 +1415,40 @@ panneau latéral, appellent **la même méthode de la fenêtre**. L'item quitte
 la réserve et réapparaît en fin de Demain. Toujours disponible, y compris
 sur une liste du jour figée : Demain n'a pas de verrou.
 
+**Programmer.** Ajouté le 16 décembre 2026, règles en §2.5 (U1,
+ADR 0012).
+
+```
+│  │  repair the bike light          →    ★   ⋮   │  │
+│  │  call the dentist · Dec 23      →        ⋮   │  │
+```
+
+- **La date sur la ligne** : à la suite du texte, séparée par un point
+  médian, atténuée, au format court de la locale (`Dec 23`), avec l'année
+  quand elle n'est pas celle de la date de référence (`Jan 5, 2028`). Le
+  format vient du catalogue, comme la date longue (§3.8), et la chaîne
+  affichée vient de `core`. La ligne ne change ni de place ni d'aspect
+  par ailleurs : une date ne trie rien et ne signale rien. La date
+  `created` reste invisible, comme avant
+- **`Schedule…` et `Change date…`** ouvrent le même `AdwDialog` : un
+  calendrier (`GtkCalendar`), `Cancel` et `Schedule` dans l'en-tête, comme
+  le formulaire des récurrentes (§3.4). Il s'ouvre sur la date de l'item,
+  ou sur le lendemain de la date de référence ; sur ce lendemain aussi
+  quand la date de l'item est déjà atteinte (item arrivé par la fusion
+  après le passage du jour, §2.5). La date se masque avec le texte
+  pendant un renommage en place. **`Schedule` est
+  insensible sur la date de référence ou une date passée** : le refus de
+  `core` se traduit par un bouton inactif, jamais par une erreur. Le
+  premier jour possible vient de `core`, l'interface ne calcule aucune
+  date
+- **`Remove date`** retire la date sans confirmation : le geste inverse
+  est `Schedule…`
+- Les trois sont autorisés sur une liste du jour figée, qui ne concerne
+  pas la réserve. Envoyer l'item au jour ou le préparer pour Demain reste
+  possible sur un item daté (§2.5)
+- Aucun autre retour : ni compte à rebours, ni couleur à l'approche de la
+  date, ni tri (§2.3)
+
 ---
 
 ### 3.4 Vue Récurrentes
@@ -1262,6 +1466,12 @@ sur une liste du jour figée : Demain n'a pas de verrou.
 │  ├──────────────────────────────────────────────┤  │
 │  │  swimming                                ⋮   │  │
 │  │  Tue Thu · every two weeks · this week       │  │
+│  ├──────────────────────────────────────────────┤  │
+│  │  pay the rent                            ⋮   │  │
+│  │  Every month on day 5                        │  │
+│  ├──────────────────────────────────────────────┤  │
+│  │  choir                    (grisée)       ⋮   │  │
+│  │  Wed · paused                                │  │
 │  └──────────────────────────────────────────────┘  │
 └────────────────────────────────────────────────────┘
 ```
@@ -1273,6 +1483,13 @@ puis `· this week` si la semaine de la date de référence est active, sinon
 `· next week`. Cette information vient de `core`, l'interface ne calcule
 aucune parité. Pas de barre de saisie
 en pied : la création demande un texte et des jours, donc un formulaire.
+
+Depuis le 16 décembre 2026 (§2.5, ADR 0012) : pour une récurrente
+mensuelle, le sous-titre est `Every month on day 5`, avec son jour du
+mois ; aucun jour de la semaine n'y figure. Pour une récurrente en pause,
+la ligne est atténuée et le sous-titre se termine par `· paused` : le
+gris seul ne se lit pas avec un lecteur d'écran. Le menu de ligne ne
+change pas : la pause se règle dans le formulaire.
 
 Le bouton `+` de l'en-tête ouvre le formulaire de création. Le menu de ligne
 contient Edit, qui ouvre le même formulaire prérempli, puis Delete.
@@ -1321,6 +1538,42 @@ en infobulle.
 
 Rien n'affiche « tous les jours » : sept boutons cochés se lisent
 directement.
+
+**Cadence hebdomadaire ou mensuelle.** Ajouté le 16 décembre 2026 (U2).
+En tête du formulaire, sous le texte, deux bascules exclusives groupées,
+du même style que `This week` et `Next week` : `Days of the week`, active
+par défaut, et `Every month`. Une récurrente est l'une ou l'autre.
+
+```
+│  [ Task text                          ]  │
+│                                          │
+│  (Days of the week)(Every month)         │
+│                                          │
+│  Day of the month            [ 5  - + ]  │
+│  In a shorter month, the last day.       │
+│                                          │
+│  Paused                          ( o )   │
+```
+
+- `Days of the week` montre les jours et la case `Every two weeks`,
+  exactement comme avant
+- `Every month` les remplace par `Day of the month`, un champ numérique
+  de 1 à 31 (`GtkSpinButton`), 1 par défaut, et la phrase `In a shorter
+  month, the last day.`
+- **Save** reste insensible tant que le texte est vide ; en hebdomadaire,
+  tant qu'aucun jour n'est coché. En mensuel, le champ a toujours une
+  valeur valide
+- en édition, la bascule et le champ reprennent la cadence du modèle,
+  que `core` indique. Passer d'une cadence à l'autre à l'enregistrement
+  remplace l'une par l'autre : les jours cochés d'une récurrente devenue
+  mensuelle ne sont pas gardés
+
+**Pause.** Ajouté le 16 décembre 2026 (U4). En bas du formulaire, un
+interrupteur `Paused`, présent en création comme en édition. En création
+il est désactivé ; en édition il reprend l'état du modèle, comme la
+bascule de cadence : renommer une récurrente en pause ne la reprend pas.
+Il ne change que l'état de pause : enregistrer une reprise sans toucher
+au reste garde jours, cadence et parité (§2.5).
 
 ---
 
@@ -1594,7 +1847,9 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Saisie de Demain | `Add a task for tomorrow…` |
 | Saisie de la réserve | `Add to the reserve…` |
 | Recherche dans les archives | `Search the archives…` |
-| Menu de ligne | `Rename`, `Edit`, `Mark as priority`, `Remove priority`, `Move to tomorrow`, `Move to today`, `Delete` |
+| Menu de ligne | `Rename`, `Edit`, `Mark as priority`, `Remove priority`, `Move to tomorrow`, `Move to today`, `Schedule…`, `Change date…`, `Remove date`, `Delete` |
+| Dialogue de programmation (§3.3) | `Schedule` (titre et bouton), `Cancel` |
+| Récurrente de Demain (§3.16) | `Skip Tomorrow`, `Restore` |
 | Icône de priorité, nom accessible et infobulle | `Priority` |
 | Infobulle de rature | `Strike through`, `Undo the strike` |
 | Infobulle d'annulation de suppression | `Undo delete` |
@@ -1607,8 +1862,10 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Infobulle d'ajout de récurrente | `Add a recurring task` |
 | Menu principal, nom accessible et infobulle | `Main menu` |
 | Menu de ligne, nom accessible et infobulle | `More options` |
-| Formulaire récurrent | `Recurring task`, `Task text`, `Days`, `Every two weeks`, `This week`, `Next week`, `Cancel`, `Save` |
+| Formulaire récurrent | `Recurring task`, `Task text`, `Days`, `Every two weeks`, `This week`, `Next week`, `Cancel`, `Save`, et depuis le 16 décembre 2026 `Days of the week`, `Every month`, `Day of the month`, `In a shorter month, the last day.`, `Paused` |
 | Sous-titre de récurrente une semaine sur deux | `every two weeks`, `this week`, `next week` |
+| Sous-titre de récurrente mensuelle | `Every month on day %d` |
+| Sous-titre de récurrente en pause | `paused` |
 | Vue Jour vide | `The list is empty.` |
 | Demain vide | `Nothing is prepared.` |
 | Réserve vide | `The reserve is empty.` |
@@ -1640,6 +1897,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Alerte dossier de données inutilisable | `Rature could not use its data folder.`, `Check that this folder can be read and written, and that the disk is not full: %s`, `Quit` au démarrage, `Close` en cours d'exécution |
 | Format de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `%A %-d %B` |
 | Format de la date avec année (barre latérale de la fenêtre d'archives) | `%-d %B %Y` |
+| Format de la date courte (date d'un item de réserve, §3.3) | `%b %-d`, et `%b %-d, %Y` hors de l'année de la date de référence |
 
 Aucun de ces textes ne félicite, n'encourage, ne compte ni ne compare, §2.3.
 
@@ -2008,6 +2266,32 @@ de référence plus un jour, dans l'ordre d'injection (§2.5). Lecture seule :
 texte seul, sans numéro, sans bouton, sans menu, sans glissement. Ni cible
 de dépôt, ni réordonnables. La liste vient de `core`, l'interface ne calcule
 ni jour ni parité. Un bloc vide n'est pas affiché, comme en §3.2.
+
+Depuis le 16 décembre 2026 (§2.5, ADR 0012), le bloc change sur trois
+points :
+
+```
+│  │  water the plants            Skip Tomorrow   │  │
+│  │  weekly backup  (grisée)           Restore   │  │
+│  │  call the dentist                            │  │
+```
+
+- **Sauter.** Chaque récurrente porte un bouton plat `Skip Tomorrow`, à
+  droite. La ligne reste à sa place, atténuée, et le bouton devient
+  `Restore`, qui annule le saut. Toujours ni numéro, ni menu, ni
+  glissement. Le saut vaut pour le lendemain de la date de référence, que
+  `core` calcule quand la ligne est construite et que la vue lui rend au
+  clic (§2.5) ; au passage du jour, la récurrente n'est pas injectée, et
+  rien ne change pour les fois suivantes
+- **Pause.** Une récurrente en pause n'apparaît pas dans le bloc
+- **Items programmés.** À la suite des récurrentes, les items de réserve
+  que le passage du jour ferait entrer demain (§2.5), dans l'ordre de la
+  réserve : texte seul, sans date, sans bouton. Pour changer ou retirer
+  la date, on passe par la réserve (§3.3)
+
+La vue vide (ci-dessous) tient compte des items programmés : elle ne
+s'affiche que sans tâche préparée, sans récurrente due et sans item
+programmé.
 
 **Tâches préparées.** Le bloc du bas, dans l'ordre de la liste `tomorrow`.
 Une ligne :

@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/recurring_row.ui")
 class RecurringRow(Adw.ActionRow):
-    """Text as title, weekdays and cadence as subtitle, an Edit/Delete menu."""
+    """Text as title, cadence and pause as subtitle, an Edit/Delete menu."""
 
     __gtype_name__ = "RatureRecurringRow"
 
@@ -52,6 +52,10 @@ class RecurringRow(Adw.ActionRow):
 
         self.set_title(item.text)
         self.set_subtitle(self._subtitle())
+        if item.paused:
+            # SPECIFICATION.md §3.4: dimmed, and said in the subtitle, since
+            # grey alone says nothing to a screen reader.
+            self.add_css_class("rature-paused")
 
         self.edit_button.connect("clicked", self._on_edit_clicked)
         self.row_popover.connect(
@@ -61,8 +65,18 @@ class RecurringRow(Adw.ActionRow):
         self.delete_button.connect("clicked", self._on_delete_clicked)
 
     def _subtitle(self) -> str:
-        days = weekdays.subtitle(self.item.weekdays)
+        cadence = self._cadence_subtitle()
+        if self.item.paused:
+            return " · ".join((cadence, _("paused")))
+        return cadence
+
+    def _cadence_subtitle(self) -> str:
         cadence = self.app.cadence(self.item)
+        if cadence is Cadence.MONTHLY:
+            # No ordinal ("the 5th"): its rules differ in every language,
+            # and gettext has none for them.
+            return _("Every month on day %d") % self.item.month_day
+        days = weekdays.subtitle(self.item.weekdays)
         if cadence is Cadence.WEEKLY:
             return days
         # SPECIFICATION.md §3.4: the week comes from core, for the

@@ -9,6 +9,7 @@
     <file preprocess="xml-stripblanks">ui/prepared_row.ui</file>
     <file preprocess="xml-stripblanks">ui/tomorrow_recurring_row.ui</file>
     <file preprocess="xml-stripblanks">ui/tomorrow_view.ui</file>
+    <file preprocess="xml-stripblanks">ui/schedule_dialog.ui</file>
     <file preprocess="xml-stripblanks">ui/reserve_row.ui</file>
     <file preprocess="xml-stripblanks">ui/reserve_view.ui</file>
     <file preprocess="xml-stripblanks">ui/recurring_row.ui</file>

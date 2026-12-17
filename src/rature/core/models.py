@@ -140,6 +140,11 @@ def _optional_datetime(data: dict[str, Any], key: str) -> datetime | None:
     return datetime.fromisoformat(value) if value is not None else None
 
 
+def _optional_date(data: dict[str, Any], key: str) -> date | None:
+    value = check.optional_text(data, key)
+    return date.fromisoformat(value) if value is not None else None
+
+
 def _check_source(origin: Origin, source: ReserveSource | None) -> None:
     if (origin == Origin.RESERVE) != (source is not None):
         raise ValueError(
@@ -162,9 +167,20 @@ _TASK_KEYS = _SOURCE_KEYS | {
     "priority",
 }
 _PREPARED_TASK_KEYS = _SOURCE_KEYS | {"id", "text", "origin", "priority", "modified"}
-_RESERVE_ITEM_KEYS = frozenset({"id", "text", "created", "priority", "modified"})
+_RESERVE_ITEM_KEYS = frozenset(
+    {"id", "text", "created", "priority", "scheduled", "modified"}
+)
 _RECURRING_ITEM_KEYS = frozenset(
-    {"id", "text", "weekdays", "every_other_week_from", "modified"}
+    {
+        "id",
+        "text",
+        "weekdays",
+        "every_other_week_from",
+        "month_day",
+        "skipped",
+        "paused",
+        "modified",
+    }
 )
 # A deletion entry carries no modification time: undo dates the task it
 # restores (Session.undo_deletion).
@@ -282,12 +298,18 @@ class PreparedTask:
 
 @dataclass(kw_only=True)
 class ReserveItem:
-    """One entry in the reserve, the undated mother list."""
+    """One entry in the reserve, the mother list.
+
+    scheduled is the date the item enters the day by itself, or None
+    (SPECIFICATION.md §2.5, docs/adr/0012): not a deadline, it is gone
+    once the item has entered a day.
+    """
 
     text: str
     created: date
     id: str = field(default_factory=_new_id)
     priority: bool = False
+    scheduled: date | None = None
     modified: datetime = EPOCH
 
     def __post_init__(self) -> None:
@@ -299,6 +321,7 @@ class ReserveItem:
             "text": self.text,
             "created": self.created.isoformat(),
             "priority": self.priority,
+            "scheduled": self.scheduled.isoformat() if self.scheduled else None,
             "modified": self.modified.isoformat(),
         }
 
@@ -310,32 +333,52 @@ class ReserveItem:
             text=check.text(data, "text"),
             created=date.fromisoformat(check.text(data, "created")),
             priority=check.flag(data, "priority"),
+            scheduled=_optional_date(data, "scheduled"),
             modified=_modified_from_dict(data),
         )
 
 
 @dataclass(kw_only=True)
 class RecurringItem:
-    """A task template injected on its weekdays.
+    """A task template injected on its weekdays, or on a day of the month.
 
-    every_other_week_from is the Monday of one active week, or None for a
-    template that applies every week (SPECIFICATION.md §2.5, §2.7.7).
+    Weekly or monthly, never both (SPECIFICATION.md §2.5, docs/adr/0012).
+    Weekly: weekdays is not empty, and every_other_week_from is the Monday
+    of one active week, or None for a template that applies every week
+    (§2.7.7). Monthly: month_day is the day of the month, weekdays is
+    empty. skipped holds the dates the template is not injected on, and
+    paused stops it altogether; neither changes the cadence.
     """
 
     text: str
     weekdays: list[int]
     id: str = field(default_factory=_new_id)
     every_other_week_from: date | None = None
+    month_day: int | None = None
+    skipped: list[date] = field(default_factory=list)
+    paused: bool = False
     modified: datetime = EPOCH
 
     def __post_init__(self) -> None:
         self.modified = utc(self.modified)
-        # SPECIFICATION.md §2.7.2: weekdays is never empty; core refuses it.
+        # Sorted and unique whatever came in: two equal lists must be the
+        # same data for the merge's tie-break.
+        self.skipped = sorted(set(self.skipped))
+        start = self.every_other_week_from
+        if self.month_day is not None:
+            if self.weekdays:
+                raise ValueError("a template is weekly or monthly, never both")
+            if self.month_day not in range(1, 32):
+                raise ValueError("month_day must be 1..31")
+            if start is not None:
+                raise ValueError("a monthly template has no active week")
+            return
+        # SPECIFICATION.md §2.7.2: a weekly template's weekdays is never
+        # empty, so no state of a template means "every day" by accident.
         if not self.weekdays:
             raise ValueError("weekdays must not be empty")
         if any(day not in range(7) for day in self.weekdays):
             raise ValueError("weekdays entries must be 0..6, Monday is 0")
-        start = self.every_other_week_from
         if start is not None and start.weekday() != 0:
             raise ValueError("every_other_week_from must be a Monday")
 
@@ -346,20 +389,23 @@ class RecurringItem:
             "text": self.text,
             "weekdays": list(self.weekdays),
             "every_other_week_from": start.isoformat() if start else None,
+            "month_day": self.month_day,
+            "skipped": [day.isoformat() for day in self.skipped],
+            "paused": self.paused,
             "modified": self.modified.isoformat(),
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> RecurringItem:
         check.exact_keys(data, _RECURRING_ITEM_KEYS)
-        start = check.optional_text(data, "every_other_week_from")
         return cls(
             id=check.text(data, "id"),
             text=check.text(data, "text"),
             weekdays=check.integers(data, "weekdays"),
-            every_other_week_from=(
-                date.fromisoformat(start) if start is not None else None
-            ),
+            every_other_week_from=_optional_date(data, "every_other_week_from"),
+            month_day=check.optional_integer(data, "month_day"),
+            skipped=[date.fromisoformat(day) for day in check.texts(data, "skipped")],
+            paused=check.flag(data, "paused"),
             modified=_modified_from_dict(data),
         )
 

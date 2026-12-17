@@ -6,6 +6,31 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **17 décembre 2026 : programmer un item de réserve, récurrentes
+  mensuelles, saut et pause (U1 à U4), en attente de relecture.** Session
+  autonome cadrée par VertOurs le 16 décembre 2026. Branche
+  `feat/schedule-and-pause`, PR brouillon #266. **Format de données
+  version 6** (ADR 0012) : `scheduled` sur un item de réserve ;
+  `month_day`, `skipped` et `paused` sur une récurrente ; migration 5 → 6
+  testée sur le jeu `tests/data/formats/`. Fusion : les nouveaux champs
+  suivent l'item entier (ADR 0010), et une règle nouvelle entre listes,
+  la tâche née d'un item programmé cède à une version plus récente de son
+  item (ADR 0012, décision B3 du journal). Interface : menu `Schedule…`,
+  `Change date…`, `Remove date` et date sur la ligne de réserve ;
+  formulaire des récurrentes à deux cadences avec l'interrupteur
+  `Paused` ; bouton `Skip Tomorrow` / `Restore` dans Demain.
+  Spécification : §2.4, §2.5, §2.7, §2.9, §3.3, §3.4, §3.8, §3.16.
+  **Ne pas tester sur les vraies données** : les autres PC (`2.4.2`) et le
+  compagnon Android (core au format 5) ne lisent pas le format 6.
+  Version : des `feat` et un changement de format, donc une mineure
+  (`2.5.0`, ou `2.6.0` si U5 sort en `2.5.0`), à publier le même jour sur
+  tous les PC et avec un APK du compagnon reconstruit sur le nouveau core.
+  **Reste à la charge de VertOurs** : les décisions à valider (B1 à B11,
+  C1 à C4, D1 à D3, E1) et la checklist à l'écran, toutes deux dans la
+  PR #266 ; la relecture du catalogue français (quinze chaînes traduites
+  par machine, comme dans les cinq autres langues). À la fusion de la
+  branche U5 (#265) : fusionner `main` dans celle-ci et nommer les
+  nouveaux gestes pour le journal détaillé.
 - **11 décembre 2026 : revue de code en neuf axes, synthèse et plan du
   modèle KeePass.** Rapports des axes 0 à 8 dans `docs/internal/`
   (`REVUE-AXE-0.md`, `REVUE-CODE-01-SYNCHRO.md` à

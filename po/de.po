@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rature\n"
 "Report-Msgid-Bugs-To: https://github.com/VertOurs/Rature/issues\n"
-"POT-Creation-Date: 2026-12-13 20:00+0100\n"
+"POT-Creation-Date: 2026-12-17 13:17+0000\n"
 "PO-Revision-Date: 2026-10-29 16:30+0100\n"
 "Last-Translator: Machine translation\n"
 "Language-Team: German\n"
@@ -494,28 +494,28 @@ msgid "Send back to the reserve"
 msgstr "In die Reserve zurückschicken"
 
 #: data/ui/task_row.ui:63 data/ui/task_row.ui:65 data/ui/prepared_row.ui:47
-#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:46
-#: data/ui/reserve_row.ui:48
+#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:65
+#: data/ui/reserve_row.ui:67
 msgid "Priority"
 msgstr "Vorrangig"
 
 #: data/ui/task_row.ui:75 data/ui/task_row.ui:77 data/ui/prepared_row.ui:59
-#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:58
-#: data/ui/reserve_row.ui:60 data/ui/recurring_row.ui:16
+#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:77
+#: data/ui/reserve_row.ui:79 data/ui/recurring_row.ui:16
 #: data/ui/recurring_row.ui:18
 msgid "More options"
 msgstr "Weitere Optionen"
 
-#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:77
+#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:96
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:94
+#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:113
 msgid "Move to tomorrow"
 msgstr "Auf morgen verschieben"
 
 #: data/ui/task_row.ui:120 data/ui/prepared_row.ui:104
-#: data/ui/reserve_row.ui:103 data/ui/recurring_row.ui:44
+#: data/ui/reserve_row.ui:141 data/ui/recurring_row.ui:44
 msgid "Delete"
 msgstr "Löschen"
 
@@ -548,9 +548,22 @@ msgstr "Aufgabe für morgen hinzufügen …"
 msgid "Nothing is prepared."
 msgstr "Nichts ist vorbereitet."
 
-#: data/ui/reserve_row.ui:32 data/ui/reserve_row.ui:34
+#: data/ui/schedule_dialog.ui:10 data/ui/schedule_dialog.ui:25
+msgid "Schedule"
+msgstr "Planen"
+
+#: data/ui/schedule_dialog.ui:20 data/ui/recurring_form.ui:22
+#: src/rature/ui/application.py:355 src/rature/ui/data_folder.py:206
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: data/ui/reserve_row.ui:51 data/ui/reserve_row.ui:53
 msgid "Send to the day"
 msgstr "Nach heute schicken"
+
+#: data/ui/reserve_row.ui:132
+msgid "Remove date"
+msgstr "Datum entfernen"
 
 #: data/ui/reserve_view.ui:15
 msgid "Add to the reserve…"
@@ -568,11 +581,6 @@ msgstr "Bearbeiten"
 msgid "Recurring task"
 msgstr "Wiederkehrende Aufgabe"
 
-#: data/ui/recurring_form.ui:22 src/rature/ui/application.py:295
-#: src/rature/ui/data_folder.py:206
-msgid "Cancel"
-msgstr "Abbrechen"
-
 #: data/ui/recurring_form.ui:27
 msgid "Save"
 msgstr "Speichern"
@@ -581,21 +589,41 @@ msgstr "Speichern"
 msgid "Task text"
 msgstr "Aufgabentext"
 
-#: data/ui/recurring_form.ui:51
+#: data/ui/recurring_form.ui:59
+msgid "Days of the week"
+msgstr "Wochentage"
+
+#: data/ui/recurring_form.ui:65
+msgid "Every month"
+msgstr "Jeden Monat"
+
+#: data/ui/recurring_form.ui:78
 msgid "Days"
 msgstr "Tage"
 
-#: data/ui/recurring_form.ui:71
+#: data/ui/recurring_form.ui:98
 msgid "Every two weeks"
 msgstr "Alle zwei Wochen"
 
-#: data/ui/recurring_form.ui:82
+#: data/ui/recurring_form.ui:109
 msgid "This week"
 msgstr "Diese Woche"
 
-#: data/ui/recurring_form.ui:88
+#: data/ui/recurring_form.ui:115
 msgid "Next week"
 msgstr "Nächste Woche"
+
+#: data/ui/recurring_form.ui:134
+msgid "Day of the month"
+msgstr "Tag des Monats"
+
+#: data/ui/recurring_form.ui:163
+msgid "In a shorter month, the last day."
+msgstr "In einem kürzeren Monat der letzte Tag."
+
+#: data/ui/recurring_form.ui:181
+msgid "Paused"
+msgstr "Pausiert"
 
 #: data/ui/recurring_view.ui:15 data/ui/recurring_view.ui:17
 msgid "Add a recurring task"
@@ -651,8 +679,8 @@ msgstr "Gesamt"
 msgid "General"
 msgstr "Allgemein"
 
-#: data/ui/shortcuts.ui:15 src/rature/ui/application.py:243
-#: src/rature/ui/application.py:334
+#: data/ui/shortcuts.ui:15 src/rature/ui/application.py:293
+#: src/rature/ui/application.py:394
 msgid "Quit"
 msgstr "Beenden"
 
@@ -701,7 +729,7 @@ msgstr "Bearbeitung abbrechen"
 #. month without a leading zero, %B the month; the names come out in
 #. your language. Reorder them and add words as your language needs.
 #. Do not translate the codes themselves.
-#: src/rature/core/dates.py:47
+#: src/rature/core/dates.py:48
 msgid "%A %-d %B"
 msgstr "%A, %-d. %B"
 
@@ -710,72 +738,88 @@ msgstr "%A, %-d. %B"
 #. month without a leading zero, %B the month, %Y the year. Reorder
 #. them and add words as your language needs. Do not translate the
 #. codes themselves.
-#: src/rature/core/dates.py:57
+#: src/rature/core/dates.py:58
 msgid "%-d %B %Y"
 msgstr "%-d. %B %Y"
 
-#: src/rature/ui/application.py:135
+#. Translators: a strftime format for a short date without its
+#. year, e.g. "Dec 23", next to a reserve item scheduled for that
+#. day. %b is the abbreviated month, %-d the day of the month
+#. without a leading zero. Reorder them and add words as your
+#. language needs. Do not translate the codes themselves.
+#: src/rature/core/dates.py:73
+msgid "%b %-d"
+msgstr "%-d. %b"
+
+#. Translators: the same short date with its year, e.g. "Jan 5, 2028",
+#. for a reserve item scheduled in another year. %Y is the year. Do not
+#. translate the codes themselves.
+#: src/rature/core/dates.py:77
+msgid "%b %-d, %Y"
+msgstr "%-d. %b %Y"
+
+#: src/rature/ui/application.py:160
 msgid "This file was saved by a newer version of Rature."
 msgstr "Diese Datei wurde von einer neueren Version von Rature gespeichert."
 
-#: src/rature/ui/application.py:137
+#: src/rature/ui/application.py:162
 #, python-format
 msgid "Opening it could overwrite data. Update Rature to open this file: %s"
 msgstr ""
 "Das Öffnen könnte Daten überschreiben. Aktualisieren Sie Rature, um diese "
 "Datei zu öffnen: %s"
 
-#: src/rature/ui/application.py:170
+#: src/rature/ui/application.py:219
 msgid "The data file cannot be read."
 msgstr "Die Datendatei kann nicht gelesen werden."
 
-#: src/rature/ui/application.py:171
+#: src/rature/ui/application.py:220
 #, python-format
 msgid "It may still be syncing, or it may be damaged: %s"
 msgstr "Sie wird vielleicht noch synchronisiert oder ist beschädigt: %s"
 
-#: src/rature/ui/application.py:172
+#: src/rature/ui/application.py:221
 msgid "Set Aside and Start Empty"
 msgstr "Beiseitelegen und leer beginnen"
 
-#: src/rature/ui/application.py:174
+#: src/rature/ui/application.py:223
 msgid "Set Aside and Save This Device's Data"
 msgstr "Beiseitelegen und die Daten dieses Geräts speichern"
 
-#: src/rature/ui/application.py:181
+#: src/rature/ui/application.py:230
 msgid "The data file is missing."
 msgstr "Die Datendatei fehlt."
 
-#: src/rature/ui/application.py:182
+#: src/rature/ui/application.py:231
 #, python-format
 msgid "No data file was found in this folder: %s"
 msgstr "In diesem Ordner wurde keine Datendatei gefunden: %s"
 
-#: src/rature/ui/application.py:183 src/rature/ui/application.py:284
+#: src/rature/ui/application.py:232 src/rature/ui/application.py:344
 #: src/rature/ui/data_folder.py:180
 msgid "Start Empty"
 msgstr "Leer beginnen"
 
-#: src/rature/ui/application.py:185 src/rature/ui/application.py:291
+#: src/rature/ui/application.py:234 src/rature/ui/application.py:351
 msgid "Save This Device's Data"
 msgstr "Daten dieses Geräts speichern"
 
-#: src/rature/ui/application.py:193
+#: src/rature/ui/application.py:242
 msgid "Rature cannot reach its data folder."
 msgstr "Rature kann seinen Datenordner nicht erreichen."
 
-#: src/rature/ui/application.py:194
+#: src/rature/ui/application.py:243
 #, python-format
 msgid "It may have been moved or deleted, or access to it removed: %s"
 msgstr ""
 "Er wurde vielleicht verschoben oder gelöscht, oder der Zugriff darauf wurde "
 "entzogen: %s"
 
-#: src/rature/ui/application.py:196 src/rature/ui/window.py:566
+#: src/rature/ui/application.py:245 src/rature/ui/window.py:641
 msgid "Choose a Folder…"
 msgstr "Ordner wählen…"
 
-#: src/rature/ui/application.py:243
+#: src/rature/ui/application.py:293
 msgid "Try Again"
 msgstr "Erneut versuchen"
 
@@ -783,20 +827,18 @@ msgstr "Erneut versuchen"
 #. into the folder as soon as it is confirmed. On a second
 #. computer, an empty folder has most often not finished its
 #. first sync: the empty day would go to the other device.
-#: src/rature/ui/application.py:279 src/rature/ui/data_folder.py:172
+#: src/rature/ui/application.py:329 src/rature/ui/data_folder.py:172
 msgid "Start from an empty day?"
 msgstr "Mit einem leeren Tag beginnen?"
 
-#. App.start_empty merges this folder's private copy
-#. into the day it writes (docs/adr/0010).
-#: src/rature/ui/application.py:290
+#: src/rature/ui/application.py:335
 msgid ""
 "Rature brings back what this device last saved, if it still holds a copy."
 msgstr ""
 "Rature holt zurück, was dieses Gerät zuletzt gespeichert hat, sofern es noch "
 "eine Kopie davon hat."
 
-#: src/rature/ui/application.py:281 src/rature/ui/application.py:288
+#: src/rature/ui/application.py:339 src/rature/ui/application.py:348
 #: src/rature/ui/data_folder.py:175
 msgid ""
 "Changes made on your other synced devices will come back at their next sync."
@@ -804,16 +846,16 @@ msgstr ""
 "Änderungen auf Ihren anderen synchronisierten Geräten kommen bei deren "
 "nächster Synchronisierung zurück."
 
-#: src/rature/ui/application.py:286
+#: src/rature/ui/application.py:346
 msgid "Save this device's data?"
 msgstr "Daten dieses Geräts speichern?"
 
 #. SPECIFICATION.md §3.6 situation 4.
-#: src/rature/ui/application.py:303
+#: src/rature/ui/application.py:363
 msgid "Rature could not use its data folder."
 msgstr "Rature konnte seinen Datenordner nicht verwenden."
 
-#: src/rature/ui/application.py:306
+#: src/rature/ui/application.py:366
 #, python-format
 msgid ""
 "Check that this folder can be read and written, and that the disk is not "
@@ -822,8 +864,8 @@ msgstr ""
 "Prüfen Sie, ob dieser Ordner gelesen und beschrieben werden kann und ob der "
 "Datenträger nicht voll ist: %s"
 
-#: src/rature/ui/application.py:319 src/rature/ui/data_folder.py:144
-#: src/rature/ui/window.py:564
+#: src/rature/ui/application.py:379 src/rature/ui/data_folder.py:144
+#: src/rature/ui/window.py:639
 msgid "Close"
 msgstr "Schließen"
 
@@ -907,17 +949,36 @@ msgstr "Vorrang entfernen"
 msgid "Mark as priority"
 msgstr "Als vorrangig markieren"
 
-#: src/rature/ui/recurring_row.py:71
+#: src/rature/ui/recurring_row.py:70
+msgid "paused"
+msgstr "pausiert"
+
+#. No ordinal ("the 5th"): its rules differ in every language,
+#. and gettext has none for them.
+#: src/rature/ui/recurring_row.py:78
+#, python-format
+msgid "Every month on day %d"
+msgstr "Jeden Monat am %d."
+
+#: src/rature/ui/recurring_row.py:85
 msgid "this week"
 msgstr "diese Woche"
 
-#: src/rature/ui/recurring_row.py:73
+#: src/rature/ui/recurring_row.py:87
 msgid "next week"
 msgstr "nächste Woche"
 
-#: src/rature/ui/recurring_row.py:74
+#: src/rature/ui/recurring_row.py:88
 msgid "every two weeks"
 msgstr "alle zwei Wochen"
+
+#: src/rature/ui/reserve_row.py:94
+msgid "Change date…"
+msgstr "Datum ändern…"
+
+#: src/rature/ui/reserve_row.py:94
+msgid "Schedule…"
+msgstr "Planen…"
 
 #: src/rature/ui/task_row.py:70
 msgid "Undo the strike"
@@ -927,41 +988,50 @@ msgstr "Durchstreichen rückgängig machen"
 msgid "Strike through"
 msgstr "Durchstreichen"
 
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Skip Tomorrow"
+msgstr "Morgen überspringen"
+
 #: src/rature/ui/window.py:507
 msgid "The data file is not ready yet. Try again in a moment."
-msgstr "Die Datendatei ist noch nicht bereit. Versuchen Sie es gleich noch einmal."
+msgstr ""
+"Die Datendatei ist noch nicht bereit. Versuchen Sie es gleich noch einmal."
 
-#: src/rature/ui/window.py:446
+#: src/rature/ui/window.py:515
 msgid "This task changed on another device."
 msgstr "Diese Aufgabe wurde auf einem anderen Gerät geändert."
 
-#: src/rature/ui/window.py:511
+#: src/rature/ui/window.py:586
 msgid "Changes could not be saved to disk."
 msgstr "Änderungen konnten nicht auf dem Datenträger gespeichert werden."
 
-#: src/rature/ui/window.py:517
+#: src/rature/ui/window.py:592
 msgid "Two devices changed the data at the same time. Both versions were kept."
 msgstr ""
 "Zwei Geräte haben die Daten gleichzeitig geändert. Beide Versionen wurden "
 "behalten."
 
-#: src/rature/ui/window.py:521 src/rature/ui/window.py:565
+#: src/rature/ui/window.py:596 src/rature/ui/window.py:640
 msgid "Open Folder"
 msgstr "Ordner öffnen"
 
-#: src/rature/ui/window.py:524
+#: src/rature/ui/window.py:599
 msgid "A new day has started."
 msgstr "Ein neuer Tag hat begonnen."
 
-#: src/rature/ui/window.py:525
+#: src/rature/ui/window.py:600
 msgid "Dismiss"
 msgstr "Schließen"
 
-#: src/rature/ui/window.py:561
+#: src/rature/ui/window.py:636
 msgid "Data Folder"
 msgstr "Datenordner"
 
-#: src/rature/ui/window.py:562
+#: src/rature/ui/window.py:637
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "Rature speichert seine Daten in: %s"

@@ -29,7 +29,7 @@ from rature.core.models import (
     newest,
     trace_order,
 )
-from rature.core.session import Day, deletion_order
+from rature.core.session import Day, deletion_order, scheduled_task_id
 from rature.core.storage import Store
 
 # docs/adr/0010, "Removals leave a trace": how long a file-level trace is
@@ -151,7 +151,11 @@ def merge(first: Store, second: Store) -> Merged:
         TraceList.TOMORROW: tomorrow,
         TraceList.RECURRING: recurring,
     }
-    day = merge_days(first.day, second.day)
+    day = merge_days(
+        first.day,
+        second.day,
+        also_gone=_given_way_to_reserve_items(first.day, second.day, reserve, traces),
+    )
     store = Store(
         day=day,
         reserve=reserve,
@@ -168,16 +172,18 @@ def merge(first: Store, second: Store) -> Merged:
     return Merged(store=store, ended=ended)
 
 
-def merge_days(first: Day, second: Day) -> Day:
+def merge_days(first: Day, second: Day, *, also_gone: Iterable[Trace] = ()) -> Day:
     """The merge of two versions of one day (docs/adr/0010, "The day").
 
     For the current day and for an archive alike. Leaves both arguments
-    untouched.
+    untouched. ``also_gone`` holds traces of the day that neither version
+    has yet: those of the tasks that give way to their reserve item
+    (docs/adr/0012), which only the merge of the whole file can tell.
     """
     if first.date != second.date:
         raise ValueError("only two versions of the same day merge")
     first, second = copy.deepcopy(first), copy.deepcopy(second)
-    traces = _latest_traces(first.removed + second.removed)
+    traces = _latest_traces([*first.removed, *second.removed, *also_gone])
     deletions = _union_of_deletions(first.deletions + second.deletions)
     # The deletion journal is the trace of a deleted task (docs/adr/0010).
     gone = _gone(traces, TraceList.DAY)
@@ -211,6 +217,41 @@ def merge_days(first: Day, second: Day) -> Day:
     )
     _renumber(day)
     return day
+
+
+def _given_way_to_reserve_items(
+    first: Day, second: Day, reserve: list[ReserveItem], traces: list[Trace]
+) -> list[Trace]:
+    """The traces of the scheduled tasks their reserve item outlived.
+
+    docs/adr/0012, "A task gives way to its item": a device that rolls
+    over on data it has not refreshed makes a task from a scheduled item
+    the other device already handled. Such a task, not struck, leaves the
+    day when the merged reserve holds its item, or a trace of it, strictly
+    later than the task: here it gets a trace of the day, and the merge of
+    the day does the rest. A trace, so that the order of the day is
+    settled on the tasks kept (docs/adr/0010, "The order of the lists")
+    and an archive of the day agrees; dated by the task itself, so that
+    it removes this version and the older ones, never a strike made on
+    another device since. The only rule that reads two lists; it reads
+    merged data only, so it stays symmetric, and merging its result again
+    changes nothing.
+    """
+    later = _gone(traces, TraceList.RESERVE)
+    for item in reserve:
+        later[item.id] = max(later.get(item.id, item.modified), item.modified)
+    versions: dict[str, Task] = {}
+    for task in first.tasks + second.tasks:
+        present = versions.get(task.id)
+        versions[task.id] = task if present is None else _newest_task(present, task)
+    return [
+        Trace(id=task.id, list=TraceList.DAY, at=task.modified)
+        for task in versions.values()
+        if not task.done
+        and task.source is not None
+        and task.id == scheduled_task_id(first.date, task.source.id)
+        and later.get(task.source.id, task.modified) > task.modified
+    ]
 
 
 def purged(traces: list[Trace], day: date) -> list[Trace]:

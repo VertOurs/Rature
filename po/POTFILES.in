@@ -9,6 +9,7 @@ data/ui/day_view.ui
 data/ui/prepared_row.ui
 data/ui/tomorrow_recurring_row.ui
 data/ui/tomorrow_view.ui
+data/ui/schedule_dialog.ui
 data/ui/reserve_row.ui
 data/ui/reserve_view.ui
 data/ui/recurring_row.ui
@@ -29,4 +30,5 @@ src/rature/ui/prepared_row.py
 src/rature/ui/recurring_row.py
 src/rature/ui/reserve_row.py
 src/rature/ui/task_row.py
+src/rature/ui/tomorrow_recurring_row.py
 src/rature/ui/window.py
