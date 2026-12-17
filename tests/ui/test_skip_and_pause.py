@@ -9,6 +9,7 @@ the tests is Monday 24 August 2026: tomorrow is a Tuesday.
 from datetime import date, datetime, timedelta
 
 import pytest
+from gi.repository import Gtk
 from ui_helpers import process_events
 
 from rature.core import storage
@@ -163,6 +164,26 @@ def test_a_click_after_midnight_restores_the_day_the_row_announced(
     assert [task.text for task in app.session.day.tasks] == ["water the plants"]
 
 
+def test_a_skip_refused_on_fresh_data_shows_the_toast(
+    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    toasts = []
+    monkeypatch.setattr(
+        window.toast_overlay,
+        "add_toast",
+        lambda toast: toasts.append(toast.get_title()),
+    )
+    template = app.add_recurring("water the plants", EVERY_DAY)
+    (row,) = _tomorrow_rows(window)
+    App.open(app.data_dir, clock=app.clock).delete_recurring(template.id)
+
+    row.skip_button.emit("clicked")
+    process_events()
+
+    assert len(toasts) == 1
+    assert list(list_helpers.rows(window.tomorrow_view.recurring_list)) == []
+
+
 def test_a_scheduled_item_has_nothing_to_skip(window: RatureWindow, app: App) -> None:
     item = app.add_to_reserve("call the dentist")
     app.schedule_reserve(item.id, TOMORROW)
@@ -204,6 +225,23 @@ def test_a_new_template_is_not_paused(window: RatureWindow, app: App) -> None:
     (row,) = _recurring_rows(window)
     assert not row.has_css_class("rature-paused")
     assert row.get_subtitle() == weekdays.subtitle([2])
+
+
+def test_the_switch_is_named_and_leaves_save_alone(window: RatureWindow) -> None:
+    form = _new_form(window)
+    # The "Paused" label names the switch for screen readers.
+    assert Gtk.test_accessible_has_relation(
+        form.paused_switch, Gtk.AccessibleRelation.LABELLED_BY
+    )
+    assert not form.save_button.get_sensitive()
+    form.paused_switch.set_active(True)
+    assert not form.save_button.get_sensitive()
+
+    form.text_entry.set_text("choir")
+    form._day_toggles[2].set_active(True)
+    assert form.save_button.get_sensitive()
+    form.paused_switch.set_active(False)
+    assert form.save_button.get_sensitive()
 
 
 def test_a_template_can_be_created_paused(window: RatureWindow, app: App) -> None:
