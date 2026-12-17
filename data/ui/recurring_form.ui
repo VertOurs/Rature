@@ -150,15 +150,16 @@
                             <property name="page-increment">7</property>
                           </object>
                         </property>
+                        <!-- Its name comes from mnemonic-widget above. -->
                         <accessibility>
-                          <relation name="labelled-by">month_day_label</relation>
+                          <relation name="described-by">month_day_hint</relation>
                         </accessibility>
                       </object>
                     </child>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkLabel">
+                  <object class="GtkLabel" id="month_day_hint">
                     <property name="label" translatable="yes">In a shorter month, the last day.</property>
                     <property name="xalign">0</property>
                     <property name="wrap">True</property>

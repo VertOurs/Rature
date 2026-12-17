@@ -132,12 +132,12 @@ class RecurringForm(Adw.Dialog):
     def _on_save_clicked(self, _button: Gtk.Button) -> None:
         text = self.text_entry.get_text().strip()
         cadence = self._selected_cadence()
-        # One cadence replaces the other: the weekdays ticked before a
-        # switch to monthly are not kept, nor the day of the month after a
-        # switch back (SPECIFICATION.md §3.4).
-        monthly = cadence is Cadence.MONTHLY
-        weekdays_selected = [] if monthly else self._selected_weekdays()
-        month_day = self.month_day_spin.get_value_as_int() if monthly else None
+        # Both parts are sent as the form holds them: core keeps the one
+        # the cadence asks for and drops the other (SPECIFICATION.md §3.4).
+        weekdays_selected = self._selected_weekdays()
+        # A day typed and not yet validated by a change of focus.
+        self.month_day_spin.update()
+        month_day = self.month_day_spin.get_value_as_int()
         if self._item_id is None:
             saved = self.run_action(
                 lambda: self.app.add_recurring(

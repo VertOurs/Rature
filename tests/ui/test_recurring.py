@@ -10,7 +10,7 @@ import pytest
 from ui_helpers import process_events
 
 from rature.core.app import App, Cadence
-from rature.ui import list_helpers
+from rature.ui import list_helpers, weekdays
 from rature.ui.recurring_form import RecurringForm
 from rature.ui.recurring_row import RecurringRow
 from rature.ui.window import RatureWindow
@@ -146,6 +146,33 @@ def test_saving_a_monthly_template_shows_its_day_on_its_row(
     assert row.get_subtitle() == "Every month on day 5"
 
 
+def test_a_day_typed_and_not_yet_validated_is_the_one_saved(
+    window: RatureWindow, app: App
+) -> None:
+    form = _new_form(window)
+    form.text_entry.set_text("pay the rent")
+    form.monthly_toggle.set_active(True)
+
+    # Typed in the field, with no change of focus before Save.
+    form.month_day_spin.set_text("15")
+    _save(form)
+
+    assert app.session.recurring[0].month_day == 15
+
+
+def test_a_day_typed_beyond_the_month_is_brought_back_to_31(
+    window: RatureWindow, app: App
+) -> None:
+    form = _new_form(window)
+    form.text_entry.set_text("pay the rent")
+    form.monthly_toggle.set_active(True)
+
+    form.month_day_spin.set_text("45")
+    _save(form)
+
+    assert app.session.recurring[0].month_day == 31
+
+
 def test_editing_a_monthly_template_opens_on_its_cadence_and_its_day(
     window: RatureWindow, app: App
 ) -> None:
@@ -171,6 +198,10 @@ def test_a_monthly_template_becomes_weekly_once_a_day_is_ticked(
     app.add_recurring("pay the rent", [], Cadence.MONTHLY, month_day=28)
     form = _edit_form(window, _shown_rows(window)[0])
 
+    # Nothing ticked behind the hidden part: the template would otherwise
+    # come out every other week.
+    assert not form.every_other_week_check.get_active()
+
     form.weekly_toggle.set_active(True)
     process_events()
     assert _weekly_part_shown(form)
@@ -180,7 +211,9 @@ def test_a_monthly_template_becomes_weekly_once_a_day_is_ticked(
 
     (template,) = app.session.recurring
     assert (template.weekdays, template.month_day) == ([4], None)
-    assert _rows(window)[0].get_subtitle() != "Every month on day 28"
+    assert template.every_other_week_from is None
+    assert app.cadence(template) is Cadence.WEEKLY
+    assert _rows(window)[0].get_subtitle() == weekdays.subtitle([4])
 
 
 def test_a_weekly_template_becomes_monthly_and_loses_its_days(
