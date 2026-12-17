@@ -237,7 +237,7 @@ session), `75b1c1f` (préférences), `a101c03` (catalogues), `8050fcb`
 
 **DÉCISIONS À VALIDER**
 
-- **A1. Emplacement des journaux.** Le cadrage dit « à côté du journal
+- **DÉCISION À VALIDER A1. Emplacement des journaux.** Le cadrage dit « à côté du journal
   actuel », mais il n'existe aucun fichier de journal : le journal actuel
   va sur la sortie d'erreur (`journalctl`). Retenu :
   `$XDG_STATE_HOME/rature/logs/` (sous Flatpak,
@@ -245,48 +245,48 @@ session), `75b1c1f` (préférences), `a101c03` (catalogues), `8050fcb`
   côté de la copie privée, hors du dossier synchronisé. Écarté : le
   dossier de données, d'où les journaux partiraient sur les autres
   appareils.
-- **A2. Une fenêtre de préférences.** Il n'en existait pas. Retenu : un
+- **DÉCISION À VALIDER A2. Une fenêtre de préférences.** Il n'en existait pas. Retenu : un
   `AdwPreferencesDialog` (libadwaita 1.5) avec un seul groupe,
   `Troubleshooting`, ouvert par une entrée `Preferences` du menu principal
   et par `Ctrl+,`, listé dans la fenêtre des raccourcis. Écarté : mettre
   l'interrupteur dans le dialogue « Data Folder… », qui n'est pas des
   préférences.
-- **A3. Nom de la variable.** `RATURE_DETAILED_LOG`, valeurs `1`, `true`,
+- **DÉCISION À VALIDER A3. Nom de la variable.** `RATURE_DETAILED_LOG`, valeurs `1`, `true`,
   `yes`, `on`. Elle garde le journal pour toute l'exécution, quoi que dise
   l'interrupteur. Écarté : un nouveau niveau de `RATURE_LOG_LEVEL`, qui
   règle la sortie d'erreur et ne crée pas de fichier.
-- **A4. « 5 Mo maximum chacun ».** Un fichier plein passe la main à un
+- **DÉCISION À VALIDER A4. « 5 Mo maximum chacun ».** Un fichier plein passe la main à un
   nouveau fichier de la même session, au lieu d'arrêter le journal : ce
   sont les dernières lignes qui comptent. Une session très longue laisse
   donc plusieurs fichiers ; les dix derniers fichiers sont gardés, toutes
   sessions confondues (50 Mo au plus). Écarté : tronquer à 5 Mo, qui perd
   la fin, celle où le problème arrive.
-- **A5. « Chaque lecture ».** Appliqué à la lettre : la relecture
+- **DÉCISION À VALIDER A5. « Chaque lecture ».** Appliqué à la lettre : la relecture
   automatique écrit une ligne toutes les 5 secondes, environ 2,5 Mo par
   jour de fenêtre ouverte. Écarté : regrouper les lectures sans
   changement, plus lisible mais moins fidèle au cadrage. À revoir à
   l'usage.
-- **A6. Cause système partout.** Le cadrage la demande, journal désactivé,
+- **DÉCISION À VALIDER A6. Cause système partout.** Le cadrage la demande, journal désactivé,
   pour « cannot reach the data folder ». Elle est ajoutée à toutes les
   lignes de `core/` qui rapportent une `OSError` (écriture, copie privée,
   copies de conflit, fichiers temporaires) : une seule règle, et la même
   ligne sert au journal détaillé.
-- **A7. Fichier illisible.** La ligne donne le genre de l'erreur
+- **DÉCISION À VALIDER A7. Fichier illisible.** La ligne donne le genre de l'erreur
   (`JSONDecodeError`, `ValueError`), jamais son message : le message peut
   citer le contenu du fichier, donc un texte de tâche.
-- **A8. Désactivé puis réactivé** dans la même session : le journal
+- **DÉCISION À VALIDER A8. Désactivé puis réactivé** dans la même session : le journal
   reprend dans le même fichier (un fichier par session, à la lettre).
-- **A9. « Réel ou portail ».** Le journal donne le chemin utilisé, dit
+- **DÉCISION À VALIDER A9. « Réel ou portail ».** Le journal donne le chemin utilisé, dit
   s'il est par défaut ou choisi, et, pour un chemin du portail, lit le
   chemin réel dans l'attribut `user.document-portal.host-path`
   (documentation de xdg-desktop-portal, « Documents & FUSE », vérifiée le
   16 décembre 2026). Sans cet attribut (portail ancien), seul le chemin du
   portail est noté.
-- **A10. `Open Log Folder` est une ligne activable**, pas un bouton :
+- **DÉCISION À VALIDER A10. `Open Log Folder` est une ligne activable**, pas un bouton :
   c'est la forme d'une action dans une fenêtre de préférences GNOME.
   `AdwButtonRow` (libadwaita 1.6) conviendrait aussi ; la ligne activable
   marche dès 1.5, donc aussi dans les tests locaux de la session.
-- **A11. Heures du fichier** : heure locale à la milliseconde, avec le
+- **DÉCISION À VALIDER A11. Heures du fichier** : heure locale à la milliseconde, avec le
   décalage horaire, pour lire côte à côte les journaux de deux appareils.
 
 **Tests existants modifiés** : aucun. `tests/static/test_logging_setup.py`
