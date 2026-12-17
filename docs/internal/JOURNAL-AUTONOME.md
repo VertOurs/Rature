@@ -359,3 +359,21 @@ de fin et dans la PR) :
    La branche B ne sort qu'avec un APK du compagnon reconstruit, le même
    jour sur tous les appareils ; la seconde fusionnée reprend `main`.
    Rien n'a été marqué prêt, fusionné ni publié.
+
+**Écarts de déroulé, consignés pour la revue du matin**
+
+- Étapes 1, 3 et 4 : au commit qui les déclarait FAITES, la ligne CI
+  renvoyait à la PR (relance en cours) ; le résultat vert a été reporté
+  au journal ensuite (`ed5a3b7` sur B, `e9fc57a` sur A).
+- Étape 7 : la relecture a été traitée et consignée (`f99f1b7`, 13:32
+  UTC) avant la clôture du journal (`64d68e6`, 13:39 UTC) ; la mention
+  « sous réserve de la CI » n'a été levée qu'après.
+- Le marquage « DÉCISION À VALIDER » devant chacune des 34 décisions
+  (`1bce9e8` sur A, `6f27818` sur B) et la checklist complète de la PR
+  #265 sont venus après un premier message de fin, sur le retour du
+  contrôle de fin de session. Le fond des décisions n'a pas changé.
+- Passage du jour et fusion du journal détaillé : vérifiés ici par
+  `core`, hors fenêtre ; à l'écran, c'est la checklist de la PR #265.
+- `1bce9e8` (A, journal seul) : `ui` en échec deux fois, relance
+  comprise, sur la panne du runner avant tout test ; CI verte sur la tête
+  suivante.
