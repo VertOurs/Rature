@@ -232,7 +232,7 @@ porte le détail.
 
 **DÉCISIONS À VALIDER**
 
-- **B1. « Règles de fusion champ par champ ».** L'ADR 0010 fusionne
+- **DÉCISION À VALIDER B1. « Règles de fusion champ par champ ».** L'ADR 0010 fusionne
   l'élément entier et écarte expressément la fusion champ par champ. Lu
   ainsi : chaque nouveau champ suit ces règles, donc voyage avec son
   élément, la version la plus récente gagnant en entier. Un retrait (date
@@ -240,13 +240,13 @@ porte le détail.
   l'emporte sur une version plus ancienne. Écarté : une date de
   modification par champ, que l'ADR 0010 refuse, et l'union des listes de
   sauts, qui ferait revenir un saut annulé.
-- **B2. Ordre de la journée qui s'ouvre** : récurrentes, items
+- **DÉCISION À VALIDER B2. Ordre de la journée qui s'ouvre** : récurrentes, items
   programmés, puis tâches préparées dans Demain. Le cadrage dit « à la
   fin de la journée, après les récurrentes » sans situer les tâches
   préparées. Retenu parce que Demain montre les items programmés dans son
   bloc du haut, au-dessus des tâches préparées : la vue garde l'ordre de
   la journée qu'elle annonce. Écarté : après les tâches préparées.
-- **B3. Une règle de plus dans la fusion, entre deux listes.** Le cadrage
+- **DÉCISION À VALIDER B3. Une règle de plus dans la fusion, entre deux listes.** Le cadrage
   demande que les nouveaux champs suivent les règles de l'ADR 0010 ; la
   relecture a montré qu'elles ne suffisent pas pour U1. Le passage du
   jour d'un item programmé est le premier à sortir de lui-même quelque
@@ -262,12 +262,12 @@ porte le détail.
   trace par item de réserve et par jour, le report des traces de jour en
   jour. **C'est la décision la plus lourde de la branche : elle étend
   l'ADR 0010.**
-- **B4. Les sauts sont une liste de dates**, pas une seule : deux
+- **DÉCISION À VALIDER B4. Les sauts sont une liste de dates**, pas une seule : deux
   appareils dont la date de référence diffère (autour de 04:00) sautent
   deux dates différentes. Le saut de la date D reste jusqu'au passage du
   jour suivant D, pour qu'un appareil qui passe le jour plus tard le lise
   encore ; seuls les sauts antérieurs à la date qui s'ouvre sont purgés.
-- **B5. Trace pour une récurrente retenue.** Une récurrente due mais en
+- **DÉCISION À VALIDER B5. Trace pour une récurrente retenue.** Une récurrente due mais en
   pause, ou qui saute la date, laisse dans la nouvelle journée la trace
   de la tâche qu'elle aurait créée, datée de la modification du modèle.
   C'est ce qui fait disparaître, à la fusion, la tâche injectée par un
@@ -275,27 +275,27 @@ porte le détail.
   laisse vivre une récurrente reprise ou restaurée ailleurs. Écarté : ne
   rien tracer, la pause ou le saut ne se propageant alors que s'ils
   arrivent avant le passage du jour.
-- **B6. Libellé mensuel** : `Every month on day %d`, sans ordinal. « The
+- **DÉCISION À VALIDER B6. Libellé mensuel** : `Every month on day %d`, sans ordinal. « The
   5th » demande une règle d'ordinaux par langue (1st, 2nd, 3rd, 21st ; le
   1er ; 5-го) que gettext ne fournit pas. Le libellé du cadrage est
   indicatif.
-- **B7. L'interrupteur `Paused` est dans le formulaire** de la
+- **DÉCISION À VALIDER B7. L'interrupteur `Paused` est dans le formulaire** de la
   récurrente, pas sur la ligne : sur la ligne, un interrupteur sans
   libellé par récurrente ne dirait pas ce qu'il fait. La ligne est
   grisée et son sous-titre finit par `· paused`, lisible par un lecteur
   d'écran. Écarté : une entrée `Pause` / `Resume` dans le menu de ligne,
   plus rapide (deux clics au lieu de quatre), à préférer si la pause
   sert souvent.
-- **B8. Demain montre les items datés du lendemain ou d'avant** : un item
+- **DÉCISION À VALIDER B8. Demain montre les items datés du lendemain ou d'avant** : un item
   daté d'aujourd'hui arrivé par la fusion après le passage du jour
   entrera aussi dans la journée au prochain passage.
-- **B9. Date courte avec l'année** quand ce n'est pas celle de la date de
+- **DÉCISION À VALIDER B9. Date courte avec l'année** quand ce n'est pas celle de la date de
   référence (`Jan 5, 2028`) : sans elle, une date à plus d'un an se lit
   mal.
-- **B10. Hebdomadaire ou mensuelle, jamais les deux** : changer de
+- **DÉCISION À VALIDER B10. Hebdomadaire ou mensuelle, jamais les deux** : changer de
   cadence dans le formulaire remplace l'une par l'autre, les jours cochés
   d'une récurrente devenue mensuelle ne sont pas gardés.
-- **B11. Tirer à la main un item daté** (vers le jour ou vers Demain)
+- **DÉCISION À VALIDER B11. Tirer à la main un item daté** (vers le jour ou vers Demain)
   reste permis ; la date part avec l'item et ne revient pas.
 
 ### Étape 3 : core (format 6, migration, fusion, passage du jour)
@@ -392,14 +392,14 @@ B3, tous corrigés, plus aucun échec ensuite :
 
 **DÉCISIONS À VALIDER**
 
-- **C1. Garde d'horloge sur une seule sorte de tâche.** Un geste sur une
+- **DÉCISION À VALIDER C1. Garde d'horloge sur une seule sorte de tâche.** Un geste sur une
   tâche tirée d'un item programmé la date après tout ce que la réserve
   contient sur son item, à commencer par la trace de sa propre entrée ;
   toute autre tâche reste datée par l'horloge, comme dans l'ADR 0010.
   Écarté : une garde générale (« jamais avant la version modifiée ») pour
   tous les gestes, qui corrigerait aussi une faiblesse existante mais
   change l'ADR 0010 au-delà du cadrage. Noté dans les idées.
-- **C2. Item aux deux endroits : le dernier geste sur l'item l'emporte,
+- **DÉCISION À VALIDER C2. Item aux deux endroits : le dernier geste sur l'item l'emporte,
   sauf la suppression.** Cas rare (la tâche a été modifiée sur l'appareil
   en retard après que l'item l'a été ailleurs). Renommer, marquer, dater,
   tirer ou préparer pour Demain la copie en réserve retire tout de suite
@@ -409,10 +409,10 @@ B3, tous corrigés, plus aucun échec ensuite :
   doublon ne doit pas tout détruire sans annulation. Écarté : laisser la
   fusion suivante retirer la tâche, sous les mains de l'utilisateur.
   **À regarder de près : c'est le cas le plus proche d'une perte.**
-- **C3. Le formulaire porte la pause** : `add_recurring` et
+- **DÉCISION À VALIDER C3. Le formulaire porte la pause** : `add_recurring` et
   `edit_recurring` reçoivent `paused`, il n'y a pas de geste « pause »
   séparé (voir B7).
-- **C4. Sauter une date** n'est accepté que pour un jour où la récurrente
+- **DÉCISION À VALIDER C4. Sauter une date** n'est accepté que pour un jour où la récurrente
   s'applique et postérieur à la journée en mémoire (précisé à l'étape 6 :
   d'abord « postérieur à la date de référence », ce qui visait le mauvais
   jour entre le changement de jour et le passage du jour) ; l'interface ne
@@ -487,15 +487,15 @@ B3, tous corrigés, plus aucun échec ensuite :
 
 **DÉCISIONS À VALIDER**
 
-- **D1. `GtkCalendar.set_date` avec repli.** GTK 4.20 déprécie
+- **DÉCISION À VALIDER D1. `GtkCalendar.set_date` avec repli.** GTK 4.20 déprécie
   `select_day` au profit de `set_date` (documentation GTK vérifiée le
   16 décembre 2026). Le dialogue appelle `set_date` quand il existe,
   sinon `select_day` : aucune API dépréciée sur le runtime, et le
   dialogue marche aussi sur un GTK plus ancien.
-- **D2. Pas de phrase d'explication dans le dialogue** : titre
+- **DÉCISION À VALIDER D2. Pas de phrase d'explication dans le dialogue** : titre
   `Schedule`, calendrier, deux boutons. La spec ne liste aucune phrase,
   et §2.3 demande de ne rien commenter.
-- **D3. Une seule ligne en lecture seule dans Demain** pour les
+- **DÉCISION À VALIDER D3. Une seule ligne en lecture seule dans Demain** pour les
   récurrentes et les items programmés (`TomorrowRecurringRow`), plutôt
   qu'un second modèle de ligne identique.
 
@@ -595,10 +595,10 @@ objectif » : laissé tel quel, l'historique poussé ne se réécrit pas.
 
 **DÉCISIONS À VALIDER**
 
-- **E1. Aspect d'une ligne en pause** : le titre à 55 % d'opacité, comme
+- **DÉCISION À VALIDER E1. Aspect d'une ligne en pause** : le titre à 55 % d'opacité, comme
   le sous-titre que libadwaita atténue déjà ; les boutons inchangés. À
   juger à l'écran.
-- **E2. Le saut vise le jour que la ligne annonçait**, pas le lendemain
+- **DÉCISION À VALIDER E2. Le saut vise le jour que la ligne annonçait**, pas le lendemain
   recalculé au clic, et il est refusé dès que la journée en mémoire a
   atteint ce jour (C4 précisée). Limite connue : si un autre appareil a
   déjà ouvert la journée alors que l'horloge d'ici est encore sur la
@@ -666,14 +666,14 @@ relecture.
 
 **DÉCISIONS À VALIDER**
 
-- **F1. « Chaque mois, le %d »** donne « le 1 » et non « le 1er »
+- **DÉCISION À VALIDER F1. « Chaque mois, le %d »** donne « le 1 » et non « le 1er »
   (conséquence de B6, pas d'ordinal). Autre choix : « Chaque mois, jour
   %d ».
-- **F2. Fusion des deux branches** : A et B touchent toutes deux `po/`,
+- **DÉCISION À VALIDER F2. Fusion des deux branches** : A et B touchent toutes deux `po/`,
   `CHANGELOG.md`, `STATE.md` et `core/app.py`. La seconde fusionnée devra
   reprendre `main`, régénérer les catalogues et nommer ses gestes pour le
   journal détaillé.
-- **F3. La description AppStream** (`metainfo`) dit encore que les
+- **DÉCISION À VALIDER F3. La description AppStream** (`metainfo`) dit encore que les
   récurrentes reviennent « on their weekdays » : chaîne traduite dans six
   langues, laissée pour la note de version.
 
