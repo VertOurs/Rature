@@ -1272,31 +1272,37 @@ class App:
             )
         )
 
-    def skip_tomorrow(self, item_id: str) -> None:
-        """Keep a template out of the day after the reference date (§3.16)."""
+    def tomorrow(self) -> date:
+        """The day the Tomorrow view announces: the reference date plus one."""
+        return reference_date(self.clock()) + timedelta(days=1)
+
+    def skip_tomorrow(self, item_id: str, day: date | None = None) -> None:
+        """Keep a template out of ``day``: by default, tomorrow (§3.16).
+
+        The Tomorrow view gives back the day its row announced, so that a
+        click between the change of day and the rollover still means that
+        day. The day must come after the one in memory: once the rollover
+        has opened it, the task is in the list and the skip is refused.
+        """
+        skipped = day or self.tomorrow()
         self._gesture(
             lambda session: session.skip_recurring(
-                item_id,
-                self._tomorrow(),
-                today=reference_date(self.clock()),
-                now=self.clock(),
+                item_id, skipped, today=session.day.date, now=self.clock()
             )
         )
 
-    def restore_tomorrow(self, item_id: str) -> None:
-        """Undo skip_tomorrow (§3.16)."""
+    def restore_tomorrow(self, item_id: str, day: date | None = None) -> None:
+        """Undo skip_tomorrow for the same ``day`` (§3.16)."""
+        restored = day or self.tomorrow()
         self._gesture(
             lambda session: session.restore_recurring(
-                item_id, self._tomorrow(), now=self.clock()
+                item_id, restored, now=self.clock()
             )
         )
 
     def skips_tomorrow(self, item: RecurringItem) -> bool:
         """Whether ``item`` skips the day after the reference date (§3.16)."""
-        return self._tomorrow() in item.skipped
-
-    def _tomorrow(self) -> date:
-        return reference_date(self.clock()) + timedelta(days=1)
+        return self.tomorrow() in item.skipped
 
     def cadence(self, item: RecurringItem) -> Cadence:
         """``item``'s cadence seen from the reference date's week.

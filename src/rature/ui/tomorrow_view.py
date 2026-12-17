@@ -21,6 +21,7 @@ from rature.ui.tomorrow_recurring_row import TomorrowRecurringRow  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import date
 
     from rature.core.app import App
 
@@ -85,6 +86,9 @@ class TomorrowView(Adw.Bin):
         # After them, the reserve items the next rollover would bring in.
         scheduled = self.app.scheduled_for_tomorrow()
         prepared = self.app.session.tomorrow
+        # The day these rows announce, given back with a skip: a click
+        # between the change of day and the rollover still means it.
+        day = self.app.tomorrow()
         with list_helpers.keeping_place(
             self.scrolled_window, self.recurring_list, self.prepared_list
         ):
@@ -95,7 +99,7 @@ class TomorrowView(Adw.Bin):
                     TomorrowRecurringRow(
                         item.text,
                         toggle_skip=partial(
-                            self._toggle_skip, item.id, skipped=skipped
+                            self._toggle_skip, item.id, day, skipped=skipped
                         ),
                         skipped=skipped,
                     )
@@ -123,12 +127,13 @@ class TomorrowView(Adw.Bin):
             "tasks" if recurring or scheduled or prepared else "empty"
         )
 
-    def _toggle_skip(self, item_id: str, *, skipped: bool) -> None:
-        # SPECIFICATION.md §3.16: which day "tomorrow" is, core says.
+    def _toggle_skip(self, item_id: str, day: date, *, skipped: bool) -> None:
+        # SPECIFICATION.md §3.16: which day "tomorrow" is, core said when
+        # the row was built.
         if skipped:
-            self.run_action(lambda: self.app.restore_tomorrow(item_id))
+            self.run_action(lambda: self.app.restore_tomorrow(item_id, day))
         else:
-            self.run_action(lambda: self.app.skip_tomorrow(item_id))
+            self.run_action(lambda: self.app.skip_tomorrow(item_id, day))
 
     def _on_entry_activate(self, _entry: Gtk.Entry) -> None:
         self._submit()

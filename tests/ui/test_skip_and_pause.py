@@ -130,6 +130,39 @@ def test_a_skipped_task_is_not_in_the_day_that_opens_and_comes_back_after(
     assert [task.text for task in app.session.day.tasks] == ["water the plants"]
 
 
+def test_a_click_after_midnight_skips_the_day_the_row_announced(
+    window: RatureWindow, app: App, now: list[datetime]
+) -> None:
+    app.add_recurring("water the plants", EVERY_DAY)
+    (row,) = _tomorrow_rows(window)
+
+    # The day changed, the tick of the rollover has not come yet.
+    now[0] += timedelta(days=1)
+    row.skip_button.emit("clicked")
+    process_events()
+
+    assert app.session.recurring[0].skipped == [TOMORROW]
+    app.ensure_day()
+    assert app.session.day.date == TOMORROW
+    assert app.session.day.tasks == []
+
+
+def test_a_click_after_midnight_restores_the_day_the_row_announced(
+    window: RatureWindow, app: App, now: list[datetime]
+) -> None:
+    template = app.add_recurring("water the plants", EVERY_DAY)
+    app.skip_tomorrow(template.id)
+    (row,) = _tomorrow_rows(window)
+
+    now[0] += timedelta(days=1)
+    row.skip_button.emit("clicked")
+    process_events()
+
+    assert app.session.recurring[0].skipped == []
+    app.ensure_day()
+    assert [task.text for task in app.session.day.tasks] == ["water the plants"]
+
+
 def test_a_scheduled_item_has_nothing_to_skip(window: RatureWindow, app: App) -> None:
     item = app.add_to_reserve("call the dentist")
     app.schedule_reserve(item.id, TOMORROW)

@@ -592,6 +592,58 @@ def test_app_skips_and_restores_the_day_after_the_reference_date(
     assert not app.skips_tomorrow(app.session.recurring[0])
 
 
+def test_app_skips_the_day_a_row_announced_after_the_change_of_day(
+    data_dir: Path,
+) -> None:
+    # The Tomorrow view gives back the day it announced: clicked between
+    # midnight and the rollover, Skip still means that day.
+    now = [datetime(2026, 12, 7, 23, 50, tzinfo=PARIS)]
+    app = App.open(data_dir, clock=lambda: now[0])
+    template = app.add_recurring("water the plants", EVERY_DAY)
+    announced = app.tomorrow()
+    assert announced == TUESDAY
+
+    now[0] += timedelta(hours=5)
+    app.skip_tomorrow(template.id, announced)
+
+    assert load(data_dir=data_dir).recurring[0].skipped == [TUESDAY]
+    app.ensure_day()
+    assert app.session.day.date == TUESDAY
+    assert app.session.day.tasks == []
+
+
+def test_app_restores_the_day_a_row_announced_after_the_change_of_day(
+    data_dir: Path,
+) -> None:
+    now = [datetime(2026, 12, 7, 23, 50, tzinfo=PARIS)]
+    app = App.open(data_dir, clock=lambda: now[0])
+    template = app.add_recurring("water the plants", EVERY_DAY)
+    app.skip_tomorrow(template.id)
+    announced = app.tomorrow()
+
+    now[0] += timedelta(hours=5)
+    app.restore_tomorrow(template.id, announced)
+
+    assert load(data_dir=data_dir).recurring[0].skipped == []
+    app.ensure_day()
+    assert [task.text for task in app.session.day.tasks] == ["water the plants"]
+
+
+def test_app_refuses_to_skip_a_day_the_rollover_opened(data_dir: Path) -> None:
+    now = [datetime(2026, 12, 7, 23, 50, tzinfo=PARIS)]
+    app = App.open(data_dir, clock=lambda: now[0])
+    template = app.add_recurring("water the plants", EVERY_DAY)
+    announced = app.tomorrow()
+    now[0] += timedelta(hours=5)
+    app.ensure_day()
+
+    with pytest.raises(ValueError, match="cannot skip that day"):
+        app.skip_tomorrow(template.id, announced)
+
+    assert app.session.recurring[0].skipped == []
+    assert [task.text for task in app.session.day.tasks] == ["water the plants"]
+
+
 def test_app_adds_and_edits_a_monthly_and_a_paused_template(data_dir: Path) -> None:
     app = _app(data_dir)
 
