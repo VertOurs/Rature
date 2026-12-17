@@ -736,3 +736,8 @@ relecture.
 - `1bce9e8` (A, journal seul) : `ui` en échec deux fois, relance
   comprise, sur la panne du runner avant tout test ; CI verte sur la tête
   suivante.
+- `305ad0a` (B, journal seul) : `flatpak` en échec deux fois, relance
+  comprise, sur la même panne à l'installation du SDK (« Invalid
+  cross-device link », puis `xvfb-run` code 139) ; six jobs verts, `ui`
+  compris. Échec analysé, sans rapport avec le code : `flatpak` était
+  vert sur `6f27818`, dont le code est identique.
