@@ -17,7 +17,7 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
   FAITE. Son journal, avec ses décisions à valider A1 à A11, est sur cette
   branche-là.
 - Branche B, `feat/schedule-and-pause`, depuis `origin/main` (`a84f330`) :
-  étapes 2 à 7, dans l'ordre. Étapes 2 à 4 FAITES. Étape en cours : 5 (interface de U2).
+  étapes 2 à 7, dans l'ordre. Étapes 2 à 5 FAITES. Étape en cours : 6 (interface de U3 et U4).
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
   section 3.
 
@@ -537,7 +537,30 @@ français.
 
 ### Étape 6 : interface de U3 et U4
 
-État : à faire.
+État : EN COURS (code et tests écrits ; relecture et CI à venir).
+
+**Ce qui est fait**
+
+- Demain : chaque récurrente du bloc du haut porte un bouton plat `Skip
+  Tomorrow` ; sautée, la ligne reste à sa place, atténuée, avec `Restore`.
+  Un item programmé n'a pas de bouton. Une récurrente en pause n'est pas
+  listée.
+- Formulaire des récurrentes : interrupteur `Paused`, désactivé en
+  création, repris du modèle en édition.
+- Vue Recurring : ligne atténuée (classe `rature-paused` dans
+  `data/style.css`) et sous-titre terminé par `· paused`.
+- Tests : `tests/ui/test_skip_and_pause.py` (13 tests de comportement).
+
+**DÉCISIONS À VALIDER**
+
+- **E1. Aspect d'une ligne en pause** : le titre et le sous-titre à 55 %
+  d'opacité, le bouton de menu inchangé. À juger à l'écran.
+- Rappel de B7 : l'interrupteur est dans le formulaire, pas sur la ligne.
+
+**Ce qui n'a pas pu être testé ici** (checklist dans la PR) : le rendu du
+bouton `Skip Tomorrow` et de la ligne sautée, l'interrupteur, la ligne en
+pause, en anglais et en français ; la largeur du bouton sur une fenêtre
+étroite.
 
 ### Étape 7 : catalogues, CHANGELOG, STATE.md
 
