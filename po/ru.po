@@ -607,7 +607,7 @@ msgstr "День месяца"
 
 #: data/ui/recurring_form.ui:163
 msgid "In a shorter month, the last day."
-msgstr "В более коротком месяце: последний день."
+msgstr "В более коротком месяце это последний день."
 
 #: data/ui/recurring_form.ui:181
 msgid "Paused"
@@ -975,7 +975,7 @@ msgstr "Зачеркнуть"
 
 #: src/rature/ui/tomorrow_recurring_row.py:55
 msgid "Restore"
-msgstr "Вернуть"
+msgstr "Восстановить"
 
 #: src/rature/ui/tomorrow_recurring_row.py:55
 msgid "Skip Tomorrow"
