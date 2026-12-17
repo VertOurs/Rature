@@ -217,6 +217,11 @@ session), `75b1c1f` (préférences), `a101c03` (catalogues), `8050fcb`
    SDK (« Invalid cross-device link », panne connue du runner), vert à la
    relance (run `49857597222`). Verte sur `bb17762`, les sept jobs (run
    `49860672172`).
+   Verte aussi sur `e9fc57a`, clôture du journal (run `50066292020`). Sur
+   `1bce9e8`, qui ne change que ce journal, six jobs verts et `ui` en
+   échec deux fois, relance comprise, sur la même panne du runner à
+   l'installation du SDK, avant tout test (run `50068215629`) : échec
+   analysé, sans rapport avec le code, identique à celui de `e9fc57a`.
 5. Journal poussé.
 
 **Ce qui est fait**
