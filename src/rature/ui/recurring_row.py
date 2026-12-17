@@ -61,8 +61,12 @@ class RecurringRow(Adw.ActionRow):
         self.delete_button.connect("clicked", self._on_delete_clicked)
 
     def _subtitle(self) -> str:
-        days = weekdays.subtitle(self.item.weekdays)
         cadence = self.app.cadence(self.item)
+        if cadence is Cadence.MONTHLY:
+            # No ordinal ("the 5th"): its rules differ in every language,
+            # and gettext has none for them.
+            return _("Every month on day %d") % self.item.month_day
+        days = weekdays.subtitle(self.item.weekdays)
         if cadence is Cadence.WEEKLY:
             return days
         # SPECIFICATION.md §3.4: the week comes from core, for the

@@ -26,7 +26,11 @@ if TYPE_CHECKING:
 
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/recurring_form.ui")
 class RecurringForm(Adw.Dialog):
-    """A text field, seven weekday toggles (Monday first) and a cadence.
+    """A text field and a cadence: weekdays, or a day of the month.
+
+    Weekly: seven weekday toggles (Monday first) and "every two weeks".
+    Monthly: the day, 1 to 31. A template is one or the other
+    (SPECIFICATION.md §3.4).
 
     One dialog for both create and edit. It keeps the template id, not
     the object: the 60-second timer may rebuild the session between the
@@ -37,6 +41,9 @@ class RecurringForm(Adw.Dialog):
     __gtype_name__ = "RatureRecurringForm"
 
     text_entry: Gtk.Entry = Gtk.Template.Child()
+    weekly_toggle: Gtk.ToggleButton = Gtk.Template.Child()
+    monthly_toggle: Gtk.ToggleButton = Gtk.Template.Child()
+    month_day_spin: Gtk.SpinButton = Gtk.Template.Child()
     days_box: Gtk.Box = Gtk.Template.Child()
     every_other_week_check: Gtk.CheckButton = Gtk.Template.Child()
     this_week_toggle: Gtk.ToggleButton = Gtk.Template.Child()
@@ -82,21 +89,28 @@ class RecurringForm(Adw.Dialog):
             self.text_entry.set_text(item.text)
             for day in item.weekdays:
                 self._day_toggles[day].set_active(True)
-            # SPECIFICATION.md §3.4: core says which week is active for
-            # the reference date; saving untouched sends that cadence
-            # back, and core keeps the stored Monday for it.
+            # SPECIFICATION.md §3.4: core says which cadence the template
+            # has and which week is active for the reference date; saving
+            # untouched sends that cadence back, and core keeps the stored
+            # Monday for it.
             cadence = self.app.cadence(item)
-            if cadence is not Cadence.WEEKLY:
+            if cadence is Cadence.MONTHLY:
+                self.monthly_toggle.set_active(True)
+                self.month_day_spin.set_value(item.month_day)
+            elif cadence is not Cadence.WEEKLY:
                 self.every_other_week_check.set_active(True)
             if cadence is Cadence.EVERY_OTHER_FROM_NEXT_WEEK:
                 self.next_week_toggle.set_active(True)
 
         self.text_entry.connect("changed", lambda _e: self._validate())
+        self.monthly_toggle.connect("toggled", lambda _t: self._validate())
         self.cancel_button.connect("clicked", lambda _b: self.close())
         self.save_button.connect("clicked", self._on_save_clicked)
         self._validate()
 
     def _selected_cadence(self) -> Cadence:
+        if self.monthly_toggle.get_active():
+            return Cadence.MONTHLY
         if not self.every_other_week_check.get_active():
             return Cadence.WEEKLY
         if self.next_week_toggle.get_active():
@@ -108,19 +122,27 @@ class RecurringForm(Adw.Dialog):
 
     def _validate(self) -> None:
         # SPECIFICATION.md §2.7.2: Save stays insensitive until there is
-        # text and at least one day. core refuses an empty weekday list
-        # too, the two barriers are deliberate.
+        # text and, for a weekly template, at least one day. core refuses
+        # an empty weekday list too, the two barriers are deliberate. The
+        # day of the month always holds a valid value.
         has_text = bool(self.text_entry.get_text().strip())
-        has_day = bool(self._selected_weekdays())
+        has_day = self.monthly_toggle.get_active() or bool(self._selected_weekdays())
         self.save_button.set_sensitive(has_text and has_day)
 
     def _on_save_clicked(self, _button: Gtk.Button) -> None:
         text = self.text_entry.get_text().strip()
-        weekdays_selected = self._selected_weekdays()
         cadence = self._selected_cadence()
+        # One cadence replaces the other: the weekdays ticked before a
+        # switch to monthly are not kept, nor the day of the month after a
+        # switch back (SPECIFICATION.md §3.4).
+        monthly = cadence is Cadence.MONTHLY
+        weekdays_selected = [] if monthly else self._selected_weekdays()
+        month_day = self.month_day_spin.get_value_as_int() if monthly else None
         if self._item_id is None:
             saved = self.run_action(
-                lambda: self.app.add_recurring(text, weekdays_selected, cadence)
+                lambda: self.app.add_recurring(
+                    text, weekdays_selected, cadence, month_day=month_day
+                )
             )
         else:
             saved = self.run_action(
@@ -129,6 +151,7 @@ class RecurringForm(Adw.Dialog):
                     text=text,
                     weekdays=weekdays_selected,
                     cadence=cadence,
+                    month_day=month_day,
                 )
             )
         # SPECIFICATION.md §3.6: on a write failure the mutation is not

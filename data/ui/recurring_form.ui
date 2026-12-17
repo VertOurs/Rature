@@ -46,47 +46,125 @@
                 <property name="placeholder-text" translatable="yes">Task text</property>
               </object>
             </child>
-            <child>
-              <object class="GtkLabel">
-                <property name="label" translatable="yes">Days</property>
-                <property name="xalign">0</property>
-              </object>
-            </child>
-            <child>
-              <object class="GtkBox" id="days_box">
-                <property name="orientation">horizontal</property>
-                <property name="spacing">6</property>
-                <property name="homogeneous">True</property>
-                <child><object class="GtkToggleButton"/></child>
-                <child><object class="GtkToggleButton"/></child>
-                <child><object class="GtkToggleButton"/></child>
-                <child><object class="GtkToggleButton"/></child>
-                <child><object class="GtkToggleButton"/></child>
-                <child><object class="GtkToggleButton"/></child>
-                <child><object class="GtkToggleButton"/></child>
-              </object>
-            </child>
-            <child>
-              <object class="GtkCheckButton" id="every_other_week_check">
-                <property name="label" translatable="yes">Every two weeks</property>
-              </object>
-            </child>
+            <!-- SPECIFICATION.md §3.4: a template is weekly or monthly,
+                 never both. Two exclusive toggles, styled like "This
+                 week" and "Next week" below; each shows its own part. -->
             <child>
               <object class="GtkBox">
                 <property name="orientation">horizontal</property>
                 <property name="spacing">6</property>
                 <property name="homogeneous">True</property>
-                <property name="visible" bind-source="every_other_week_check" bind-property="active" bind-flags="sync-create"/>
                 <child>
-                  <object class="GtkToggleButton" id="this_week_toggle">
-                    <property name="label" translatable="yes">This week</property>
+                  <object class="GtkToggleButton" id="weekly_toggle">
+                    <property name="label" translatable="yes">Days of the week</property>
                     <property name="active">True</property>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkToggleButton" id="next_week_toggle">
-                    <property name="label" translatable="yes">Next week</property>
-                    <property name="group">this_week_toggle</property>
+                  <object class="GtkToggleButton" id="monthly_toggle">
+                    <property name="label" translatable="yes">Every month</property>
+                    <property name="group">weekly_toggle</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="spacing">12</property>
+                <property name="visible" bind-source="weekly_toggle" bind-property="active" bind-flags="sync-create"/>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label" translatable="yes">Days</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox" id="days_box">
+                    <property name="orientation">horizontal</property>
+                    <property name="spacing">6</property>
+                    <property name="homogeneous">True</property>
+                    <child><object class="GtkToggleButton"/></child>
+                    <child><object class="GtkToggleButton"/></child>
+                    <child><object class="GtkToggleButton"/></child>
+                    <child><object class="GtkToggleButton"/></child>
+                    <child><object class="GtkToggleButton"/></child>
+                    <child><object class="GtkToggleButton"/></child>
+                    <child><object class="GtkToggleButton"/></child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkCheckButton" id="every_other_week_check">
+                    <property name="label" translatable="yes">Every two weeks</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">horizontal</property>
+                    <property name="spacing">6</property>
+                    <property name="homogeneous">True</property>
+                    <property name="visible" bind-source="every_other_week_check" bind-property="active" bind-flags="sync-create"/>
+                    <child>
+                      <object class="GtkToggleButton" id="this_week_toggle">
+                        <property name="label" translatable="yes">This week</property>
+                        <property name="active">True</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkToggleButton" id="next_week_toggle">
+                        <property name="label" translatable="yes">Next week</property>
+                        <property name="group">this_week_toggle</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="spacing">6</property>
+                <property name="visible" bind-source="monthly_toggle" bind-property="active" bind-flags="sync-create"/>
+                <child>
+                  <object class="GtkBox">
+                    <property name="orientation">horizontal</property>
+                    <property name="spacing">12</property>
+                    <child>
+                      <object class="GtkLabel" id="month_day_label">
+                        <property name="label" translatable="yes">Day of the month</property>
+                        <property name="xalign">0</property>
+                        <property name="hexpand">True</property>
+                        <property name="mnemonic-widget">month_day_spin</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkSpinButton" id="month_day_spin">
+                        <property name="numeric">True</property>
+                        <property name="valign">center</property>
+                        <property name="adjustment">
+                          <object class="GtkAdjustment">
+                            <property name="lower">1</property>
+                            <property name="upper">31</property>
+                            <property name="value">1</property>
+                            <property name="step-increment">1</property>
+                            <property name="page-increment">7</property>
+                          </object>
+                        </property>
+                        <accessibility>
+                          <relation name="labelled-by">month_day_label</relation>
+                        </accessibility>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label" translatable="yes">In a shorter month, the last day.</property>
+                    <property name="xalign">0</property>
+                    <property name="wrap">True</property>
+                    <style>
+                      <class name="dim-label"/>
+                    </style>
                   </object>
                 </child>
               </object>
