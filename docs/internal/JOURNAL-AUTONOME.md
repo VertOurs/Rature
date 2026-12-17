@@ -15,8 +15,9 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
 
 - Branche A, `feat/detailed-session-log`, depuis `origin/main` (`a84f330`),
   PR brouillon #265. Étape 1 (U5) : FAITE.
-- Branche B, `feat/schedule-and-pause`, depuis `origin/main` : pas encore
-  créée. Étapes 2 à 7 à faire, dans l'ordre.
+- Branche B, `feat/schedule-and-pause`, depuis `origin/main`, PR brouillon
+  #266 : étapes 2 à 7 FAITES. Son journal, avec ses décisions à valider,
+  est sur cette branche-là. Session close (voir la section 5).
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
   section 3.
 
@@ -172,7 +173,7 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
 
 ### Étape 1, branche A : U5, journal détaillé par session
 
-État : FAITE, sous réserve de la CI du dernier push (voir « Barrière »).
+État : FAITE.
 
 **Commits** : `270e33c` (spec), `7d01af2` (core), `c8648f2` (journal de
 session), `75b1c1f` (préférences), `a101c03` (catalogues), `8050fcb`
@@ -214,7 +215,8 @@ session), `75b1c1f` (préférences), `a101c03` (catalogues), `8050fcb`
    cause seule, l'`errno` y figure).
 4. CI : sur `78ae082`, six jobs verts ; `ui` en échec à l'installation du
    SDK (« Invalid cross-device link », panne connue du runner), vert à la
-   relance (run `49857597222`). CI du dernier push : voir la PR.
+   relance (run `49857597222`). Verte sur `bb17762`, les sept jobs (run
+   `49860672172`).
 5. Journal poussé.
 
 **Ce qui est fait**
@@ -336,4 +338,19 @@ de fin et dans la PR) :
 
 ## 5. Fin de session
 
-À écrire en fin de session.
+Écrite le 17 décembre 2026.
+
+1. Les sept étapes sont FAITES, aucune BLOQUÉE : U5 sur cette branche
+   (PR brouillon #265), U1 à U4 sur la branche B (PR brouillon #266).
+2. Barrière de cette branche : 1432 tests, couverture 100 %, 141 tests
+   d'interface hors SDK, relecture indépendante traitée, CI verte sur
+   `bb17762`.
+3. À valider par VertOurs : A1 à A11 ici (d'abord A4 avec A5, puis A3) ;
+   les décisions de la branche B sont dans son journal et dans sa PR.
+4. Non vérifié ici : le rendu de la fenêtre Preferences, le Flatpak réel
+   (chemin du portail), le catalogue français. Checklist dans la PR,
+   depuis les sources, dossier de test, jamais les vraies données.
+5. Sortie : cette branche ne change pas le format et peut partir seule.
+   La branche B ne sort qu'avec un APK du compagnon reconstruit, le même
+   jour sur tous les appareils ; la seconde fusionnée reprend `main`.
+   Rien n'a été marqué prêt, fusionné ni publié.
