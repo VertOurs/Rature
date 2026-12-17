@@ -17,8 +17,8 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
   FAITE. Son journal, avec ses décisions à valider A1 à A11, est sur cette
   branche-là.
 - Branche B, `feat/schedule-and-pause`, depuis `origin/main` (`a84f330`) :
-  étapes 2 à 7, dans l'ordre. Étapes 2 à 7 FAITES. Reste : la fin de
-  session (PR, section 5).
+  étapes 2 à 7, dans l'ordre. Étapes 2 à 7 FAITES, session close (voir
+  la section 5).
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
   section 3.
 
@@ -606,8 +606,7 @@ pause, en anglais et en français ; la largeur du bouton sur une fenêtre
 
 ### Étape 7 : catalogues, CHANGELOG, STATE.md
 
-État : FAITE, sous réserve de la CI du dernier push (voir « Fin de
-session »).
+État : FAITE.
 
 **Commits** : `6fde6c3`, `e24b62c`, `04dff27`, puis les corrections de la
 relecture.
@@ -638,7 +637,9 @@ relecture.
    contre l'horloge (même famille que E2, effet : un refus à tort
    pendant la minute qui suit le changement de jour) ; captures d'écran
    du README à refaire par VertOurs.
-4. CI : voir « Fin de session ».
+4. CI : verte sur `f99f1b7` (run `50064876756`), les sept jobs. `ui` avait
+   d'abord échoué sur la panne du runner (« Invalid cross-device link » à
+   l'installation du SDK, avant tout test), vert à la relance.
 5. Journal poussé.
 
 **Ce qui est fait**
@@ -690,4 +691,21 @@ relecture.
 
 ## 5. Fin de session
 
-À écrire en fin de session.
+Écrite le 17 décembre 2026.
+
+1. Les sept étapes sont FAITES, aucune BLOQUÉE : U5 sur la branche A
+   (PR brouillon #265), U1 à U4 sur celle-ci (PR brouillon #266).
+2. Dernière barrière : 1534 tests, couverture 100 %, 176 tests
+   d'interface hors SDK, CI verte sur `f99f1b7` après une relance de `ui`
+   (panne du runner). Chaque étape a eu sa relecture indépendante.
+3. À valider par VertOurs : B1 à B11, C1 à C4, D1 à D3, E1, E2, F1 à F3
+   ici, A1 à A11 sur la branche A. Les plus lourdes : B3 (règle de fusion
+   entre listes, étend l'ADR 0010) et C2 (item aux deux endroits).
+4. Non vérifié ici : tout le rendu (checklists des deux PR, depuis les
+   sources, dossier de test, jamais les vraies données), le Flatpak réel,
+   deux vrais appareils, les catalogues (français à relire).
+5. Sortie : A peut partir seule (aucun changement de format). B seulement
+   avec un APK du compagnon reconstruit sur le nouveau core (fusion de
+   `main` dans `feat/android-companion`), installé le même jour que la
+   mise à jour de tous les PC. La seconde branche fusionnée reprend
+   `main` (décision F2). Rien n'a été marqué prêt, fusionné ni publié.
