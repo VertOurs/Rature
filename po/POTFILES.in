@@ -30,4 +30,5 @@ src/rature/ui/prepared_row.py
 src/rature/ui/recurring_row.py
 src/rature/ui/reserve_row.py
 src/rature/ui/task_row.py
+src/rature/ui/tomorrow_recurring_row.py
 src/rature/ui/window.py

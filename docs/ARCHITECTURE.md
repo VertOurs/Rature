@@ -47,8 +47,9 @@ rature/
 │   │   ├── task_row.py         Row shared by both Day-view blocks
 │   │   ├── tomorrow_view.py    Tomorrow view, §3.16
 │   │   ├── prepared_row.py     Prepared task row of the Tomorrow view
-│   │   ├── tomorrow_recurring_row.py Read-only row of the Tomorrow view:
-│   │   │                       a recurring task or a scheduled item
+│   │   ├── tomorrow_recurring_row.py Row of the Tomorrow view's upper
+│   │   │                       block: a recurring task, which can be
+│   │   │                       skipped, or a scheduled item
 │   │   ├── reserve_view.py     Reserve view, §3.3
 │   │   ├── reserve_row.py      Reserve row: send button, drag source,
 │   │   │                       scheduled date

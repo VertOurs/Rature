@@ -13,3 +13,10 @@
 .rature-drag-source {
   opacity: 0.3;
 }
+
+/* SPECIFICATION.md §3.4: a paused recurring template is dimmed in the
+   Recurring view. Its text only, the menu button stays as it is. */
+.rature-paused .title,
+.rature-paused .subtitle {
+  opacity: 0.55;
+}

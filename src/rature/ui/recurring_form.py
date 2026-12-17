@@ -44,6 +44,7 @@ class RecurringForm(Adw.Dialog):
     weekly_toggle: Gtk.ToggleButton = Gtk.Template.Child()
     monthly_toggle: Gtk.ToggleButton = Gtk.Template.Child()
     month_day_spin: Gtk.SpinButton = Gtk.Template.Child()
+    paused_switch: Gtk.Switch = Gtk.Template.Child()
     days_box: Gtk.Box = Gtk.Template.Child()
     every_other_week_check: Gtk.CheckButton = Gtk.Template.Child()
     this_week_toggle: Gtk.ToggleButton = Gtk.Template.Child()
@@ -87,6 +88,9 @@ class RecurringForm(Adw.Dialog):
 
         if item is not None:
             self.text_entry.set_text(item.text)
+            # SPECIFICATION.md §3.4: the template's own state, so that
+            # renaming a paused template does not resume it.
+            self.paused_switch.set_active(item.paused)
             for day in item.weekdays:
                 self._day_toggles[day].set_active(True)
             # SPECIFICATION.md §3.4: core says which cadence the template
@@ -138,10 +142,11 @@ class RecurringForm(Adw.Dialog):
         # A day typed and not yet validated by a change of focus.
         self.month_day_spin.update()
         month_day = self.month_day_spin.get_value_as_int()
+        paused = self.paused_switch.get_active()
         if self._item_id is None:
             saved = self.run_action(
                 lambda: self.app.add_recurring(
-                    text, weekdays_selected, cadence, month_day=month_day
+                    text, weekdays_selected, cadence, month_day=month_day, paused=paused
                 )
             )
         else:
@@ -152,6 +157,7 @@ class RecurringForm(Adw.Dialog):
                     weekdays=weekdays_selected,
                     cadence=cadence,
                     month_day=month_day,
+                    paused=paused,
                 )
             )
         # SPECIFICATION.md §3.6: on a write failure the mutation is not

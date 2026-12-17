@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import gi
@@ -27,6 +28,9 @@ if TYPE_CHECKING:
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/tomorrow_view.ui")
 class TomorrowView(Adw.Bin):
     """Recurring tasks and scheduled items due tomorrow on top; prepared tasks below.
+
+    A recurring task can be skipped for tomorrow from its row, and
+    restored (SPECIFICATION.md §3.16); nothing else acts on that block.
 
     Wraps an AdwToolbarView rather than subclassing it, like DayView.
     """
@@ -86,10 +90,19 @@ class TomorrowView(Adw.Bin):
         ):
             list_helpers.clear(self.recurring_list)
             for item in recurring:
-                self.recurring_list.append(TomorrowRecurringRow(item))
+                skipped = self.app.skips_tomorrow(item)
+                self.recurring_list.append(
+                    TomorrowRecurringRow(
+                        item.text,
+                        toggle_skip=partial(
+                            self._toggle_skip, item.id, skipped=skipped
+                        ),
+                        skipped=skipped,
+                    )
+                )
             for item in scheduled:
-                # Same read-only row: text only, the date stays in the reserve.
-                self.recurring_list.append(TomorrowRecurringRow(item))
+                # The same row, text only: the date stays in the reserve.
+                self.recurring_list.append(TomorrowRecurringRow(item.text))
             list_helpers.clear(self.prepared_list)
             for task in prepared:
                 self.prepared_list.append(
@@ -109,6 +122,13 @@ class TomorrowView(Adw.Bin):
         self.stack.set_visible_child_name(
             "tasks" if recurring or scheduled or prepared else "empty"
         )
+
+    def _toggle_skip(self, item_id: str, *, skipped: bool) -> None:
+        # SPECIFICATION.md §3.16: which day "tomorrow" is, core says.
+        if skipped:
+            self.run_action(lambda: self.app.restore_tomorrow(item_id))
+        else:
+            self.run_action(lambda: self.app.skip_tomorrow(item_id))
 
     def _on_entry_activate(self, _entry: Gtk.Entry) -> None:
         self._submit()
