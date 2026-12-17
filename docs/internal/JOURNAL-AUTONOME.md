@@ -500,7 +500,20 @@ de la date dans les six langues.
 
 ### Étape 5 : interface de U2
 
-État : EN COURS (code et tests écrits ; relecture et CI à venir).
+État : FAITE, sous réserve de la CI du dernier push (voir la PR).
+
+**Commits** : `08f3404`, `c5b9d15`, puis les corrections de la relecture.
+
+**Barrière** : contrôles verts (100 %), `tests/ui` hors SDK verts ;
+relecture indépendante (15 mutations) : aucun bloquant, un « à
+corriger », cinq détails. Traités : le test du passage de mensuel à
+hebdomadaire vérifie désormais que la récurrente n'est pas « une semaine
+sur deux » ; une valeur tapée dans le champ est validée avant
+l'enregistrement, quel que soit le focus (deux tests) ; le formulaire
+envoie ses deux parties et laisse `core` garder celle de la cadence (la
+règle n'est plus répétée dans `ui/`) ; la phrase sur les mois courts est
+reliée au champ pour les lecteurs d'écran. Laissé : `dim-label` (voir
+les idées).
 
 **Ce qui est fait**
 
@@ -539,7 +552,7 @@ français.
 - Une entrée `Pause` / `Resume` dans le menu de ligne des récurrentes, en
   plus de l'interrupteur du formulaire (décision B7).
 - Remplacer la classe de style `dim-label`, dépréciée depuis libadwaita
-  1.7, par `dimmed` dans tous les `.ui` (trois fichiers) : possible dès
+  1.7, par `dimmed` dans tous les `.ui` (quatre fichiers) : possible dès
   que la plus ancienne cible est en 1.7 ou plus.
 
 ## 5. Fin de session
