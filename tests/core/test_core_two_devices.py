@@ -929,6 +929,30 @@ def test_a_skip_reaches_a_device_that_woke_before_the_delivery(data_dir: Path) -
     assert _texts(laptop) == []
 
 
+def test_a_skip_is_refused_once_another_device_opened_the_day(data_dir: Path) -> None:
+    # The laptop's clock is late, or the desktop's ahead: the desktop has
+    # opened Tuesday, the laptop read it, and its own clock still says
+    # Monday. Tuesday is "tomorrow" by that clock, and in the list already.
+    late, ahead = _Ticking(), _Ticking()
+    laptop = App.open(data_dir, clock=late)
+    template = laptop.add_recurring("water the plants", [TUESDAY.weekday()])
+    desktop = App.open(data_dir, clock=ahead)
+    ahead.morning_of(TUESDAY)
+    _wake(desktop)
+    desktop.add("tuesday on the desktop")
+    laptop.catch_up()
+    assert laptop.session.day.date == TUESDAY
+    assert laptop.tomorrow() == TUESDAY
+    written = (data_dir / "data.json").read_bytes()
+
+    with pytest.raises(ValueError, match="cannot skip that day"):
+        laptop.skip_tomorrow(template.id)
+
+    assert (data_dir / "data.json").read_bytes() == written
+    assert laptop.session.recurring[0].skipped == []
+    assert _texts(laptop) == ["water the plants", "tuesday on the desktop"]
+
+
 def test_a_restored_skip_reaches_a_device_that_woke_before_the_delivery(
     data_dir: Path,
 ) -> None:
