@@ -15,8 +15,9 @@
 }
 
 /* SPECIFICATION.md §3.4: a paused recurring template is dimmed in the
-   Recurring view. Its text only, the menu button stays as it is. */
-.rature-paused .title,
-.rature-paused .subtitle {
+   Recurring view. Its title only: the buttons stay as they are, and
+   libadwaita dims a subtitle already. "label.title", since the box
+   around the title and the subtitle carries the class as well. */
+.rature-paused label.title {
   opacity: 0.55;
 }
