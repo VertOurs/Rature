@@ -29,9 +29,9 @@ version 6: update every device on the same day.
 - "Skip Tomorrow", on each recurring task listed in the Tomorrow view,
   keeps it out of the next day and of that day only. The row stays in
   place, dimmed, with "Restore".
-- A recurring task can be paused from its form. It is no longer injected
-  nor listed in Tomorrow, its row is dimmed, and it keeps its days and its
-  cadence for when it resumes.
+- A recurring task can be paused from its form. It is then neither
+  injected nor listed in Tomorrow, its row is dimmed, and it keeps its
+  days and its cadence for when it resumes.
 
 ### Changed
 
@@ -41,9 +41,10 @@ version 6: update every device on the same day.
   usual backup. A version 5 build refuses to write a version 6 file:
   update every device on the same day.
 - The merge across devices follows the new fields, removals included: a
-  date removed, a skip restored or a pause ended on one device is not
-  brought back by another (ADR 0012). A task made from a scheduled item
-  gives way to a later change of that item made on another device.
+  date removed, a skip restored or a pause ended on one device wins over
+  an older copy that still carries it (ADR 0012). A task made from a
+  scheduled item gives way to a later change of that item made on another
+  device.
 
 ## [2.4.2] - 2026-12-13
 

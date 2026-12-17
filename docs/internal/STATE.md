@@ -19,16 +19,17 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   `Change date…`, `Remove date` et date sur la ligne de réserve ;
   formulaire des récurrentes à deux cadences avec l'interrupteur
   `Paused` ; bouton `Skip Tomorrow` / `Restore` dans Demain.
-  Spécification : §2.4, §2.5, §2.7, §2.9, §3.3, §3.4, §3.16.
+  Spécification : §2.4, §2.5, §2.7, §2.9, §3.3, §3.4, §3.8, §3.16.
   **Ne pas tester sur les vraies données** : les autres PC (`2.4.2`) et le
   compagnon Android (core au format 5) ne lisent pas le format 6.
   Version : des `feat` et un changement de format, donc une mineure
   (`2.5.0`, ou `2.6.0` si U5 sort en `2.5.0`), à publier le même jour sur
   tous les PC et avec un APK du compagnon reconstruit sur le nouveau core.
-  **Reste à la charge de VertOurs** : les décisions à valider du journal
-  (`JOURNAL-AUTONOME.md`, B1 à B11, C1 à C4, D1 à D3, E1), la checklist à
-  l'écran de la PR #266, la relecture du catalogue français. À la fusion
-  de la branche U5 (#265) : fusionner `main` dans celle-ci et nommer les
+  **Reste à la charge de VertOurs** : les décisions à valider (B1 à B11,
+  C1 à C4, D1 à D3, E1) et la checklist à l'écran, toutes deux dans la
+  PR #266 ; la relecture du catalogue français (quinze chaînes traduites
+  par machine, comme dans les cinq autres langues). À la fusion de la
+  branche U5 (#265) : fusionner `main` dans celle-ci et nommer les
   nouveaux gestes pour le journal détaillé.
 - **11 décembre 2026 : revue de code en neuf axes, synthèse et plan du
   modèle KeePass.** Rapports des axes 0 à 8 dans `docs/internal/`
