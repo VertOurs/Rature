@@ -6,13 +6,14 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import json
 import logging
 import os
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,11 @@ _ARCHIVE_TEMP_NAME = re.compile(r"\.\d{4}-\d{2}-\d{2}\.json(\.v\d+\.bak)?\.\d+\.
 # §2.9): Syncthing's .sync-conflict-, and pCloud's conflicted, seen both as
 # data.json.conflicted and as data [conflicted].json.
 _CONFLICT_COPY_NAME = re.compile(r".*(\.sync-conflict-|conflicted).*")
+# Where the document portal mounts the folders it hands to a sandboxed
+# application, and the attribute in which it gives their path on the host
+# (xdg-desktop-portal, "Documents & FUSE").
+_PORTAL_PATH = re.compile(r"/run/user/\d+/doc/.+")
+_PORTAL_HOST_PATH = "user.document-portal.host-path"
 _logger = logging.getLogger(__name__)
 
 # The whole key set of each file, after migration (validation.exact_keys).
@@ -63,6 +69,65 @@ _MAIN_KEYS = _ARCHIVE_KEYS | {
 
 def _day_part(data: dict[str, Any], removed: list[Any]) -> dict[str, Any]:
     return {**{key: data[key] for key in DAY_KEYS}, "removed": removed}
+
+
+def cause(error: OSError) -> str:
+    """The system cause of ``error`` for the log: errno name, number, text.
+
+    SPECIFICATION.md §3.18: "the folder cannot be reached" alone does not
+    tell a folder that is gone (ENOENT) from one that refuses access
+    (EACCES) or a portal that went away (ENOTCONN).
+    """
+    if error.errno is None:
+        return type(error).__name__
+    name = errno.errorcode.get(error.errno, "unknown errno")
+    return f"{name} ({error.errno}): {error.strerror}"
+
+
+def describe_folder(folder: Path, *, chosen: bool) -> str:
+    """What kind of data folder ``folder`` is, for the log (§3.18).
+
+    The default folder or one the user chose, and, for a path handed out
+    by the document portal, the folder it stands for on the host when the
+    portal says so. Reads one attribute, writes nothing, never raises.
+    """
+    parts = ["chosen" if chosen else "default"]
+    if _PORTAL_PATH.fullmatch(str(folder)):
+        parts.append("through the document portal")
+        try:
+            host = os.getxattr(folder, _PORTAL_HOST_PATH)
+        except OSError:
+            pass
+        else:
+            parts.append("on the host: " + host.rstrip(b"\0").decode(errors="replace"))
+    return ", ".join(parts)
+
+
+def _read(path: Path) -> bytes:
+    """The bytes of ``path``, its size and modification time noted in the log.
+
+    The time is the file's own (SPECIFICATION.md §3.18): a sync tool copies
+    it from the device the change came from, which tells where a version
+    was written.
+    """
+    with open(path, "rb") as handle:
+        content = handle.read()
+        modified = os.fstat(handle.fileno()).st_mtime
+    if _logger.isEnabledFor(logging.DEBUG):
+        _logger.debug(
+            "read %s: %d bytes, modified %s", path, len(content), _file_time(modified)
+        )
+    return content
+
+
+def _file_time(seconds: float) -> str:
+    # A file can carry any time, one no calendar holds included: a line of
+    # the log must never be what makes a read fail.
+    try:
+        moment = datetime.fromtimestamp(seconds, tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return f"out of range ({seconds:.0f} seconds)"
+    return moment.isoformat(timespec="seconds")
 
 
 def xdg_data_dir() -> Path:
@@ -191,14 +256,15 @@ def _atomic_write_json(path: Path, obj: dict[str, Any]) -> bytes:
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp, path)
-    except OSError:
+    except OSError as error:
         # Path only, never the content: obj carries task and reserve text.
-        _logger.error("failed to write %s", path)
+        _logger.error("failed to write %s: %s", path, cause(error))
         raise
     finally:
         # A no-op after a successful replace; removes the orphan on failure.
         tmp.unlink(missing_ok=True)
     _fsync_dir(path.parent)
+    _logger.debug("wrote %s: %d bytes", path, len(content))
     return content
 
 
@@ -218,7 +284,7 @@ def fingerprint(content: bytes) -> str:
 
 def read_main(*, data_dir: Path | None = None) -> bytes:
     """The main file's bytes, for parse_main and fingerprint to share one read."""
-    return main_file_path(data_dir=data_dir).read_bytes()
+    return _read(main_file_path(data_dir=data_dir))
 
 
 def load(*, data_dir: Path | None = None) -> Store:
@@ -293,8 +359,8 @@ def _back_up_before_migration(path: Path, original: bytes, version: int) -> None
         return
     try:
         written = _write_new(backup, original)
-    except OSError:
-        _logger.error("failed to back up %s before migration", path)
+    except OSError as error:
+        _logger.error("failed to back up %s before migration: %s", path, cause(error))
         raise
     if written:
         _fsync_dir(path.parent)
@@ -324,6 +390,7 @@ def _write_new(path: Path, content: bytes) -> bool:
             return _create_new(path, content)
     finally:
         tmp.unlink(missing_ok=True)
+    _logger.debug("wrote %s: %d bytes", path, len(content))
     return True
 
 
@@ -352,6 +419,7 @@ def _create_new(path: Path, content: bytes) -> bool:
         if ours is not None:
             _remove_if_still(path, ours)
         raise
+    _logger.debug("wrote %s: %d bytes", path, len(content))
     return True
 
 
@@ -439,16 +507,20 @@ def _remove_matching(directory: Path, name: re.Pattern[str]) -> None:
             stale = [entry for entry in entries if name.fullmatch(entry.name)]
     except FileNotFoundError:
         return
-    except OSError:
-        _logger.warning("could not look for temporary files in %s", directory)
+    except OSError as error:
+        _logger.warning(
+            "could not look for temporary files in %s: %s", directory, cause(error)
+        )
         return
     for entry in stale:
         try:
             if entry.is_file(follow_symlinks=False):
                 os.unlink(entry.path)
                 _logger.info("removed a stale temporary file: %s", entry.path)
-        except OSError:
-            _logger.warning("could not remove a temporary file: %s", entry.path)
+        except OSError as error:
+            _logger.warning(
+                "could not remove a temporary file: %s: %s", entry.path, cause(error)
+            )
 
 
 def has_conflict_copies(*, data_dir: Path | None = None) -> bool:
@@ -503,7 +575,7 @@ def read_private_copy() -> PrivateCopy:
     Raises FileNotFoundError without one, and ValueError, KeyError,
     TypeError or FutureVersionError for one that does not load.
     """
-    raw = check.mapping(json.loads(private_copy_path().read_bytes()), "copy")
+    raw = check.mapping(json.loads(_read(private_copy_path())), "copy")
     check.exact_keys(raw, _PRIVATE_COPY_KEYS)
     return PrivateCopy(
         data_dir=Path(check.text(raw, "data_dir")),
@@ -551,7 +623,7 @@ def copy_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
     every other device, which would lose its data file (issue #235). The
     copy never overwrites a file, like the backup before migration.
     """
-    content = main_file_path(data_dir=data_dir).read_bytes()
+    content = _read(main_file_path(data_dir=data_dir))
     dest = set_aside_path(now, data_dir=data_dir)
     # A file that took the name since set_aside_path looked: the next free
     # name, so that the name returned is always the copy's.
@@ -581,7 +653,7 @@ def copy_archives(*, source: Path, target: Path) -> bool:
         return False
     for path in sorted(local.iterdir()):
         if _ARCHIVE_NAME.match(path.name):
-            _write_new(directory / path.name, path.read_bytes())
+            _write_new(directory / path.name, _read(path))
     _fsync_dir(directory)
     _fsync_dir(target)
     _logger.info("copied the archives into %s", directory)
@@ -641,7 +713,7 @@ def archived_day(day_date: date, *, data_dir: Path | None = None) -> Day | None:
     """
     path = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR / f"{day_date.isoformat()}.json"
     try:
-        original = path.read_bytes()
+        original = _read(path)
     except FileNotFoundError:
         return None
     day, version = _decode_archive(original)
@@ -692,4 +764,4 @@ def load_archive(day_date: date, *, data_dir: Path | None = None) -> Day:
     """
     directory = (data_dir or xdg_data_dir()) / _ARCHIVE_DIR
     path = directory / f"{day_date.isoformat()}.json"
-    return _decode_archive(path.read_bytes())[0]
+    return _decode_archive(_read(path))[0]

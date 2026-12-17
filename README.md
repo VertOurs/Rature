@@ -65,6 +65,8 @@ The method it reproduces:
   chart and no judgement.
 - **Data folder**: keep the data in a folder of your choice, such as one
   a sync tool shares between computers (see below).
+- **Detailed log**: an optional log file per session, for
+  [troubleshooting](#troubleshooting), that never holds a task text.
 - **Undo the last deletion**, **copy a day as plain text**, keyboard
   shortcuts with a help window, a full French translation, and
   Spanish, German, Brazilian Portuguese, Russian and Esperanto machine
@@ -97,6 +99,29 @@ lists every release.
 Rature syncs nothing itself: a tool that copies whole files between
 computers can share its data folder, and Rature merges what each computer
 writes, task by task. Setup and limits: [docs/SYNCING.md](docs/SYNCING.md).
+
+## Troubleshooting
+
+Rature can keep a detailed log of what it does: every read and write of
+its data, every merge, every change by its identifier, every error with
+its system cause. It never holds the text of a task. Switch on **Detailed
+Log** in **Preferences**, reproduce the problem, then use **Open Log
+Folder**: there is one file per session, and the ten latest are kept.
+
+If Rature does not start at all, the preferences are out of reach. Start
+it once with the log switched on from the environment:
+
+```sh
+flatpak run --env=RATURE_DETAILED_LOG=1 io.github.vertours.Rature
+```
+
+With a package or a build from source, the same variable goes before the
+command: `RATURE_DETAILED_LOG=1 rature`.
+
+The files are in
+`~/.var/app/io.github.vertours.Rature/.local/state/rature/logs/` for the
+Flatpak, and in `~/.local/state/rature/logs/` otherwise. They stay on the
+computer: Rature sends them nowhere.
 
 ## Engineering
 
