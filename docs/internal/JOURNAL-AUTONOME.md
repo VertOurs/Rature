@@ -17,7 +17,8 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
   FAITE. Son journal, avec ses décisions à valider A1 à A11, est sur cette
   branche-là.
 - Branche B, `feat/schedule-and-pause`, depuis `origin/main` (`a84f330`) :
-  étapes 2 à 7, dans l'ordre. Étapes 2 à 5 FAITES. Étape en cours : 6 (interface de U3 et U4).
+  étapes 2 à 7, dans l'ordre. Étapes 2 à 7 FAITES. Reste : la fin de
+  session (PR, section 5).
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
   section 3.
 
@@ -408,9 +409,11 @@ B3, tous corrigés, plus aucun échec ensuite :
 - **C3. Le formulaire porte la pause** : `add_recurring` et
   `edit_recurring` reçoivent `paused`, il n'y a pas de geste « pause »
   séparé (voir B7).
-- **C4. Sauter une date** n'est accepté que pour un jour postérieur à la
-  date de référence où la récurrente s'applique ; l'interface ne propose
-  que le lendemain.
+- **C4. Sauter une date** n'est accepté que pour un jour où la récurrente
+  s'applique et postérieur à la journée en mémoire (précisé à l'étape 6 :
+  d'abord « postérieur à la date de référence », ce qui visait le mauvais
+  jour entre le changement de jour et le passage du jour) ; l'interface ne
+  propose que le lendemain, et rend au clic le jour que la ligne annonçait.
 
 **Tests existants modifiés, et pourquoi**
 
@@ -537,7 +540,40 @@ français.
 
 ### Étape 6 : interface de U3 et U4
 
-État : EN COURS (code et tests écrits ; relecture et CI à venir).
+État : FAITE.
+
+**Commits** : `fe0c3f3`, `ad2b91c`, puis les corrections de la relecture
+(`218a650`, `079a737`, `db75436`, `1318700`). `fe0c3f3` porte deux
+objectifs (le saut et la pause), contre la règle « un commit, un
+objectif » : laissé tel quel, l'historique poussé ne se réécrit pas.
+
+**Barrière**
+
+1. Contrôles : `ruff`, `mypy`, `pytest --cov --ignore=tests/ui` (100 %)
+   verts ; `tests/ui` hors SDK verts (176).
+2. Documents : spec §2.5 et §3.16 précisées, ADR 0012,
+   `docs/ARCHITECTURE.md`.
+3. Relecture indépendante : aucun bloquant, un « à corriger », six
+   détails. Traités :
+   - à corriger : la règle de style appliquait l'opacité deux fois au
+     titre d'une ligne en pause (environ 30 % au lieu de 55 %), la boîte
+     du titre portant la même classe que le libellé. Règle resserrée sur
+     `label.title` (arbre des widgets vérifié ici)
+   - détail devenu correction : entre le changement de jour et le passage
+     du jour (jusqu'à une minute, plus si un renommage est ouvert), `Skip
+     Tomorrow` écrivait le surlendemain et `Restore` échouait sans rien
+     dire. La vue rend maintenant à `core` le jour que la ligne annonçait,
+     et le saut se valide contre la journée en mémoire. Tests `core`,
+     interface et deux appareils (refus quand l'autre appareil a déjà
+     ouvert la journée), vérifiés par mutation
+   - tests ajoutés : toast sur un saut refusé, nom accessible de
+     l'interrupteur, interrupteur sans effet sur `Save`
+   - `docs/ARCHITECTURE.md` : ligne de `recurring_row.py`
+   Laissés : le focus après le clic va à la ligne, pas au nouveau bouton
+   (convention des autres vues) ; `dim-label` (voir les idées).
+4. CI : verte sur `ad2b91c` (run `50059645495`) et sur `1318700` (run
+   `50061866792`), les sept jobs.
+5. Journal poussé.
 
 **Ce qui est fait**
 
@@ -549,12 +585,18 @@ français.
   création, repris du modèle en édition.
 - Vue Recurring : ligne atténuée (classe `rature-paused` dans
   `data/style.css`) et sous-titre terminé par `· paused`.
-- Tests : `tests/ui/test_skip_and_pause.py` (13 tests de comportement).
+- Tests : `tests/ui/test_skip_and_pause.py` (17 tests de comportement).
 
 **DÉCISIONS À VALIDER**
 
-- **E1. Aspect d'une ligne en pause** : le titre et le sous-titre à 55 %
-  d'opacité, le bouton de menu inchangé. À juger à l'écran.
+- **E1. Aspect d'une ligne en pause** : le titre à 55 % d'opacité, comme
+  le sous-titre que libadwaita atténue déjà ; les boutons inchangés. À
+  juger à l'écran.
+- **E2. Le saut vise le jour que la ligne annonçait**, pas le lendemain
+  recalculé au clic, et il est refusé dès que la journée en mémoire a
+  atteint ce jour (C4 précisée). Limite connue : si un autre appareil a
+  déjà ouvert la journée alors que l'horloge d'ici est encore sur la
+  veille, le bouton reste affiché et le clic ne fait rien.
 - Rappel de B7 : l'interrupteur est dans le formulaire, pas sur la ligne.
 
 **Ce qui n'a pas pu être testé ici** (checklist dans la PR) : le rendu du
@@ -564,7 +606,69 @@ pause, en anglais et en français ; la largeur du bouton sur une fenêtre
 
 ### Étape 7 : catalogues, CHANGELOG, STATE.md
 
-État : à faire.
+État : FAITE, sous réserve de la CI du dernier push (voir « Fin de
+session »).
+
+**Commits** : `6fde6c3`, `e24b62c`, `04dff27`, puis les corrections de la
+relecture.
+
+**Barrière**
+
+1. Contrôles : `ruff`, `mypy`, `pytest --cov --ignore=tests/ui` (1534
+   tests, 100 %) verts ; `tests/ui` hors SDK verts ; `meson test`
+   (`desktop-file-validate`, `appstreamcli`, schéma) vert ; `msgfmt
+   --check` : 171 messages traduits dans les six langues.
+2. Documents : CHANGELOG (Unreleased), README (trois lignes de la liste
+   des fonctions), `STATE.md`.
+3. Relecture indépendante (corrections de l'étape 6 et étape 7, avec
+   mutations) : aucun bloquant, quatre « à corriger ». Traités :
+   - test à deux appareils du refus de saut (voir étape 6)
+   - spec §2.5 et §3.16, ADR 0012 et décision C4 alignées sur le jour
+     annoncé
+   - ce journal (étapes 6 et 7)
+   - CHANGELOG : « is not brought back by another » exagérait ; remplacé
+     par la règle exacte (le retrait l'emporte sur une copie plus ancienne)
+   Détails traités : tournure « neither… nor », §3.8 dans `STATE.md`,
+   deux chaînes russes (`Restore`, phrase du mois plus court), renvoi au
+   journal remplacé par la PR dans `STATE.md`.
+   Détails laissés : pas de commentaire pour les traducteurs sur `paused`
+   (fragment après « · ») ; `Planen…` sans espace alors que deux chaînes
+   allemandes plus anciennes en mettent une ; date courte en espéranto
+   sans l'article du format long ; `schedule_reserve` valide encore
+   contre l'horloge (même famille que E2, effet : un refus à tort
+   pendant la minute qui suit le changement de jour) ; captures d'écran
+   du README à refaire par VertOurs.
+4. CI : voir « Fin de session ».
+5. Journal poussé.
+
+**Ce qui est fait**
+
+- Quinze chaînes nouvelles dans les six catalogues, dont les deux formats
+  de date courte. **Traduites par machine : le français est à relire par
+  VertOurs**, les cinq autres par un locuteur quand il s'en présentera.
+  En français : `Programmer`, `Programmer…`, `Changer la date…`,
+  `Retirer la date`, `Jours de la semaine`, `Chaque mois`, `Jour du
+  mois`, `Dans un mois plus court, le dernier jour.`, `En pause`, `en
+  pause`, `Chaque mois, le %d`, `Rétablir`, `Sauter demain`, `%-d %b`,
+  `%-d %b %Y`.
+- `msgmerge` a aussi mis à jour la date du gabarit, retiré un commentaire
+  extrait devenu introuvable et recoupé une chaîne française sans en
+  changer le texte, comme sur la branche A.
+- CHANGELOG : section Unreleased, `Added` (U1 à U4) et `Changed` (format
+  6, fusion).
+
+**DÉCISIONS À VALIDER**
+
+- **F1. « Chaque mois, le %d »** donne « le 1 » et non « le 1er »
+  (conséquence de B6, pas d'ordinal). Autre choix : « Chaque mois, jour
+  %d ».
+- **F2. Fusion des deux branches** : A et B touchent toutes deux `po/`,
+  `CHANGELOG.md`, `STATE.md` et `core/app.py`. La seconde fusionnée devra
+  reprendre `main`, régénérer les catalogues et nommer ses gestes pour le
+  journal détaillé.
+- **F3. La description AppStream** (`metainfo`) dit encore que les
+  récurrentes reviennent « on their weekdays » : chaîne traduite dans six
+  langues, laissée pour la note de version.
 
 ## 4. Idées
 
@@ -575,8 +679,14 @@ pause, en anglais et en français ; la largeur du bouton sur une fenêtre
 - Une entrée `Pause` / `Resume` dans le menu de ligne des récurrentes, en
   plus de l'interrupteur du formulaire (décision B7).
 - Remplacer la classe de style `dim-label`, dépréciée depuis libadwaita
-  1.7, par `dimmed` dans tous les `.ui` (quatre fichiers) : possible dès
-  que la plus ancienne cible est en 1.7 ou plus.
+  1.7, par `dimmed` (quatre fichiers `.ui` et `tomorrow_recurring_row.py`,
+  cinq occurrences) : possible dès que la plus ancienne cible est en 1.7
+  ou plus.
+- Valider `schedule_reserve` contre la journée en mémoire plutôt que
+  contre l'horloge, comme le saut (décision E2).
+- Un commentaire pour les traducteurs sur le fragment `paused`.
+- Masquer `Skip Tomorrow` quand la journée en mémoire a déjà atteint le
+  jour annoncé (limite de E2).
 
 ## 5. Fin de session
 
