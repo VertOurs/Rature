@@ -211,10 +211,13 @@ s'ouvre sont injectées, l'occurrence manquée n'est pas rattrapée.
 **Sauter une récurrente** : ajouté le 16 décembre 2026 (U3, ADR 0012). Un
 modèle peut sauter une date précise (`skipped`, une liste de dates). Le
 seul geste saute le lendemain de la date de référence, depuis Demain
-(§3.16), et « Restore » retire ce saut. Un modèle n'est pas injecté à une
-date qu'il saute ; rien d'autre ne change, ni ses jours, ni sa parité, ni
-les fois suivantes. Le passage du jour vers une date D retire de chaque
-modèle les sauts antérieurs à D.
+(§3.16), et « Restore » retire ce saut. Ce lendemain est celui que la
+ligne annonçait : un clic entre le changement de jour et le passage du
+jour vise encore ce jour-là. Le saut est refusé pour une date que la
+journée en mémoire a déjà atteinte, la tâche étant alors dans la liste.
+Un modèle n'est pas injecté à une date qu'il saute ; rien d'autre ne
+change, ni ses jours, ni sa parité, ni les fois suivantes. Le passage du
+jour vers une date D retire de chaque modèle les sauts antérieurs à D.
 
 **Pause** : ajoutée le 16 décembre 2026 (U4, ADR 0012). Un modèle peut
 être mis en pause (`paused`), sans date de fin. En pause, il n'est ni
@@ -2277,8 +2280,9 @@ points :
   droite. La ligne reste à sa place, atténuée, et le bouton devient
   `Restore`, qui annule le saut. Toujours ni numéro, ni menu, ni
   glissement. Le saut vaut pour le lendemain de la date de référence, que
-  `core` calcule ; au passage du jour, la récurrente n'est pas injectée,
-  et rien ne change pour les fois suivantes
+  `core` calcule quand la ligne est construite et que la vue lui rend au
+  clic (§2.5) ; au passage du jour, la récurrente n'est pas injectée, et
+  rien ne change pour les fois suivantes
 - **Pause.** Une récurrente en pause n'apparaît pas dans le bloc
 - **Items programmés.** À la suite des récurrentes, les items de réserve
   que le passage du jour ferait entrer demain (§2.5), dans l'ordre de la

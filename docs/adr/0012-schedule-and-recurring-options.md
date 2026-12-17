@@ -98,7 +98,10 @@ duplicates.
 
 - The only gesture skips the day after the reference date, from the
   Tomorrow view; "Restore" removes that date again. Both set the
-  template's `modified`.
+  template's `modified`. The date is the one the row announced, which the
+  view gives back: a click between the change of day and the rollover
+  still means it. A skip is refused for a date the day in memory has
+  reached, since the task is in the list by then.
 - A template is not injected on a date it skips. Nothing else changes:
   neither its weekdays, nor its parity, nor the following times.
 - The rollover to D drops the dates before D from every template, without
