@@ -17,7 +17,7 @@ passe dans `STATE.md`, la spécification, l'ADR ou la ROADMAP.
   FAITE. Son journal, avec ses décisions à valider A1 à A11, est sur cette
   branche-là.
 - Branche B, `feat/schedule-and-pause`, depuis `origin/main` (`a84f330`) :
-  étapes 2 à 7, dans l'ordre. Étapes 2 et 3 FAITES. Étape en cours : 4 (interface de U1).
+  étapes 2 à 7, dans l'ordre. Étapes 2 à 4 FAITES. Étape en cours : 5 (interface de U2).
 - Reprendre à la première étape qui n'est ni FAITE ni BLOQUÉE dans la
   section 3.
 
@@ -462,8 +462,9 @@ B3, tous corrigés, plus aucun échec ensuite :
    signaux, pas un vrai clic), D5 (`dim-label` est déprécié depuis
    libadwaita 1.7 au profit de `dimmed`, comme dans deux fichiers
    existants : noté dans les idées).
-4. CI : sur `4bb9b9e`, six jobs verts ; `ui` en échec sur la panne du
-   runner à l'installation du SDK, relancé une fois (résultat dans la PR).
+4. CI : verte sur `7ddd7e6`, les sept jobs, `ui` compris (run
+   `49885012535`). Sur `4bb9b9e`, `ui` avait échoué sur la panne du runner
+   à l'installation du SDK, vert à la relance.
 5. Journal poussé.
 
 **Ce qui est fait**
@@ -499,7 +500,27 @@ de la date dans les six langues.
 
 ### Étape 5 : interface de U2
 
-État : à faire.
+État : EN COURS (code et tests écrits ; relecture et CI à venir).
+
+**Ce qui est fait**
+
+- Formulaire des récurrentes : deux bascules exclusives, `Days of the
+  week` (par défaut) et `Every month` ; la seconde remplace les jours et
+  « une semaine sur deux » par `Day of the month`, un champ de 1 à 31, et
+  la phrase `In a shorter month, the last day.`. `Save` reste insensible
+  sans texte, et sans jour coché en hebdomadaire.
+- Ligne de la vue Recurring : sous-titre `Every month on day 5` pour une
+  récurrente mensuelle.
+- Tests : `tests/ui/test_recurring.py` (9 tests de comportement, premiers
+  tests d'interface du formulaire des récurrentes).
+
+**DÉCISIONS À VALIDER** : celles de l'étape 2 qui touchent cette
+interface (B6, libellé sans ordinal ; B10, une cadence remplace l'autre).
+Rien de nouveau.
+
+**Ce qui n'a pas pu être testé ici** (checklist dans la PR) : le rendu du
+formulaire dans ses deux états, le champ numérique, en anglais et en
+français.
 
 ### Étape 6 : interface de U3 et U4
 
