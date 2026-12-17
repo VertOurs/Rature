@@ -56,7 +56,8 @@ rature/
 │   │   ├── schedule_dialog.py  Calendar to schedule a reserve item, §3.3
 │   │   ├── recurring_view.py   Recurring view, §3.4
 │   │   ├── recurring_form.py   AdwDialog to create/edit a recurring task
-│   │   ├── recurring_row.py    Recurring row: text and weekday subtitle
+│   │   ├── recurring_row.py    Recurring row: text, cadence subtitle,
+│   │   │                       dimmed while paused
 │   │   ├── archives_window.py  Archives window, §3.5, with search
 │   │   ├── archive_date_row.py Sidebar date entry of the Archives window
 │   │   ├── archive_task_row.py Read-only task row of the Archives window
