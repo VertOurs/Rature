@@ -179,7 +179,7 @@ porte le détail.
 
 ### Étape 2, branche B : documents (ADR du format 6, spec, ROADMAP)
 
-État : FAITE, sous réserve de la CI du dernier push (documents seuls).
+État : FAITE.
 
 **Commits** : `14894ad` (ADR 0012), `dee8299` (spec), `5744e6f` (ROADMAP),
 `1750b5d` (journal), puis la correction issue de la relecture.
@@ -214,7 +214,8 @@ porte le détail.
      pour les entrées de menu (`Change date…`, `Remove date`), limites
      ajoutées (pause et dates de référence différentes, dédoublonnage du
      point 3 face à un item programmé)
-4. CI : voir la PR #266.
+4. CI : verte sur `7eb61a7`, dernier commit de l'étape, les sept jobs
+   (run `49865323517`).
 5. Journal poussé.
 
 **Ce qui est fait**
@@ -299,7 +300,7 @@ porte le détail.
 
 ### Étape 3 : core (format 6, migration, fusion, passage du jour)
 
-État : FAITE, sous réserve de la CI du dernier push (voir « Barrière »).
+État : FAITE.
 
 **Commits** : `6153445` (core), `a93d965` (documents), puis les
 corrections de la relecture.
@@ -340,6 +341,8 @@ corrections de la relecture.
    panne connue du runner (« Invalid cross-device link » à l'installation
    du SDK). À la relance, `flatpak` vert, `ui` de nouveau en échec sur la
    même panne, avant tout test : noté, le push suivant relance la CI.
+   Verte sur `add8fe9`, dernier commit de l'étape, les sept jobs, `ui`
+   compris (run `49881476952`).
 5. Journal poussé.
 
 **Ce qui est fait**
@@ -439,7 +442,7 @@ B3, tous corrigés, plus aucun échec ensuite :
 
 ### Étape 4 : interface de U1
 
-État : FAITE, sous réserve de la CI du dernier push (voir « Barrière »).
+État : FAITE.
 
 **Commits** : `2920abc`, `4bb9b9e`, puis les corrections de la relecture.
 
@@ -503,7 +506,7 @@ de la date dans les six langues.
 
 ### Étape 5 : interface de U2
 
-État : FAITE, sous réserve de la CI du dernier push (voir la PR).
+État : FAITE.
 
 **Commits** : `08f3404`, `c5b9d15`, puis les corrections de la relecture.
 
@@ -517,6 +520,9 @@ envoie ses deux parties et laisse `core` garder celle de la cadence (la
 règle n'est plus répétée dans `ui/`) ; la phrase sur les mois courts est
 reliée au champ pour les lecteurs d'écran. Laissé : `dim-label` (voir
 les idées).
+
+CI : verte sur `c5b9d15` (run `50057780272`) et sur `b6aa23d`, dernier
+commit de l'étape (run `50058713294`), les sept jobs. Journal poussé.
 
 **Ce qui est fait**
 
@@ -697,7 +703,10 @@ relecture.
    (PR brouillon #265), U1 à U4 sur celle-ci (PR brouillon #266).
 2. Dernière barrière : 1534 tests, couverture 100 %, 176 tests
    d'interface hors SDK, CI verte sur `f99f1b7` après une relance de `ui`
-   (panne du runner). Chaque étape a eu sa relecture indépendante.
+   (panne du runner). Chaque étape a eu sa relecture indépendante, et la
+   CI est verte sur le dernier commit de chacune : `7eb61a7` (2),
+   `add8fe9` (3), `7ddd7e6` (4), `b6aa23d` (5), `1318700` (6), `f99f1b7`
+   (7), puis `64d68e6` (clôture du journal).
 3. À valider par VertOurs : B1 à B11, C1 à C4, D1 à D3, E1, E2, F1 à F3
    ici, A1 à A11 sur la branche A. Les plus lourdes : B3 (règle de fusion
    entre listes, étend l'ADR 0010) et C2 (item aux deux endroits).
