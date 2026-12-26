@@ -116,12 +116,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install the GNOME SDK
+        # --user: a copy of its own. Updating the one inside the image fails on
+        # some runners ("Invalid cross-device link"), which cannot rename a
+        # directory that comes from an image layer.
         run: |
-          flatpak remote-add --if-not-exists flathub \
+          flatpak remote-add --user --if-not-exists flathub \
             https://dl.flathub.org/repo/flathub.flatpakrepo
           # The French pictures need the SDK's French locale.
-          flatpak config --system --set languages "en;fr"
-          flatpak install --noninteractive --or-update flathub org.gnome.Sdk//51
+          flatpak config --user --set languages "en;fr"
+          flatpak install --user --noninteractive flathub org.gnome.Sdk//51
       # The container has no session bus; flatpak run needs one.
       - name: Run the UI tests and take the pictures
         run: |
@@ -129,7 +132,7 @@ jobs:
           # run, without root's privileges, can fill this file, not create it.
           touch contact-sheet.html
           dbus-run-session -- \
-            flatpak run --share=network --filesystem="$PWD" --cwd="$PWD" \
+            flatpak run --user --share=network --filesystem="$PWD" --cwd="$PWD" \
             --env=RATURE_CONTACT_SHEET="$PWD/contact-sheet.html" \
             --command=bash org.gnome.Sdk//51 build-aux/ui-tests.sh
       # One self-contained page, unzipped: GitHub opens it in the browser.
