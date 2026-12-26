@@ -73,6 +73,16 @@
   </screenshots>
 
   <releases>
+    <release version="2.5.0" date="2026-12-26">
+      <description>
+        <p>
+          Rature 2.5.0. A detailed log, off by default, helps to trace a
+          problem: switch it on from the new Preferences window. It writes
+          one file per session on this device and never holds the text of
+          a task. No change to the data format.
+        </p>
+      </description>
+    </release>
     <release version="2.4.2" date="2026-12-13">
       <description>
         <p>

@@ -12,6 +12,11 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-26
+
+A detailed log, off by default, to trace a problem after the fact,
+switched on from a new Preferences window. No change to the data format.
+
 ### Added
 
 - A detailed log, for troubleshooting: switched on from the new
@@ -751,7 +756,8 @@ closes version 1 (ROADMAP.md).
   supply the reference date or timestamp explicitly. `core/` never reads
   the system clock.
 
-[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.2...HEAD
+[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/VertOurs/Rature/releases/tag/v2.5.0
 [2.4.2]: https://github.com/VertOurs/Rature/releases/tag/v2.4.2
 [2.4.1]: https://github.com/VertOurs/Rature/releases/tag/v2.4.1
 [2.4.0]: https://github.com/VertOurs/Rature/releases/tag/v2.4.0
