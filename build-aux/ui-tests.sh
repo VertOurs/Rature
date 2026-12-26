@@ -9,6 +9,10 @@
 #   flatpak run --share=network --filesystem="$PWD" --cwd="$PWD" \
 #     --command=bash org.gnome.Sdk//51 build-aux/ui-tests.sh
 #
+# With --env=RATURE_CONTACT_SHEET="$PWD/contact-sheet.html" as well, the
+# tests are followed by a picture of each screen (tests/ui/screenshots.py),
+# in English and in French, gathered in that page.
+#
 # Network is for pip only: the SDK has no pytest, so the version pinned in
 # pyproject.toml goes into a scratch venv that also sees the SDK's gi.
 set -euo pipefail
@@ -41,10 +45,26 @@ grep -q '^Listening on' "$work/broadway.log" || {
 # Broadway: a headless GDK backend, no compositor or X server needed.
 # Memory GSettings: the window geometry the tests touch is never saved.
 # fatal-criticals: a GTK critical aborts the run instead of scrolling by.
-GDK_BACKEND=broadway \
-BROADWAY_DISPLAY="$display" \
-G_DEBUG=fatal-criticals \
-GSETTINGS_BACKEND=memory \
-GSETTINGS_SCHEMA_DIR="$work/prefix/share/glib-2.0/schemas" \
-RATURE_UI_PREFIX="$work/prefix" \
-  "$work/venv/bin/python" -m pytest tests/ui -p no:cacheprovider "$@"
+export GDK_BACKEND=broadway
+export BROADWAY_DISPLAY="$display"
+export G_DEBUG=fatal-criticals
+export GSETTINGS_BACKEND=memory
+export GSETTINGS_SCHEMA_DIR="$work/prefix/share/glib-2.0/schemas"
+export RATURE_UI_PREFIX="$work/prefix"
+"$work/venv/bin/python" -m pytest tests/ui -p no:cacheprovider "$@"
+
+[ -n "${RATURE_CONTACT_SHEET:-}" ] || exit 0
+
+# One process per language, which GTK reads once at startup. Side by side:
+# each spends its time waiting for broadway's frames.
+export RATURE_SCREENSHOTS="$work/screenshots"
+pids=()
+for language in en_US fr_FR; do
+  LC_ALL="$language.UTF-8" LANGUAGE="" \
+    "$work/venv/bin/python" -m pytest tests/ui/screenshots.py -p no:cacheprovider &
+  pids+=($!)
+done
+for pid in "${pids[@]}"; do
+  wait "$pid"
+done
+python3 build-aux/contact_sheet.py "$RATURE_SCREENSHOTS" "$RATURE_CONTACT_SHEET"

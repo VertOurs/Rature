@@ -6,6 +6,13 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **26 décembre 2026 : captures automatiques des écrans**, demandées par
+  VertOurs. Le job `ui` de la CI photographie chaque écran
+  (`tests/ui/screenshots.py`) en anglais et en français, clair et sombre,
+  large et étroit, et joint une page unique, `contact-sheet.html`. Aucune
+  comparaison de pixels : VertOurs regarde la page. Les écrans de la
+  PR #266 (programmer, mensuelle, pause, saut) y sont. Aucun changement de
+  l'application, aucun incrément de version.
 - **17 décembre 2026 : programmer un item de réserve, récurrentes
   mensuelles, saut et pause (U1 à U4).** Session autonome cadrée par
   VertOurs le 16 décembre 2026. Branche `feat/schedule-and-pause`, PR #266,
