@@ -6,6 +6,26 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **16 décembre 2026 : journal détaillé par session (U5).** Session autonome
+  cadrée par VertOurs le même jour (cinq améliorations issues de l'usage, U1 à
+  U5). U5 a sa propre branche, `feat/detailed-session-log`, PR #265 : fenêtre
+  Preferences (`Ctrl+,`) avec l'interrupteur `Detailed Log` (clé GSettings
+  `detailed-log`, désactivée par défaut) et `Open Log Folder` ; variable
+  `RATURE_DETAILED_LOG` pour un démarrage qui échoue ; un fichier par session
+  dans `$XDG_STATE_HOME/rature/logs/`, dix gardés, 5 Mo chacun ; jamais de
+  texte de tâche. Journal désactivé ou non, les lignes qui rapportent une
+  erreur système donnent sa cause (`errno`). Spécification : §3.18. Aucun
+  changement de format : peut sortir seule.
+  Testée depuis les sources et validée par VertOurs le 26 décembre 2026.
+  Acceptés nommément : l'interrupteur affiche « désactivé » quand la
+  variable tient le journal ouvert, un fichier plein passe la main à un
+  nouveau, et la relecture automatique écrit une ligne toutes les 5
+  secondes (une session ouverte vingt jours occupe les dix fichiers).
+  À revoir à l'usage si le fichier est trop bavard : regrouper les
+  relectures sans changement.
+  **Reste à la charge de VertOurs** : dans le Flatpak publié, contrôler
+  le chemin réel du dossier du portail dans la ligne `data folder`.
+  U1 à U4 (format 6) sont sur `feat/schedule-and-pause`, PR #266.
 - **11 décembre 2026 : revue de code en neuf axes, synthèse et plan du
   modèle KeePass.** Rapports des axes 0 à 8 dans `docs/internal/`
   (`REVUE-AXE-0.md`, `REVUE-CODE-01-SYNCHRO.md` à

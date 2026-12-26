@@ -42,6 +42,7 @@ rature/
 │   │   ├── application.py      Adw.Application, actions, shortcuts
 │   │   ├── window.py           Main window, App, timer, navigation
 │   │   ├── data_folder.py      Dialogs to choose and join a data folder, §3.17
+│   │   ├── preferences_dialog.py Preferences: the detailed log, §3.18
 │   │   ├── day_view.py         Day view, SPECIFICATION.md §3.2
 │   │   ├── task_row.py         Row shared by both Day-view blocks
 │   │   ├── tomorrow_view.py    Tomorrow view, §3.16
@@ -66,14 +67,16 @@ rature/
 │   │   └── weekdays.py         Locale weekday names via strftime (no gi)
 │   ├── config.py.in            Build-time constants, filled by Meson
 │   ├── i18n.py                 Launcher locale helpers (no gi)
-│   ├── logging_setup.py        Stderr handler, RATURE_LOG_LEVEL (no gi)
+│   ├── logging_setup.py        Stderr handler, RATURE_LOG_LEVEL, and the
+│   │                           detailed log of a session (no gi)
 │   └── main.py                 Process entry point
 ├── data/
 │   ├── ui/                     One .ui per @Gtk.Template module, same name
 │   ├── icons/
 │   ├── *.desktop.in
 │   ├── *.metainfo.xml.in
-│   └── *.gschema.xml           Window geometry settings
+│   └── *.gschema.xml           Settings of the device: window geometry,
+│                               data folder, detailed log
 ├── po/                         LINGUAS, POTFILES.in, one .po per language
 ├── tests/
 │   ├── core/                   rature.core, imports no gi
@@ -318,6 +321,25 @@ steps, and the folder then opens through `App.open` or `App.start_empty`.
 
 A graphical application can be written calling only `App`: no
 product-behaviour decision is left to make in `ui/`.
+
+### `logging_setup.py`
+Every module logs through `logging.getLogger(__name__)`, a child of
+`rature`. `configure`, called by the launcher before anything else,
+attaches the stderr handler at the level of `RATURE_LOG_LEVEL` (`INFO` by
+default). The detailed log of a session (`SPECIFICATION.md` §3.18) is a
+second handler on the same logger, at `DEBUG`: `start_session_log` and
+`stop_session_log`, which `RatureApplication` calls as the `detailed-log`
+GSettings key changes, or `RATURE_DETAILED_LOG` from the launcher for a
+problem at startup. It writes one private file per session in
+`xdg_state_dir()/logs/`, hands over to a new file at 5 MB and keeps the
+ten latest. The logger's own level follows its handlers, so the `debug`
+calls of `core/` cost nothing while no detailed log runs.
+
+What goes into that log is written where it happens, in `core/`: every
+read and write with its size (`storage`), every gesture by its name and
+the identifier it aims at, every merge and rollover (`App`), and the
+system cause of every `OSError` (`storage.cause`). Never a task text:
+`tests/core/test_core_detailed_log.py` plays every gesture and checks it.
 
 ### `ui/`
 Holds no business rule. It shows the state `core/` provides and forwards
