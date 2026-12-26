@@ -356,7 +356,9 @@ only shows at launch.
 unit tested directly. The rest of `ui/` is covered structurally
 (`tests/static/test_ui_wiring.py`), by tests on real widgets under
 `gtk4-broadwayd` (`tests/ui/`, run in the GNOME SDK), and by a human
-looking at the running app for everything visual (`CLAUDE.md` §6).
+for everything visual (`CLAUDE.md` §6): the running app, and the pictures
+of every screen that CI takes (`tests/ui/screenshots.py`). No pixel is
+ever compared.
 
 ---
 

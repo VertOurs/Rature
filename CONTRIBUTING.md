@@ -239,6 +239,14 @@ pytest --cov
 flatpak run --share=network --filesystem="$PWD" --cwd="$PWD" \
   --command=bash org.gnome.Sdk//51 build-aux/ui-tests.sh
 
+# The same, then a picture of each screen (tests/ui/screenshots.py) in
+# contact-sheet.html: English and French, light and dark, wide and narrow.
+# French needs its locale: flatpak config --user --set languages "en;fr",
+# then flatpak update. A new screen gets its picture in the same change.
+flatpak run --share=network --filesystem="$PWD" --cwd="$PWD" \
+  --env=RATURE_CONTACT_SHEET="$PWD/contact-sheet.html" \
+  --command=bash org.gnome.Sdk//51 build-aux/ui-tests.sh
+
 # Metadata (appstreamcli reads the source; desktop-file-validate needs the
 # merged .desktop, present after `meson compile`)
 appstreamcli validate data/io.github.vertours.Rature.metainfo.xml.in
