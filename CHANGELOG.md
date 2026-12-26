@@ -46,6 +46,27 @@ version 6: update every device on the same day.
   scheduled item gives way to a later change of that item made on another
   device.
 
+## [2.5.0] - 2026-12-26
+
+A detailed log, off by default, to trace a problem after the fact,
+switched on from a new Preferences window. No change to the data format.
+
+### Added
+
+- A detailed log, for troubleshooting: switched on from the new
+  Preferences window (`Ctrl+,`) or with `RATURE_DETAILED_LOG=1` when
+  Rature does not start, it writes one file per session with every read
+  and write of the data, every merge, every change by its identifier and
+  every error with its system cause. It never holds the text of a task.
+  The ten latest files are kept, 5 MB each at most, and "Open Log Folder"
+  shows them. Off by default.
+
+### Changed
+
+- A log line about a folder or a file Rature cannot use now gives the
+  system cause, such as `EACCES (13): Permission denied`, whether the
+  detailed log is on or not.
+
 ## [2.4.2] - 2026-12-13
 
 Two fixes for a data file that is missing or cannot be read: "Start
@@ -769,7 +790,8 @@ closes version 1 (ROADMAP.md).
   supply the reference date or timestamp explicitly. `core/` never reads
   the system clock.
 
-[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.2...HEAD
+[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/VertOurs/Rature/releases/tag/v2.5.0
 [2.4.2]: https://github.com/VertOurs/Rature/releases/tag/v2.4.2
 [2.4.1]: https://github.com/VertOurs/Rature/releases/tag/v2.4.1
 [2.4.0]: https://github.com/VertOurs/Rature/releases/tag/v2.4.0

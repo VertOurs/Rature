@@ -31,6 +31,27 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   par machine, comme dans les cinq autres langues). À la fusion de la
   branche U5 (#265) : fusionner `main` dans celle-ci et nommer les
   nouveaux gestes pour le journal détaillé.
+- **16 décembre 2026 : journal détaillé par session (U5).** Session autonome
+  cadrée par VertOurs le même jour (cinq améliorations issues de l'usage, U1 à
+  U5). U5 a sa propre branche, `feat/detailed-session-log`, PR #265 : fenêtre
+  Preferences (`Ctrl+,`) avec l'interrupteur `Detailed Log` (clé GSettings
+  `detailed-log`, désactivée par défaut) et `Open Log Folder` ; variable
+  `RATURE_DETAILED_LOG` pour un démarrage qui échoue ; un fichier par session
+  dans `$XDG_STATE_HOME/rature/logs/`, dix gardés, 5 Mo chacun ; jamais de
+  texte de tâche. Journal désactivé ou non, les lignes qui rapportent une
+  erreur système donnent sa cause (`errno`). Spécification : §3.18. Aucun
+  changement de format : peut sortir seule.
+  Testée depuis les sources et validée par VertOurs le 26 décembre 2026.
+  Acceptés nommément : l'interrupteur affiche « désactivé » quand la
+  variable tient le journal ouvert, un fichier plein passe la main à un
+  nouveau, et la relecture automatique écrit une ligne toutes les 5
+  secondes (une session ouverte vingt jours occupe les dix fichiers).
+  À revoir à l'usage si le fichier est trop bavard : regrouper les
+  relectures sans changement.
+  **Reste à la charge de VertOurs** : dans le Flatpak publié, contrôler
+  le chemin réel du dossier du portail dans la ligne `data folder`.
+  Version : `2.5.0`, préparée le 26 décembre 2026.
+  U1 à U4 (format 6) sont sur `feat/schedule-and-pause`, PR #266.
 - **11 décembre 2026 : revue de code en neuf axes, synthèse et plan du
   modèle KeePass.** Rapports des axes 0 à 8 dans `docs/internal/`
   (`REVUE-AXE-0.md`, `REVUE-CODE-01-SYNCHRO.md` à
@@ -47,12 +68,12 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   téléphone d'abord), refactorisations avant, UI2 copie les données,
   archives sur pCloud en deuxième étape, jeton dans le dossier d'état,
   essai manuel de l'API avant tout code. §2.9 levé le même jour.
-  Version : `2.4.2` (#259, #260) reste à publier ; cette revue ne change
-  pas l'application, aucun incrément.
-  **Reste à la charge de VertOurs** : publier `2.4.2` ; relevés du Dell
-  (copie privée, `journalctl`) ; règle de tags et relecteur sur `release` ;
-  essai de l'API pCloud ; valider la fiche ; checklist de la section 12 de
-  la synthèse, dont les vérifications à l'écran de #259 et #260.
+  Version : `2.4.2` (#259, #260) publiée le 14 décembre 2026 ; cette
+  revue ne change pas l'application, aucun incrément. Relevés du Dell,
+  règle de tags et relecteur sur `release` : faits.
+  **Reste à la charge de VertOurs** : essai de l'API pCloud ; valider la
+  fiche ; checklist de la section 12 de la synthèse, dont les
+  vérifications à l'écran de #259 et #260.
 - **11 décembre 2026 : deux correctifs de protection des données**,
   issus de la revue de code du même jour (constats SY2 et C6, SY4 et C5 ;
   rapports sur les branches `review/01-synchro` et `ccr-4722c313-vvypqp`).
@@ -75,8 +96,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
     Again ». Décision de VertOurs du 11 décembre 2026. ADR 0010 amendé
     (« The same 30 seconds for every read »), §3.1, §3.6 et §3.8 à jour
 
-  Version : deux `fix`, donc un correctif, `2.4.2`, préparée le
-  13 décembre 2026.
+  Version : deux `fix`, donc un correctif, `2.4.2`, publiée le
+  14 décembre 2026.
   **Reprise de `main` dans la PR #260** : conflits de texte réglés dans
   `CHANGELOG.md` et `docs/ARCHITECTURE.md` (les deux côtés gardés), et le
   test `test_start_empty_brings_back_what_this_device_last_saved` de
@@ -309,7 +330,7 @@ environ un an, jusqu'à la sortie de la stable suivante.
 |---|---|---|
 | Runtime | `org.gnome.Platform//51` | Stable courante. SDK 51 : Python 3.14.7, Meson 1.12.0, GTK 4.24.0, libadwaita 1.10.0, PyGObject 3.58.0. Image CI `gnome-51` épinglée par digest |
 | Python cible | 3.13 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 est en 3.13.15 (Fedora 44 et Arch en 3.14). `requires-python` et ruff `py313`. Le job `test` de la CI tourne en matrice sur 3.13 (plancher) et 3.14 (runtime) : ruff `py313` bloque la syntaxe 3.14, pas une API de la bibliothèque standard apparue en 3.14. Le check exigé par le ruleset reste `test`, un job de synthèse qui ne passe que si les deux versions passent ; lint et meson restent en 3.14. Une cible `py314` ferait réécrire à `ruff format` des `except (A, B):` en syntaxe 3.14 seule (PEP 758) |
-| Version du projet | `2.4.2` | Correctif de la `2.4.1` : « Start Empty » fusionne la copie privée (#259), toute lecture attend 30 secondes un fichier absent ou illisible (#260). Format de données version 5, inchangé. Préparée le 13 décembre 2026 |
+| Version du projet | `2.5.0` | Journal détaillé par session et fenêtre Preferences (#265). Format de données version 5, inchangé. Préparée le 26 décembre 2026 |
 | Meson minimal | 1.9 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 en 1.10.1, Fedora 44 (et la machine) en 1.11.2, Arch en 1.12.1, SDK 51 en 1.12.0. Aucune fonction postérieure à 1.9 utilisée |
 
 `0.10.0` (3 septembre 2026) publie les sept fonctionnalités du chantier 4
@@ -391,7 +412,13 @@ Note de version traduite par machine dans les six catalogues. Release PR
 #234 (squash `9c1c407`), tag `v2.3.0` annoté et signé, `release.yml` vert
 (run `44129043814`).
 
-`2.4.2` (13 décembre 2026) publie les deux correctifs issus de la revue
+`2.5.0` (26 décembre 2026) publie le journal détaillé par session et la
+fenêtre Preferences (PR #265, squash `9bea58f`). Mineure : un `feat`.
+Aucun changement de format. Note de version traduite par machine dans
+les six catalogues. Préparée en session cloud à la demande de VertOurs ;
+le tag est de sa main.
+
+`2.4.2` (14 décembre 2026) publie les deux correctifs issus de la revue
 de code du 11 décembre 2026, sur un fichier de données absent ou
 illisible : « Start Empty » fusionne la copie privée dans le jour qu'il
 écrit (PR #259), et toute lecture attend 30 secondes avant le message

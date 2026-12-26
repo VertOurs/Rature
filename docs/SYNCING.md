@@ -73,6 +73,16 @@ deletes a conflict copy.
 Which folder is used stays a setting of each computer: it never travels
 with the data ([ADR 0009](adr/0009-sync-through-a-chosen-folder.md)).
 
+## When something looks wrong
+
+Switch on **Detailed Log** in **Preferences** on each computer, then do
+again what went wrong. Each session's file lists every read of the data
+file with its size and the time the sync tool gave it, every merge and
+every write, without any task text. **Open Log Folder** shows the files;
+the times carry their UTC offset, so that two computers' files can be read
+side by side. More in the
+[README](../README.md#troubleshooting).
+
 ## Filen
 
 [Filen](https://filen.io/) keeps a real local folder too, and creates no

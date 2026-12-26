@@ -23,5 +23,10 @@
       <summary>Data folder</summary>
       <description>The folder chosen for the data, as the portal returned it. Empty means the default folder.</description>
     </key>
+    <key name="detailed-log" type="b">
+      <default>false</default>
+      <summary>Detailed log</summary>
+      <description>Whether each session writes a detailed log file, in the state folder of the application. The file never holds the text of a task.</description>
+    </key>
   </schema>
 </schemalist>

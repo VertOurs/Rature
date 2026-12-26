@@ -9,6 +9,7 @@ for (docs/adr/0010) are played too: the clock is the test's, and so is the
 moment the retry timer fires.
 """
 
+import logging
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from functools import partial
@@ -507,3 +508,62 @@ def test_a_dismissed_picker_leads_back_to_the_out_of_reach_message(
 
     assert len(FakeAlertDialog.shown) == 2
     assert startup.message() == "Rature cannot reach its data folder."
+
+
+def test_each_answer_to_a_message_goes_to_the_detailed_log(
+    startup: _Startup, caplog: pytest.LogCaptureFixture
+) -> None:
+    # SPECIFICATION.md §3.18: in English whatever the interface language.
+    caplog.set_level(logging.DEBUG, logger="rature.ui.application")
+    startup.folder.mkdir()
+    startup.launch()
+
+    startup.try_again()
+    assert _answers(caplog) == ["answer to the read failure message: try again"]
+
+    startup.dialog.press("Start Empty")
+    startup.dialog.press("Cancel")
+    assert _answers(caplog)[1:] == [
+        "answer to the read failure message: way out",
+        "answer to the confirmation: cancelled",
+    ]
+
+    startup.dialog.press("Start Empty")
+    startup.dialog.press("Start Empty")
+    assert _answers(caplog)[3:] == [
+        "answer to the read failure message: way out",
+        "answer to the confirmation: confirmed",
+    ]
+
+
+def test_quitting_from_a_message_goes_to_the_detailed_log(
+    startup: _Startup, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="rature.ui.application")
+    startup.folder.mkdir()
+    startup.launch()
+
+    startup.dialog.press("Quit")
+
+    assert _answers(caplog) == ["answer to the read failure message: quit"]
+
+
+def test_a_file_from_a_newer_version_is_noted_in_the_log(
+    startup: _Startup, caplog: pytest.LogCaptureFixture
+) -> None:
+    startup.folder.mkdir()
+    (startup.folder / "data.json").write_text('{"version": 999}', encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger="rature.ui.application"):
+        startup.application.do_activate()
+
+    assert startup.message() == "This file was saved by a newer version of Rature."
+    assert f"the data in {startup.folder} is from a newer version" in caplog.text
+
+
+def _answers(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("answer to ")
+    ]
