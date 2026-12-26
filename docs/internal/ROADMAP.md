@@ -871,10 +871,10 @@ pour quatre d'entre elles.
 
 Sans changement de format, branche `feat/detailed-session-log` :
 
-- [ ] U5. Journal détaillé par session : fenêtre Preferences, interrupteur
+- [x] U5. Journal détaillé par session : fenêtre Preferences, interrupteur
       `Detailed Log`, variable `RATURE_DETAILED_LOG`, un fichier par
       session sans aucun texte de tâche. Sa spécification, une section
-      3.18 nouvelle, arrive avec cette branche-là
+      3.18 nouvelle, est arrivée avec elle (#265, `2.5.0`)
 
 Format de données version 6 (ADR 0012), branche
 `feat/schedule-and-pause` :
@@ -886,11 +886,11 @@ Format de données version 6 (ADR 0012), branche
       §3.16)
 - [ ] U4. Mettre une récurrente en pause, sans date de fin (§2.5, §3.4)
 
-**Ordre de sortie.** U5 peut sortir seule. U1 à U4 ne sortent qu'avec un
-APK du compagnon Android reconstruit avec le nouveau `core` (fusion de
-`main` dans `feat/android-companion`), installé le même jour que la mise
-à jour de tous les PC : une version antérieure, compagnon compris, refuse
-d'écrire un fichier en version 6.
+**Ordre de sortie.** U5 est sortie seule, en `2.5.0`. U1 à U4 ne sortent
+qu'avec un APK du compagnon Android reconstruit avec le nouveau `core`
+(fusion de `main` dans `feat/android-companion`), installé le même jour
+que la mise à jour de tous les PC : une version antérieure, compagnon
+compris, refuse d'écrire un fichier en version 6.
 
 **Pour plus tard**, relevé au même cadrage, à ne pas traiter dans ces
 deux branches. Trois entrées pour le compagnon Android (chantier 11,
@@ -900,6 +900,21 @@ branche `feat/android-companion`) :
 - ses boutons flèches
 - sa vue Demain (hors périmètre du chantier 11 à ce jour : la rouvrir
   demande une décision)
+
+Idées relevées pendant la session, rien de codé :
+
+- dater tout geste « jamais avant la version qu'il modifie » : un
+  renommage fait sur un appareil dont l'horloge retarde perd aujourd'hui
+  contre la version plus ancienne qu'il modifie. Changerait l'ADR 0010
+- une entrée `Pause` / `Resume` dans le menu de ligne des récurrentes, en
+  plus de l'interrupteur du formulaire
+- remplacer la classe de style `dim-label`, dépréciée depuis libadwaita
+  1.7, par `dimmed`
+- valider `schedule_reserve` contre la journée en mémoire plutôt que
+  contre l'horloge, comme le saut
+- un commentaire pour les traducteurs sur le fragment `paused`
+- masquer `Skip Tomorrow` quand la journée en mémoire a déjà atteint le
+  jour annoncé
 
 ---
 
