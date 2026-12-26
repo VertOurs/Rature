@@ -87,6 +87,10 @@ jobs:
       # does not track this reference, see docs/internal/STATE.md for the manual bump).
       image: ghcr.io/flathub-infra/flatpak-github-actions@sha256:78d969b18225ae107ca29497bf09c4a3f791e5f1838a9a912a529d0024fb6210
       options: --privileged
+      # Docker copies the image's runtimes into a volume. Updating them inside
+      # the image fails on some runners ("Invalid cross-device link"), which
+      # cannot rename a directory that comes from an image layer.
+      volumes: [/var/lib/flatpak]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # ROADMAP §5.1: flatpak-builder-lint clean, useful even off Flathub.
@@ -113,18 +117,17 @@ jobs:
       # Same image as the flatpak job, pinned by digest (docs/internal/STATE.md).
       image: ghcr.io/flathub-infra/flatpak-github-actions@sha256:78d969b18225ae107ca29497bf09c4a3f791e5f1838a9a912a529d0024fb6210
       options: --privileged
+      # As in the flatpak job.
+      volumes: [/var/lib/flatpak]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install the GNOME SDK
-        # --user: a copy of its own. Updating the one inside the image fails on
-        # some runners ("Invalid cross-device link"), which cannot rename a
-        # directory that comes from an image layer.
         run: |
-          flatpak remote-add --user --if-not-exists flathub \
+          flatpak remote-add --if-not-exists flathub \
             https://dl.flathub.org/repo/flathub.flatpakrepo
           # The French pictures need the SDK's French locale.
-          flatpak config --user --set languages "en;fr"
-          flatpak install --user --noninteractive flathub org.gnome.Sdk//51
+          flatpak config --system --set languages "en;fr"
+          flatpak install --noninteractive --or-update flathub org.gnome.Sdk//51
       # The container has no session bus; flatpak run needs one.
       - name: Run the UI tests and take the pictures
         run: |
@@ -132,7 +135,7 @@ jobs:
           # run, without root's privileges, can fill this file, not create it.
           touch contact-sheet.html
           dbus-run-session -- \
-            flatpak run --user --share=network --filesystem="$PWD" --cwd="$PWD" \
+            flatpak run --share=network --filesystem="$PWD" --cwd="$PWD" \
             --env=RATURE_CONTACT_SHEET="$PWD/contact-sheet.html" \
             --command=bash org.gnome.Sdk//51 build-aux/ui-tests.sh
       # One self-contained page, unzipped: GitHub opens it in the browser.
