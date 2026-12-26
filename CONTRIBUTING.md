@@ -20,6 +20,9 @@ before writing code.
   through `Gtk.Template`; widgets are not built in Python.
 - Business logic never lives in `ui/`. A condition that decides product
   behaviour belongs in `core/`.
+- `android/` holds the Android companion, written with Flet on the same
+  `core`. Only `android/src/rature_android/view.py` imports Flet; the
+  modules beside it are plain Python, tested like `core/`.
 
 The rule and its rationale: `docs/adr/0002-core-ui-separation.md`.
 
@@ -91,6 +94,22 @@ its metadata, `flatpak` builds and lints the Flatpak, and `ui` runs the
 UI tests inside the GNOME SDK. `lint`, `test`, `meson`, `flatpak` and
 `ui` must pass before a merge into `main`.
 
+The Android companion has its own checks, run from `android/` with Flet
+installed (`ruff` already covers it from the root):
+
+```
+pip install --group android/pyproject.toml:build
+cd android
+mypy
+pytest --cov
+```
+
+CI runs them in a workflow of its own, `android.yml`, which then builds a
+test APK, attaches it to the run, and starts it on an emulator
+(`android/smoke.py`). It starts only when a file it depends on changes:
+`android/`, what `android/stage.py` copies, `po/`, the root
+`pyproject.toml` or the workflow itself. It can also be started by hand.
+
 ## Code style
 
 - No comment that paraphrases the code. If a comment states what a line
@@ -138,9 +157,9 @@ UI tests inside the GNOME SDK. `lint`, `test`, `meson`, `flatpak` and
 - The body explains why; the diff already shows what.
 - `BREAKING CHANGE:` in the footer for any data-format or behaviour break.
 - Scopes name the part touched: `core`, `ui`, `storage`, `i18n`,
-  `flatpak`, `meson` in the code tree; `aur`, `deps` (dependencies,
-  development tools included), `lint` and `release` (the release
-  workflow) for packaging, tooling and CI; `adr`, `spec`, `state`,
+  `flatpak`, `meson`, `android` in the code tree; `aur`, `deps`
+  (dependencies, development tools included), `lint` and `release` (the
+  release workflow) for packaging, tooling and CI; `adr`, `spec`, `state`,
   `roadmap` and `readme` for the documents of those names.
 
 ```text

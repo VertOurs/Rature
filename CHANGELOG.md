@@ -12,6 +12,26 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Added
+
+- An Android companion, in `android/` (ADR 0011): the Day and Reserve
+  views on a phone, on the same code as the desktop. It asks for "All
+  files access", opens the folder you choose, the one your sync tool
+  keeps up to date, and reads it again every 5 seconds while it is on
+  screen. In the day: add, strike and undo the strike, mark as priority,
+  send back to the reserve, delete and undo the deletion. In the reserve:
+  add, send to the day, mark as priority. It never starts an empty day by
+  itself: the data is born on the desktop. Not distributed yet.
+
+### Changed
+
+- The date patterns of the translation catalogues name their parts in
+  braces (`{weekday} {day} {month}`) instead of carrying `strftime` codes:
+  the code for a day without its leading zero is an extension outside
+  the C and POSIX standards. The dates on screen are the same in every
+  language. This prepares the Android companion, which runs the same code
+  (ADR 0011).
+
 ## [2.6.0] - 2026-12-26
 
 A reserve item can be scheduled for a date, and a recurring task can run

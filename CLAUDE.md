@@ -60,7 +60,7 @@ Discutées et tranchées. **Ne pas les rouvrir** sans demande explicite.
 | Nom | Rature |
 | Identifiant | `io.github.vertours.Rature` |
 | Compte GitHub | VertOurs |
-| Périmètre | Application de bureau, PC uniquement |
+| Périmètre | Application de bureau pour PC. Depuis le chantier 11, un compagnon Android limité aux vues Jour et Réserve, sur le même `core` (ADR 0011). Pas de version mobile complète |
 | Distribution | Dépôt Flatpak auto-hébergé, bundle, AUR, COPR, Mageia. Pas Flathub. Soumission AUR/COPR/Mageia repoussée en v3/v4 (comptes personnels requis), fichiers déjà prêts dans `build-aux/` |
 | Langue de l'interface | Anglais |
 | Langue du code, des noms et des commentaires | Anglais |
@@ -82,7 +82,10 @@ Discutées et tranchées. **Ne pas les rouvrir** sans demande explicite.
 Les décisions qui ont une histoire sont documentées dans `docs/adr/` :
 rejet de Flathub (0001), séparation `core` et `ui` (0002), fichier JSON
 unique (0003), abandon du prototype (0004), journal de suppressions (0005),
-installation du paquet sous `datadir` (0006).
+installation du paquet sous `datadir` (0006), boîte de réception texte,
+abandonnée (0007), préparation du lendemain (0008), synchronisation par un
+dossier choisi (0009), fusion entre appareils (0010), compagnon Android
+(0011).
 
 ---
 
@@ -104,8 +107,12 @@ installation du paquet sous `datadir` (0006).
 6. **Pas de nouvelle dépendance sans validation explicite.** Trois
    catégories, à ne pas confondre :
    - Exécution : runtime GNOME (PyGObject, GTK, libadwaita) et bibliothèque
-     standard Python. Rien d'autre
-   - Construction : Meson, gettext
+     standard Python. Rien d'autre sur le bureau. Le compagnon Android
+     ajoute `flet` et `flet-permission-handler`, en versions exactes, dans
+     `android/pyproject.toml` seulement (validés le 4 décembre 2026,
+     ADR 0011)
+   - Construction : Meson, gettext ; pour l'APK, l'outil `flet build`
+     (`flet[cli]`, à la version de Flet, validé le 6 décembre 2026)
    - Développement : ruff, pytest, pytest-cov, shellcheck et shfmt (ces
      deux derniers validés le 4 décembre 2026, pour `contrib/`)
 

@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 VertOurs
+
+# The Android companion (docs/adr/0011-android-companion.md): its checks,
+# a test APK, then a smoke test of that APK on an emulator. Nothing here
+# publishes anything: the APK is an artifact of the run, signed with the
+# debug key.
+
+name: Android
+
+on:
+  pull_request:
+    # What the APK is made of, and this workflow.
+    paths: &android-paths
+      - 'android/**'
+      - 'src/rature/__init__.py'
+      - 'src/rature/i18n.py'
+      - 'src/rature/core/**'
+      - 'data/icons/hicolor/scalable/apps/io.github.vertours.Rature.svg'
+      - 'po/**'
+      - 'pyproject.toml'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [main]
+    paths: *android-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Not named "test": the ruleset on main requires a check of that name
+  # from ci.yml.
+  companion:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The version the APK bundles (Flet resolves requires-python to 3.14).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      # msgfmt: the tests compile the catalogues, as stage.py does.
+      - run: sudo apt-get update && sudo apt-get install --yes gettext
+      # pip 25.1+ is required for `--group`; setup-python does not guarantee it.
+      - run: python -m pip install --upgrade pip
+      # The root group for mypy and pytest, the companion's for Flet.
+      - run: pip install --group ../pyproject.toml:dev --group build
+      # Strict, on every module: android/pyproject.toml's [tool.mypy].
+      - run: mypy
+      # Every module but the Flet view, 100% of the branches.
+      - run: pytest --cov
+
+  apk:
+    needs: companion
+    runs-on: ubuntu-latest
+    # A first build downloads the Flutter and Android SDKs; a hung one
+    # must not hold a runner for six hours.
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - run: sudo apt-get update && sudo apt-get install --yes gettext
+      - run: python -m pip install --upgrade pip
+      - run: pip install --group build
+      # core, the catalogues and the icon, into the folder flet build
+      # packages.
+      - run: python stage.py
+      # Downloads what the runner lacks of the Flutter SDK, the JDK and the
+      # Android SDK. Without a keystore, the release APK is signed with the
+      # debug key.
+      - run: flet build apk --yes --verbose
+      # Git ignores what stage.py copies: check that the build took it,
+      # in the APK itself, where the application is one zipped asset, and
+      # not in the folder where the build prepared it.
+      - name: The APK holds core and the catalogues
+        run: |
+          unzip -q build/apk/rature.apk -d "$RUNNER_TEMP/apk-content"
+          app=$(find "$RUNNER_TEMP/apk-content" -name app.zip | head -n 1)
+          test -n "$app"
+          unzip -l "$app" > "$RUNNER_TEMP/app-content.txt"
+          grep -E ' (rature|rature_android|locale)/' "$RUNNER_TEMP/app-content.txt"
+          grep -E ' rature/core/app\.pyc?$' "$RUNNER_TEMP/app-content.txt"
+          for lang in $(cat ../po/LINGUAS); do
+            grep -E " locale/$lang/LC_MESSAGES/rature\.mo$" \
+              "$RUNNER_TEMP/app-content.txt"
+          done
+      # What the APK itself declares, not what pyproject.toml asked of the
+      # build: its identifier, Android 11 at least, and its permissions,
+      # all of them. "All files access" is the companion's; the two of the
+      # network and the receiver's come from Flet's template. A permission
+      # that a new version of Flet adds fails here, and is decided on.
+      - name: The APK declares what the companion needs
+        run: |
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          "$aapt" dump badging build/apk/rature.apk > "$RUNNER_TEMP/badging.txt"
+          grep -E "^(package|sdkVersion|targetSdkVersion)" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='io.github.vertours.rature'" \
+            "$RUNNER_TEMP/badging.txt"
+          grep -E "^sdkVersion:'30'" "$RUNNER_TEMP/badging.txt"
+          grep -E "^uses-permission" "$RUNNER_TEMP/badging.txt" | LC_ALL=C sort \
+            > "$RUNNER_TEMP/permissions.txt"
+          diff - "$RUNNER_TEMP/permissions.txt" <<'PERMISSIONS'
+          uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+          uses-permission: name='android.permission.INTERNET'
+          uses-permission: name='android.permission.MANAGE_EXTERNAL_STORAGE'
+          uses-permission: name='io.github.vertours.rature.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+          PERMISSIONS
+      - name: Size of the APK
+        run: ls -l build/apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rature-android-test-apk
+          path: android/build/apk
+          if-no-files-found: error
+      # The icon the APK carries, read in the APK: the background of the
+      # adaptive icon is the one pyproject.toml asks for, and the picture
+      # in front of it is printed, in base64, for whoever wants to see it.
+      # After the upload: an icon that fails leaves the APK to look at.
+      - name: The APK carries the icon of Rature
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          "$aapt2" dump resources build/apk/rature.apk > "$RUNNER_TEMP/resources.txt"
+          grep -n -A 6 "ic_launcher" "$RUNNER_TEMP/resources.txt" || true
+          grep -A 2 "color/ic_launcher_background" "$RUNNER_TEMP/resources.txt" \
+            | grep -qi "#ffdeddda"
+          picture=$(grep -A 8 "drawable/ic_launcher_foreground" \
+            "$RUNNER_TEMP/resources.txt" | grep -F "(xxxhdpi" | grep -o "res/[^ ]*")
+          unzip -p build/apk/rature.apk "$picture" > "$RUNNER_TEMP/foreground.png"
+          file "$RUNNER_TEMP/foreground.png" | grep -F "PNG image data, 432 x 432"
+          echo "--- foreground.png, base64 ---"
+          base64 -w 120 "$RUNNER_TEMP/foreground.png"
+          echo "--- end ---"
+
+  # The APK starts on an emulator and shows a task that core read from a
+  # data file (android/smoke.py). Only the tools of the Android SDK: the
+  # runner has them, but neither the emulator nor a system image.
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To download the APK that the job above attached to this run.
+      actions: read
+    defaults:
+      run:
+        working-directory: android
+    env:
+      # Android 14, without the Google services. Any version from the
+      # APK's minimum (Android 11) would do: this one is the one the job
+      # was proven on. The install step lists the others.
+      IMAGE: system-images;android-34;default;x86_64
+      # One place for avdmanager, which creates the device, and for the
+      # emulator, which looks for it: their defaults differ on the runner.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+      - name: The APK of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+          --name rature-android-test-apk --dir "$RUNNER_TEMP/apk"
+      # The emulator needs KVM, which the runner's user cannot open by
+      # default.
+      - name: Let the runner use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and a system image
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --licenses > /dev/null
+          "$tools/sdkmanager" --list 2> /dev/null | grep -F ";default;x86_64" || true
+          "$tools/sdkmanager" "emulator" "platform-tools" "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd -f -n smoke -k "$IMAGE"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Boot the emulator
+        run: |
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window \
+            -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 120 adb wait-for-device
+          timeout 600 sh -c \
+            'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 5; done'
+      - run: timeout 300 adb install "$RUNNER_TEMP/apk/rature.apk"
+      # core is read from its one home, as the tests do. Unbuffered: the
+      # log shows where the script is while it waits.
+      - run: PYTHONPATH=../src python -u smoke.py
+      # The premise of ADR 0011's addendum, and the path the application
+      # took: its log says "no hard link" where the storage refused. Only
+      # this step uses root, which the image allows, to read that log.
+      - name: What the shared storage and the application's log say
+        if: always()
+        env:
+          FOLDER: /storage/emulated/0/Rature
+          PRIVATE: /data/data/io.github.vertours.rature
+        run: |
+          timeout 30 adb shell "ls -la $FOLDER" || true
+          timeout 30 adb shell "ln $FOLDER/data.json $FOLDER/probe.link; echo hard link: exit \$?" || true
+          timeout 30 adb shell "rm -f $FOLDER/probe.link" || true
+          timeout 30 adb root || true
+          timeout 60 adb wait-for-device || true
+          echo "--- the log of the application, if it left one ---"
+          timeout 30 adb shell "find $PRIVATE -name console.log -exec cat {} +" || true
+      - name: What the emulator and the application said
+        if: failure() || cancelled()
+        run: |
+          cat "$RUNNER_TEMP/emulator.log" || true
+          timeout 30 adb logcat -d -t 300 || true

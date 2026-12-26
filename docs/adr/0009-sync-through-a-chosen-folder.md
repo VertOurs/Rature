@@ -362,6 +362,15 @@ this decision stands: the chosen folder, reading again before every write,
 the conflict banner, the blocking message, joining a folder, undo by
 identifier.
 
+## Addendum (2026-12-04): Android
+
+The open risk above is decided by
+[ADR 0011](0011-android-companion.md): the Android companion reaches the
+synchronised folder with "All files access", which gives a real path, and
+the Storage Access Framework is rejected. The validation this ADR asked
+for is still to come: the atomic replacement on a real phone, with the
+first build of the companion.
+
 ## Addendum (2026-12-06): a synced folder that refuses hard links
 
 `2.4.0` is the first version to change the data format since folders can be

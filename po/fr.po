@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rature\n"
 "Report-Msgid-Bugs-To: https://github.com/VertOurs/Rature/issues\n"
-"POT-Creation-Date: 2026-12-26 19:31+0000\n"
+"POT-Creation-Date: 2026-12-26 20:24+0000\n"
 "PO-Revision-Date: 2026-09-02 23:40+0200\n"
 "Last-Translator: VertOurs <vertours.dev@gmail.com>\n"
 "Language-Team: French\n"
@@ -18,6 +18,8 @@ msgstr ""
 
 #: data/io.github.vertours.Rature.desktop.in:3
 #: data/io.github.vertours.Rature.metainfo.xml.in:9
+#: android/src/rature_android/view.py:141
+#: android/src/rature_android/view.py:474
 msgid "Rature"
 msgstr "Rature"
 
@@ -481,7 +483,7 @@ msgstr "Archives"
 msgid "Statistics"
 msgstr "Statistiques"
 
-#: data/ui/window.ui:18
+#: data/ui/window.ui:18 android/src/rature_android/view.py:165
 msgid "Data Folder…"
 msgstr "Dossier de données…"
 
@@ -498,10 +500,12 @@ msgid "About Rature"
 msgstr "À propos de Rature"
 
 #: data/ui/window.ui:53 data/ui/window.ui:55
+#: android/src/rature_android/view.py:162
 msgid "Main menu"
 msgstr "Menu principal"
 
 #: data/ui/window.ui:73 data/ui/window.ui:135
+#: android/src/rature_android/view.py:92
 msgid "Day"
 msgstr "Jour"
 
@@ -510,6 +514,7 @@ msgid "Tomorrow"
 msgstr "Demain"
 
 #: data/ui/window.ui:103 data/ui/window.ui:161
+#: android/src/rature_android/view.py:94 android/src/rature_android/view.py:285
 msgid "Reserve"
 msgstr "Réserve"
 
@@ -518,20 +523,20 @@ msgid "Recurring"
 msgstr "Récurrentes"
 
 #: data/ui/task_row.ui:18 data/ui/task_row.ui:20 data/ui/prepared_row.ui:18
-#: data/ui/prepared_row.ui:20
+#: data/ui/prepared_row.ui:20 android/src/rature_android/view.py:331
 msgid "Send back to the reserve"
 msgstr "Renvoyer dans la réserve"
 
 #: data/ui/task_row.ui:63 data/ui/task_row.ui:65 data/ui/prepared_row.ui:47
 #: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:65
-#: data/ui/reserve_row.ui:67
+#: data/ui/reserve_row.ui:67 android/src/rature_android/view.py:381
 msgid "Priority"
 msgstr "Prioritaire"
 
 #: data/ui/task_row.ui:75 data/ui/task_row.ui:77 data/ui/prepared_row.ui:59
 #: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:77
 #: data/ui/reserve_row.ui:79 data/ui/recurring_row.ui:16
-#: data/ui/recurring_row.ui:18
+#: data/ui/recurring_row.ui:18 android/src/rature_android/view.py:386
 msgid "More options"
 msgstr "Plus d'options"
 
@@ -545,10 +550,12 @@ msgstr "Déplacer à demain"
 
 #: data/ui/task_row.ui:120 data/ui/prepared_row.ui:104
 #: data/ui/reserve_row.ui:141 data/ui/recurring_row.ui:44
+#: android/src/rature_android/view.py:337
 msgid "Delete"
 msgstr "Supprimer"
 
 #: data/ui/day_view.ui:31 data/ui/day_view.ui:33
+#: android/src/rature_android/view.py:85
 msgid "Undo delete"
 msgstr "Annuler la suppression"
 
@@ -557,11 +564,12 @@ msgstr "Annuler la suppression"
 msgid "Copy as text"
 msgstr "Copier en texte"
 
-#: data/ui/day_view.ui:59
+#: data/ui/day_view.ui:59 android/src/rature_android/day.py:74
 msgid "Add a task…"
 msgstr "Ajouter une tâche…"
 
 #: data/ui/day_view.ui:122 data/ui/archives_window.ui:146
+#: android/src/rature_android/view.py:273
 msgid "The list is empty."
 msgstr "La liste est vide."
 
@@ -587,6 +595,7 @@ msgid "Cancel"
 msgstr "Annuler"
 
 #: data/ui/reserve_row.ui:51 data/ui/reserve_row.ui:53
+#: android/src/rature_android/view.py:351
 msgid "Send to the day"
 msgstr "Envoyer au jour"
 
@@ -594,11 +603,11 @@ msgstr "Envoyer au jour"
 msgid "Remove date"
 msgstr "Retirer la date"
 
-#: data/ui/reserve_view.ui:15
+#: data/ui/reserve_view.ui:15 android/src/rature_android/view.py:72
 msgid "Add to the reserve…"
 msgstr "Ajouter à la réserve…"
 
-#: data/ui/reserve_view.ui:57
+#: data/ui/reserve_view.ui:57 android/src/rature_android/view.py:283
 msgid "The reserve is empty."
 msgstr "La réserve est vide."
 
@@ -772,56 +781,61 @@ msgstr ""
 msgid "Open Log Folder"
 msgstr "Ouvrir le dossier des journaux"
 
-#. Translators: a strftime format for a long date with its weekday,
-#. e.g. "Thursday 5 November". %A is the weekday, %-d the day of the
-#. month without a leading zero, %B the month; the names come out in
-#. your language. Reorder them and add words as your language needs.
-#. Do not translate the codes themselves.
-#: src/rature/core/dates.py:48
-msgid "%A %-d %B"
-msgstr "%A %-d %B"
+#. Translators: the pattern of a long date with its weekday, e.g.
+#. "Thursday 5 November". {weekday} is the name of the day, {day} the
+#. day of the month without a leading zero, {month} the name of the
+#. month; the names come out in your language. Reorder them and add
+#. words as your language needs. Do not translate the names in braces.
+#: src/rature/core/dates.py:67
+#, python-brace-format
+msgid "{weekday} {day} {month}"
+msgstr "{weekday} {day} {month}"
 
-#. Translators: a strftime format for a date with its year, e.g.
-#. "5 November 2026", in the Archives sidebar. %-d is the day of the
-#. month without a leading zero, %B the month, %Y the year. Reorder
-#. them and add words as your language needs. Do not translate the
-#. codes themselves.
-#: src/rature/core/dates.py:58
-msgid "%-d %B %Y"
-msgstr "%-d %B %Y"
+#. Translators: the pattern of a date with its year, e.g.
+#. "5 November 2026", in the Archives sidebar. {day} is the day of the
+#. month without a leading zero, {month} the name of the month, {year}
+#. the year. Reorder them and add words as your language needs. Do not
+#. translate the names in braces.
+#: src/rature/core/dates.py:79
+#, python-brace-format
+msgid "{day} {month} {year}"
+msgstr "{day} {month} {year}"
 
-#. Translators: a strftime format for a short date without its
-#. year, e.g. "Dec 23", next to a reserve item scheduled for that
-#. day. %b is the abbreviated month, %-d the day of the month
-#. without a leading zero. Reorder them and add words as your
-#. language needs. Do not translate the codes themselves.
-#: src/rature/core/dates.py:73
-msgid "%b %-d"
-msgstr "%-d %b"
+#. Translators: the pattern of a short date without its year, e.g.
+#. "Dec 23", next to a reserve item scheduled for that day.
+#. {short_month} is the abbreviated name of the month, {day} the
+#. day of the month without a leading zero. Reorder them and add
+#. words as your language needs. Do not translate the names in
+#. braces.
+#: src/rature/core/dates.py:97
+#, python-brace-format
+msgid "{short_month} {day}"
+msgstr "{day} {short_month}"
 
 #. Translators: the same short date with its year, e.g. "Jan 5, 2028",
-#. for a reserve item scheduled in another year. %Y is the year. Do not
-#. translate the codes themselves.
-#: src/rature/core/dates.py:77
-msgid "%b %-d, %Y"
-msgstr "%-d %b %Y"
+#. for a reserve item scheduled in another year. {year} is the year. Do
+#. not translate the names in braces.
+#: src/rature/core/dates.py:103
+#, python-brace-format
+msgid "{short_month} {day}, {year}"
+msgstr "{day} {short_month} {year}"
 
-#: src/rature/ui/application.py:188
+#: src/rature/ui/application.py:188 android/src/rature_android/companion.py:396
 msgid "This file was saved by a newer version of Rature."
 msgstr "Ce fichier a été enregistré par une version plus récente de Rature."
 
-#: src/rature/ui/application.py:190
+#: src/rature/ui/application.py:190 android/src/rature_android/companion.py:398
 #, python-format
 msgid "Opening it could overwrite data. Update Rature to open this file: %s"
 msgstr ""
 "L'ouvrir pourrait écraser des données. Mettez Rature à jour pour ouvrir ce "
 "fichier : %s"
 
-#: src/rature/ui/application.py:247
+#: src/rature/ui/application.py:247 android/src/rature_android/companion.py:405
 msgid "The data file cannot be read."
 msgstr "Le fichier de données est illisible."
 
-#: src/rature/ui/application.py:248
+#: src/rature/ui/application.py:248 android/src/rature_android/companion.py:406
 #, python-format
 msgid "It may still be syncing, or it may be damaged: %s"
 msgstr ""
@@ -835,11 +849,11 @@ msgstr "Mettre de côté et repartir à vide"
 msgid "Set Aside and Save This Device's Data"
 msgstr "Mettre de côté et enregistrer les données de cet appareil"
 
-#: src/rature/ui/application.py:258
+#: src/rature/ui/application.py:258 android/src/rature_android/companion.py:411
 msgid "The data file is missing."
 msgstr "Le fichier de données est introuvable."
 
-#: src/rature/ui/application.py:259
+#: src/rature/ui/application.py:259 android/src/rature_android/companion.py:412
 #, python-format
 msgid "No data file was found in this folder: %s"
 msgstr "Aucun fichier de données dans ce dossier : %s"
@@ -853,20 +867,21 @@ msgstr "Repartir à vide"
 msgid "Save This Device's Data"
 msgstr "Enregistrer les données de cet appareil"
 
-#: src/rature/ui/application.py:270
+#: src/rature/ui/application.py:270 android/src/rature_android/companion.py:415
 msgid "Rature cannot reach its data folder."
 msgstr "Rature ne peut pas atteindre son dossier de données."
 
-#: src/rature/ui/application.py:271
+#: src/rature/ui/application.py:271 android/src/rature_android/companion.py:416
 #, python-format
 msgid "It may have been moved or deleted, or access to it removed: %s"
 msgstr "Il a peut-être été déplacé ou supprimé, ou son accès retiré : %s"
 
 #: src/rature/ui/application.py:273 src/rature/ui/window.py:641
+#: android/src/rature_android/view.py:251
 msgid "Choose a Folder…"
 msgstr "Choisir un dossier…"
 
-#: src/rature/ui/application.py:321
+#: src/rature/ui/application.py:321 android/src/rature_android/view.py:248
 msgid "Try Again"
 msgstr "Réessayer"
 
@@ -898,11 +913,11 @@ msgid "Save this device's data?"
 msgstr "Enregistrer les données de cet appareil ?"
 
 #. SPECIFICATION.md §3.6 situation 4.
-#: src/rature/ui/application.py:401
+#: src/rature/ui/application.py:401 android/src/rature_android/companion.py:278
 msgid "Rature could not use its data folder."
 msgstr "Rature n'a pas pu utiliser son dossier de données."
 
-#: src/rature/ui/application.py:404
+#: src/rature/ui/application.py:404 android/src/rature_android/companion.py:280
 #, python-format
 msgid ""
 "Check that this folder can be read and written, and that the disk is not "
@@ -961,7 +976,7 @@ msgstr ""
 "Vos données actuelles seront mises de côté sous le nom %s, dans l'ancien "
 "dossier."
 
-#: src/rature/ui/data_folder.py:162
+#: src/rature/ui/data_folder.py:162 android/src/rature_android/view.py:227
 msgid "Use This Folder"
 msgstr "Utiliser ce dossier"
 
@@ -990,11 +1005,11 @@ msgstr "Libérer la liste"
 msgid "Freeze the list"
 msgstr "Figer la liste"
 
-#: src/rature/ui/editable_row.py:87
+#: src/rature/ui/editable_row.py:87 android/src/rature_android/view.py:370
 msgid "Remove priority"
 msgstr "Retirer la priorité"
 
-#: src/rature/ui/editable_row.py:87
+#: src/rature/ui/editable_row.py:87 android/src/rature_android/view.py:370
 msgid "Mark as priority"
 msgstr "Marquer comme prioritaire"
 
@@ -1029,11 +1044,11 @@ msgstr "Changer la date…"
 msgid "Schedule…"
 msgstr "Programmer…"
 
-#: src/rature/ui/task_row.py:70
+#: src/rature/ui/task_row.py:70 android/src/rature_android/view.py:311
 msgid "Undo the strike"
 msgstr "Annuler la rature"
 
-#: src/rature/ui/task_row.py:73
+#: src/rature/ui/task_row.py:73 android/src/rature_android/view.py:317
 msgid "Strike through"
 msgstr "Rayer"
 
@@ -1045,16 +1060,19 @@ msgstr "Rétablir"
 msgid "Skip Tomorrow"
 msgstr "Sauter demain"
 
-#: src/rature/ui/window.py:507
+#. The file may still be arriving (docs/adr/0010, "Automatic
+#. re-read"): the gesture is not written, and the entry keeps
+#. its text.
+#: src/rature/ui/window.py:507 android/src/rature_android/companion.py:378
 msgid "The data file is not ready yet. Try again in a moment."
 msgstr ""
 "Le fichier de données n'est pas encore prêt. Réessayez dans un instant."
 
-#: src/rature/ui/window.py:515
+#: src/rature/ui/window.py:515 android/src/rature_android/companion.py:380
 msgid "This task changed on another device."
 msgstr "Cette tâche a changé sur un autre appareil."
 
-#: src/rature/ui/window.py:586
+#: src/rature/ui/window.py:586 android/src/rature_android/view.py:300
 msgid "Changes could not be saved to disk."
 msgstr "Les modifications n'ont pas pu être enregistrées sur le disque."
 
@@ -1068,7 +1086,7 @@ msgstr ""
 msgid "Open Folder"
 msgstr "Ouvrir le dossier"
 
-#: src/rature/ui/window.py:599
+#: src/rature/ui/window.py:599 android/src/rature_android/companion.py:350
 msgid "A new day has started."
 msgstr "Une nouvelle journée a commencé."
 
@@ -1084,6 +1102,70 @@ msgstr "Dossier de données"
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "Rature garde ses données dans : %s"
+
+#: android/src/rature_android/companion.py:194
+msgid "The system did not give the path of the folder. Type it by hand."
+msgstr "Le système n'a pas donné le chemin du dossier. Saisissez-le à la main."
+
+#: android/src/rature_android/companion.py:227
+msgid "There is no folder at this path."
+msgstr "Ce chemin ne mène à aucun dossier."
+
+#: android/src/rature_android/companion.py:234
+msgid "Rature stays on this folder until the changes are saved."
+msgstr ""
+"Rature reste sur ce dossier tant que les modifications ne sont pas "
+"enregistrées."
+
+#: android/src/rature_android/day.py:73
+msgid "The list is frozen."
+msgstr "La liste est figée."
+
+#: android/src/rature_android/view.py:99
+msgid "Folder path"
+msgstr "Chemin du dossier"
+
+#: android/src/rature_android/view.py:179
+msgid "Rature needs access to your files."
+msgstr "Rature a besoin d'accéder à vos fichiers."
+
+#: android/src/rature_android/view.py:185
+msgid ""
+"Its data lives in a folder that your sync tool keeps up to date. Allow \"All "
+"files access\" for Rature."
+msgstr ""
+"Ses données se trouvent dans un dossier que votre outil de synchronisation "
+"tient à jour. Autorisez « Accès à tous les fichiers » pour Rature."
+
+#: android/src/rature_android/view.py:192
+msgid "Allow Access"
+msgstr "Autoriser l'accès"
+
+#: android/src/rature_android/view.py:213
+msgid "Choose the data folder"
+msgstr "Choisir le dossier de données"
+
+#: android/src/rature_android/view.py:219
+msgid "The folder that your sync tool keeps in sync with your other devices."
+msgstr ""
+"Le dossier que votre outil de synchronisation garde synchronisé avec vos "
+"autres appareils."
+
+#: android/src/rature_android/view.py:225
+msgid "Browse…"
+msgstr "Parcourir…"
+
+#~ msgid "%A %-d %B"
+#~ msgstr "%A %-d %B"
+
+#~ msgid "%-d %B %Y"
+#~ msgstr "%-d %B %Y"
+
+#~ msgid "%b %-d"
+#~ msgstr "%-d %b"
+
+#~ msgid "%b %-d, %Y"
+#~ msgstr "%-d %b %Y"
 
 #~ msgid ""
 #~ "Striking is not deleting: a struck task stays visible as a trace of what "
