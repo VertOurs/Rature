@@ -12,7 +12,7 @@ import gettext
 import locale
 import os
 from collections.abc import Callable, Iterator
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from math import ceil
 from pathlib import Path
 
@@ -29,6 +29,7 @@ from rature.ui.application import RatureApplication
 from rature.ui.archives_window import ArchivesWindow
 from rature.ui.preferences_dialog import PreferencesDialog
 from rature.ui.recurring_form import RecurringForm
+from rature.ui.schedule_dialog import ScheduleDialog
 from rature.ui.statistics_window import StatisticsWindow
 from rature.ui.window import RatureWindow
 
@@ -88,6 +89,12 @@ def app(app: App, now: list[datetime]) -> App:
     for text in ("Sort the photos", "Read the chapter on gardens", "Fix the shelf"):
         app.add_to_reserve(text)
     app.set_reserve_priority(app.session.reserve[1].id, priority=True)
+    app.schedule_reserve(app.session.reserve[0].id, date(2026, 8, 27))
+    app.schedule_reserve(app.session.reserve[2].id, date(2026, 9, 3))
+    app.add_recurring("Pay the rent", [], Cadence.MONTHLY, month_day=5)
+    app.add_recurring("Swimming lesson", [2], paused=True)
+    skipped = app.add_recurring("Water the plants", [3])
+    app.skip_tomorrow(skipped.id)
     for text in ("Write to Alice", "Buy bread", "Return the library books"):
         app.add(text)
     app.strike(app.session.active[-1].id)
@@ -229,6 +236,21 @@ def test_reserve(window: RatureWindow, shoot: Shoot) -> None:
     shoot("4-reserve", window)
 
 
+def test_reserve_menu(window: RatureWindow, shoot: Shoot) -> None:
+    window.activate_action("win.view-reserve")
+    row = next(iter(list_helpers.rows(window.reserve_view.item_list)))
+    shoot("4-reserve-menu", window, _open_menu(row))
+
+
+def test_schedule(window: RatureWindow, shoot: Shoot) -> None:
+    window.activate_action("win.view-reserve")
+    row = next(iter(list_helpers.rows(window.reserve_view.item_list)))
+    row.schedule_button.emit("clicked")
+    process_events()
+    assert isinstance(window.get_visible_dialog(), ScheduleDialog)
+    shoot("4-schedule", window)
+
+
 def test_recurring(window: RatureWindow, shoot: Shoot) -> None:
     window.activate_action("win.view-recurring")
     shoot("5-recurring", window)
@@ -240,6 +262,14 @@ def test_recurring_form(window: RatureWindow, shoot: Shoot) -> None:
     process_events()
     assert isinstance(window.get_visible_dialog(), RecurringForm)
     shoot("6-recurring-form", window)
+
+
+def test_recurring_form_monthly(window: RatureWindow, shoot: Shoot) -> None:
+    window.activate_action("win.view-recurring")
+    window.recurring_view.add_button.emit("clicked")
+    process_events()
+    window.get_visible_dialog().monthly_toggle.set_active(True)
+    shoot("6-recurring-form-monthly", window)
 
 
 def test_preferences(window: RatureWindow, shoot: Shoot) -> None:
