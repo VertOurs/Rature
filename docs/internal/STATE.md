@@ -188,6 +188,14 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   bloquant, corrections faites (journal, « Relecture de la branche
   entière »), dont un changement de dossier qui ne perd plus un
   changement non écrit.
+  Le 26 décembre 2026, `main` (format de données 6, ADR 0012) est fusionnée
+  dans la branche. Le compagnon garde ce qu'il ne montre pas (dates, jour
+  du mois, sauts, pause), tests à l'appui, et dit qu'un geste fait pendant
+  qu'un fichier arrive encore n'est pas écrit : `core` le refuse depuis la
+  `2.4.2`, et le compagnon ne connaissait pas ce refus. Section du
+  compagnon renumérotée §3.19. **Reste à la charge de VertOurs** : essayer
+  l'APK de test sur un dossier de test, puis l'installer le jour où tous
+  les PC passent en `2.6.0`.
   Version : la fin du chantier donne `3.0.0`, rien de publié avant.
 - **3 décembre 2026 : la synchro passe à une fusion façon KeePass.**
   Décision de VertOurs du 1er décembre 2026, avec Filen comme outil :
