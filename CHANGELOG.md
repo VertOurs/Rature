@@ -12,6 +12,45 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+A reserve item can be scheduled for a date, and a recurring task can run
+once a month, skip tomorrow or be paused. The data format moves to
+version 6: update every device on the same day.
+
+### Added
+
+- A reserve item can be scheduled: "Schedule…" in its row menu opens a
+  calendar, and the date shows on the row. On that date the item enters
+  the day by itself, after the recurring tasks, as if it had been drawn by
+  hand. Unfinished, it returns to the reserve without a date. "Change
+  date…" and "Remove date" are in the same menu, and the Tomorrow view
+  lists the items the next day will bring in.
+- A recurring task can run once a month, on a day from 1 to 31. In a
+  shorter month it runs on the last day.
+- "Skip Tomorrow", on each recurring task listed in the Tomorrow view,
+  keeps it out of the next day and of that day only. The row stays in
+  place, dimmed, with "Restore".
+- A recurring task can be paused from its form. It is then neither
+  injected nor listed in Tomorrow, its row is dimmed, and it keeps its
+  days and its cadence for when it resumes.
+
+### Changed
+
+- The data format moves to version 6 (ADR 0012): a reserve item can carry
+  a date, and a recurring task a day of the month, the days it skips and
+  whether it is paused. Opening a version 5 file migrates it, after the
+  usual backup. A version 5 build refuses to write a version 6 file:
+  update every device on the same day.
+- The merge across devices follows the new fields, removals included: a
+  date removed, a skip restored or a pause ended on one device wins over
+  an older copy that still carries it (ADR 0012). A task made from a
+  scheduled item gives way to a later change of that item made on another
+  device.
+
+## [2.5.0] - 2026-12-26
+
+A detailed log, off by default, to trace a problem after the fact,
+switched on from a new Preferences window. No change to the data format.
+
 ### Added
 
 - A detailed log, for troubleshooting: switched on from the new
@@ -751,7 +790,8 @@ closes version 1 (ROADMAP.md).
   supply the reference date or timestamp explicitly. `core/` never reads
   the system clock.
 
-[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.4.2...HEAD
+[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/VertOurs/Rature/releases/tag/v2.5.0
 [2.4.2]: https://github.com/VertOurs/Rature/releases/tag/v2.4.2
 [2.4.1]: https://github.com/VertOurs/Rature/releases/tag/v2.4.1
 [2.4.0]: https://github.com/VertOurs/Rature/releases/tag/v2.4.0

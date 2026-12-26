@@ -80,7 +80,11 @@ SAMPLES = [
     Task(num=1, text="x", origin=Origin.RESERVE, source=SOURCE),
     PreparedTask(text="x", origin=Origin.DAY),
     ReserveItem(text="x", created=date(2026, 8, 20)),
+    ReserveItem(text="x", created=date(2026, 8, 20), scheduled=date(2026, 9, 1)),
     RecurringItem(text="x", weekdays=[0]),
+    RecurringItem(
+        text="x", weekdays=[], month_day=31, skipped=[date(2026, 9, 1)], paused=True
+    ),
     Deletion(id="d", num=1, text="x", origin=Origin.DAY, deleted_at=MOMENT, index=0),
     Day(date=date(2026, 8, 24)),
 ]

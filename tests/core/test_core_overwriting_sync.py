@@ -129,6 +129,13 @@ class _Device:
                 lambda: app.move_reserve_before(item.id, None),
                 lambda: app.move_reserve_to_tomorrow(item.id),
                 lambda: (gone_for_good(item.text), app.delete_from_reserve(item.id)),
+                # Format 6 (docs/adr/0012): the item enters a day by itself,
+                # and a task made from it can give way to it at a merge.
+                lambda: app.schedule_reserve(
+                    item.id,
+                    app.first_schedulable_day() + timedelta(days=rng.randint(0, 1)),
+                ),
+                lambda: app.unschedule_reserve(item.id),
             ]
         if session.tomorrow:
             prepared = rng.choice(session.tomorrow)

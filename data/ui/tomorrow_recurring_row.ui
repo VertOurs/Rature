@@ -35,6 +35,18 @@
             <property name="wrap-mode">word-char</property>
           </object>
         </child>
+        <!-- SPECIFICATION.md §3.16: "Skip Tomorrow" or "Restore", set from
+             Python with the template's state. Hidden on the row of a
+             scheduled reserve item, which has nothing to skip. -->
+        <child>
+          <object class="GtkButton" id="skip_button">
+            <property name="valign">center</property>
+            <property name="visible">False</property>
+            <style>
+              <class name="flat"/>
+            </style>
+          </object>
+        </child>
       </object>
     </property>
   </template>

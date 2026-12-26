@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from rature.core import export, recurrence, search, stats, storage
+from rature.core import dates, export, recurrence, search, stats, storage
 from rature.core.merge import (
     TRACE_DAYS,
     changes,
@@ -1325,6 +1325,37 @@ class App:
             f"{item_id} before {target_id}",
         )
 
+    def schedule_reserve(self, item_id: str, day: date) -> None:
+        """Give a reserve item the date it enters the day (§2.5, §3.3)."""
+        self._gesture(
+            "schedule_reserve",
+            lambda session: session.schedule_reserve(
+                item_id, day, today=reference_date(self.clock()), now=self.clock()
+            ),
+            f"{item_id} for {day}",
+        )
+
+    def unschedule_reserve(self, item_id: str) -> None:
+        self._gesture(
+            "unschedule_reserve",
+            lambda session: session.unschedule_reserve(item_id, now=self.clock()),
+            item_id,
+        )
+
+    def first_schedulable_day(self) -> date:
+        """The earliest date schedule_reserve accepts: the interface computes none."""
+        return reference_date(self.clock()) + timedelta(days=1)
+
+    def scheduled_text(self, item: ReserveItem) -> str | None:
+        """``item``'s date as its row shows it, None without one (§3.3)."""
+        if item.scheduled is None:
+            return None
+        return dates.short_date(item.scheduled, today=reference_date(self.clock()))
+
+    def scheduled_for_tomorrow(self) -> list[ReserveItem]:
+        """Reserve items the next rollover would bring into the day (§3.16)."""
+        return self.session.scheduled_for_tomorrow(reference_date(self.clock()))
+
     def draw_from_reserve(self, item_id: str) -> Task:
         return self._gesture(
             "draw_from_reserve",
@@ -1414,6 +1445,9 @@ class App:
         text: str,
         weekdays: list[int],
         cadence: Cadence = Cadence.WEEKLY,
+        *,
+        month_day: int | None = None,
+        paused: bool = False,
     ) -> RecurringItem:
         return self._gesture(
             "add_recurring",
@@ -1421,6 +1455,8 @@ class App:
                 text,
                 weekdays,
                 cadence=cadence,
+                month_day=month_day,
+                paused=paused,
                 today=reference_date(self.clock()),
                 now=self.clock(),
             ),
@@ -1433,6 +1469,8 @@ class App:
         text: str | None = None,
         weekdays: list[int] | None = None,
         cadence: Cadence | None = None,
+        month_day: int | None = None,
+        paused: bool | None = None,
     ) -> RecurringItem:
         return self._gesture(
             "edit_recurring",
@@ -1441,11 +1479,49 @@ class App:
                 text=text,
                 weekdays=weekdays,
                 cadence=cadence,
+                month_day=month_day,
+                paused=paused,
                 today=reference_date(self.clock()),
                 now=self.clock(),
             ),
             item_id,
         )
+
+    def tomorrow(self) -> date:
+        """The day the Tomorrow view announces: the reference date plus one."""
+        return reference_date(self.clock()) + timedelta(days=1)
+
+    def skip_tomorrow(self, item_id: str, day: date | None = None) -> None:
+        """Keep a template out of ``day``: by default, tomorrow (§3.16).
+
+        The Tomorrow view gives back the day its row announced, so that a
+        click between the change of day and the rollover still means that
+        day. The day must come after the one in memory: once the rollover
+        has opened it, the task is in the list and the skip is refused.
+        """
+        skipped = day or self.tomorrow()
+        self._gesture(
+            "skip_tomorrow",
+            lambda session: session.skip_recurring(
+                item_id, skipped, today=session.day.date, now=self.clock()
+            ),
+            f"{item_id} for {skipped}",
+        )
+
+    def restore_tomorrow(self, item_id: str, day: date | None = None) -> None:
+        """Undo skip_tomorrow for the same ``day`` (§3.16)."""
+        restored = day or self.tomorrow()
+        self._gesture(
+            "restore_tomorrow",
+            lambda session: session.restore_recurring(
+                item_id, restored, now=self.clock()
+            ),
+            f"{item_id} for {restored}",
+        )
+
+    def skips_tomorrow(self, item: RecurringItem) -> bool:
+        """Whether ``item`` skips the day after the reference date (§3.16)."""
+        return self.tomorrow() in item.skipped
 
     def cadence(self, item: RecurringItem) -> Cadence:
         """``item``'s cadence seen from the reference date's week.
@@ -1456,7 +1532,11 @@ class App:
         return recurrence.cadence_on(item, reference_date(self.clock()))
 
     def recurring_due_tomorrow(self) -> list[RecurringItem]:
-        """Templates due the day after the reference date (§3.16)."""
+        """Templates due the day after the reference date (§3.16).
+
+        One that skips that day is listed too (skips_tomorrow tells), a
+        paused one is not.
+        """
         return self.session.recurring_due_tomorrow(reference_date(self.clock()))
 
     def delete_recurring(self, item_id: str) -> None:

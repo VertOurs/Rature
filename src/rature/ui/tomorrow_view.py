@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 import gi
@@ -20,13 +21,17 @@ from rature.ui.tomorrow_recurring_row import TomorrowRecurringRow  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import date
 
     from rature.core.app import App
 
 
 @Gtk.Template(resource_path="/io/github/vertours/Rature/ui/tomorrow_view.ui")
 class TomorrowView(Adw.Bin):
-    """Recurring tasks due tomorrow on top, read-only; prepared tasks below.
+    """Recurring tasks and scheduled items due tomorrow on top; prepared tasks below.
+
+    A recurring task can be skipped for tomorrow from its row, and
+    restored (SPECIFICATION.md §3.16); nothing else acts on that block.
 
     Wraps an AdwToolbarView rather than subclassing it, like DayView.
     """
@@ -78,13 +83,30 @@ class TomorrowView(Adw.Bin):
         # The interface computes neither the weekday nor the parity:
         # App gives the templates due on the reference date plus one.
         recurring = self.app.recurring_due_tomorrow()
+        # After them, the reserve items the next rollover would bring in.
+        scheduled = self.app.scheduled_for_tomorrow()
         prepared = self.app.session.tomorrow
+        # The day these rows announce, given back with a skip: a click
+        # between the change of day and the rollover still means it.
+        day = self.app.tomorrow()
         with list_helpers.keeping_place(
             self.scrolled_window, self.recurring_list, self.prepared_list
         ):
             list_helpers.clear(self.recurring_list)
             for item in recurring:
-                self.recurring_list.append(TomorrowRecurringRow(item))
+                skipped = self.app.skips_tomorrow(item)
+                self.recurring_list.append(
+                    TomorrowRecurringRow(
+                        item.text,
+                        toggle_skip=partial(
+                            self._toggle_skip, item.id, day, skipped=skipped
+                        ),
+                        skipped=skipped,
+                    )
+                )
+            for item in scheduled:
+                # The same row, text only: the date stays in the reserve.
+                self.recurring_list.append(TomorrowRecurringRow(item.text))
             list_helpers.clear(self.prepared_list)
             for task in prepared:
                 self.prepared_list.append(
@@ -98,10 +120,20 @@ class TomorrowView(Adw.Bin):
                     )
                 )
             # SPECIFICATION.md §3.16: an empty block is not shown.
-            self.recurring_list.set_visible(bool(recurring))
+            self.recurring_list.set_visible(bool(recurring or scheduled))
             self.prepared_list.set_visible(bool(prepared))
         # The status page only when both blocks are empty.
-        self.stack.set_visible_child_name("tasks" if recurring or prepared else "empty")
+        self.stack.set_visible_child_name(
+            "tasks" if recurring or scheduled or prepared else "empty"
+        )
+
+    def _toggle_skip(self, item_id: str, day: date, *, skipped: bool) -> None:
+        # SPECIFICATION.md §3.16: which day "tomorrow" is, core said when
+        # the row was built.
+        if skipped:
+            self.run_action(lambda: self.app.restore_tomorrow(item_id, day))
+        else:
+            self.run_action(lambda: self.app.skip_tomorrow(item_id, day))
 
     def _on_entry_activate(self, _entry: Gtk.Entry) -> None:
         self._submit()

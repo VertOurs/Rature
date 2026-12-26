@@ -3,7 +3,8 @@
 
 """Displayed dates (SPECIFICATION.md §3.8): the long form of the Day view
 and Archives titles, the Statistics Day column and the clipboard copy,
-and the Archives sidebar's date with its year.
+the Archives sidebar's date with its year, and the short date of a
+scheduled reserve item.
 
 No gi: gettext and strftime only. strftime supplies the weekday and month
 names from LC_TIME; the format itself comes from the catalogue, since
@@ -55,3 +56,22 @@ def date_with_year(day: date) -> str:
     # them and add words as your language needs. Do not translate the
     # codes themselves.
     return day.strftime(_("%-d %B %Y") if _use_catalogue else "%-d %B %Y")
+
+
+def short_date(day: date, *, today: date) -> str:
+    """The date a reserve item is scheduled for, on its row (§3.3).
+
+    Short, with its year only when it is not ``today``'s: "Dec 23" reads
+    wrong for a date more than a year away.
+    """
+    if day.year == today.year:
+        # Translators: a strftime format for a short date without its
+        # year, e.g. "Dec 23", next to a reserve item scheduled for that
+        # day. %b is the abbreviated month, %-d the day of the month
+        # without a leading zero. Reorder them and add words as your
+        # language needs. Do not translate the codes themselves.
+        return day.strftime(_("%b %-d") if _use_catalogue else "%b %-d")
+    # Translators: the same short date with its year, e.g. "Jan 5, 2028",
+    # for a reserve item scheduled in another year. %Y is the year. Do not
+    # translate the codes themselves.
+    return day.strftime(_("%b %-d, %Y") if _use_catalogue else "%b %-d, %Y")
