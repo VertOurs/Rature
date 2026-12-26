@@ -12,7 +12,7 @@ import json
 import logging
 import os
 import traceback
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -184,6 +184,53 @@ def test_a_gesture_is_named_with_its_target_and_what_it_made(
 
     item = app.add_to_reserve("sort the photos")
     assert f"gesture add_to_reserve applied: item {item.id}" in detailed.text
+
+
+def test_scheduling_is_named_with_its_item_and_its_date(
+    app: App, detailed: pytest.LogCaptureFixture
+) -> None:
+    item = app.add_to_reserve("sort the photos")
+
+    app.schedule_reserve(item.id, date(2026, 8, 27))
+    assert f"gesture schedule_reserve on {item.id} for 2026-08-27\n" in detailed.text
+    assert "gesture schedule_reserve applied\n" in detailed.text
+
+    app.unschedule_reserve(item.id)
+    assert f"gesture unschedule_reserve on {item.id}\n" in detailed.text
+    assert "gesture unschedule_reserve applied\n" in detailed.text
+
+
+def test_a_skip_is_named_with_its_template_and_the_day_it_means(
+    app: App, detailed: pytest.LogCaptureFixture
+) -> None:
+    template = app.add_recurring("water the plants", list(range(7)))
+
+    app.skip_tomorrow(template.id)
+    assert f"gesture skip_tomorrow on {template.id} for 2026-08-25\n" in detailed.text
+    assert "gesture skip_tomorrow applied\n" in detailed.text
+
+    app.restore_tomorrow(template.id)
+    assert (
+        f"gesture restore_tomorrow on {template.id} for 2026-08-25\n" in detailed.text
+    )
+    assert "gesture restore_tomorrow applied\n" in detailed.text
+
+
+def test_a_refused_schedule_and_a_refused_skip_are_noted_without_a_text(
+    app: App, detailed: pytest.LogCaptureFixture
+) -> None:
+    item = app.add_to_reserve("sort the photos")
+    template = app.add_recurring("water the plants", list(range(7)))
+
+    with pytest.raises(ValueError):
+        app.schedule_reserve(item.id, _NOW.date())
+    with pytest.raises(ValueError):
+        app.skip_tomorrow(template.id, _NOW.date())
+
+    assert "gesture schedule_reserve refused: ValueError" in detailed.text
+    assert "gesture skip_tomorrow refused: ValueError" in detailed.text
+    assert "sort the photos" not in detailed.text
+    assert "water the plants" not in detailed.text
 
 
 def test_a_refused_gesture_is_noted_with_the_kind_of_refusal(
@@ -367,12 +414,23 @@ def test_no_gesture_ever_puts_a_text_in_the_log(
     app.send_tomorrow_to_reserve(prepared.id)
     app.move_reserve_to_tomorrow(item.id)
     app.delete_from_tomorrow(app.session.tomorrow[0].id)
+    scheduled = app.add_to_reserve("sort the photos")
+    app.schedule_reserve(scheduled.id, app.tomorrow())
+    app.unschedule_reserve(scheduled.id)
+    app.schedule_reserve(scheduled.id, app.tomorrow())
     template = app.add_recurring("water the plants", [0, 3])
     app.edit_recurring(
         template.id,
         text="renamed for the test",
         cadence=Cadence.EVERY_OTHER_FROM_THIS_WEEK,
     )
+    monthly = app.add_recurring(
+        "water the plants", [], Cadence.MONTHLY, month_day=app.tomorrow().day
+    )
+    app.skip_tomorrow(monthly.id)
+    app.restore_tomorrow(monthly.id)
+    app.skip_tomorrow(monthly.id)
+    app.add_recurring("book the train", list(range(7)), paused=True)
     now[0] += timedelta(days=1)
     app.ensure_day()
     app.add("call the dentist")
