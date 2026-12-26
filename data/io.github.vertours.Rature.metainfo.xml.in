@@ -17,11 +17,12 @@
       categories, no scoring, no encouragement.
     </p>
     <p>
-      Striking is not deleting: a struck task stays visible as a trace of
-      what got done, a deleted one leaves without a shown trace. Beside the
-      day list, an undated reserve holds what is not scheduled, and
-      recurring templates come back on their weekdays. Past days are kept,
-      searchable and read-only.
+      Striking is not deleting: a struck task stays visible as a trace
+      of what got done, a deleted one leaves without a shown trace.
+      Beside the day list, a reserve holds what is not for today, with a
+      date if you want one, and recurring templates come back on their
+      weekdays or once a month. Past days are kept, searchable and
+      read-only.
     </p>
   </description>
 
@@ -73,6 +74,17 @@
   </screenshots>
 
   <releases>
+    <release version="2.6.0" date="2026-12-26">
+      <description>
+        <p>
+          Rature 2.6. A reserve item can be scheduled for a date, and
+          enters the day by itself. A recurring task can run once a
+          month, skip tomorrow or be paused. The data format moves to
+          version 6: update every device on the same day, because an
+          older version refuses to write the new file.
+        </p>
+      </description>
+    </release>
     <release version="2.5.0" date="2026-12-26">
       <description>
         <p>

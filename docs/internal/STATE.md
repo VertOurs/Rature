@@ -7,29 +7,28 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 ## Avancement
 
 - **17 décembre 2026 : programmer un item de réserve, récurrentes
-  mensuelles, saut et pause (U1 à U4), en attente de relecture.** Session
-  autonome cadrée par VertOurs le 16 décembre 2026. Branche
-  `feat/schedule-and-pause`, PR brouillon #266. **Format de données
-  version 6** (ADR 0012) : `scheduled` sur un item de réserve ;
-  `month_day`, `skipped` et `paused` sur une récurrente ; migration 5 → 6
-  testée sur le jeu `tests/data/formats/`. Fusion : les nouveaux champs
-  suivent l'item entier (ADR 0010), et une règle nouvelle entre listes,
-  la tâche née d'un item programmé cède à une version plus récente de son
-  item (ADR 0012, décision B3 de la PR). Interface : menu `Schedule…`,
-  `Change date…`, `Remove date` et date sur la ligne de réserve ;
-  formulaire des récurrentes à deux cadences avec l'interrupteur
-  `Paused` ; bouton `Skip Tomorrow` / `Restore` dans Demain.
+  mensuelles, saut et pause (U1 à U4).** Session autonome cadrée par
+  VertOurs le 16 décembre 2026. Branche `feat/schedule-and-pause`, PR #266,
+  squash `89e0fcc`. **Format de données version 6** (ADR 0012) : `scheduled`
+  sur un item de réserve ; `month_day`, `skipped` et `paused` sur une
+  récurrente ; migration 5 → 6 testée sur le jeu `tests/data/formats/`.
+  Fusion : les nouveaux champs suivent l'item entier (ADR 0010), et une
+  règle nouvelle entre listes, la tâche née d'un item programmé cède à une
+  version plus récente de son item (ADR 0012, décision B3 de la PR).
+  Interface : menu `Schedule…`, `Change date…`, `Remove date` et date sur la
+  ligne de réserve ; formulaire des récurrentes à deux cadences avec
+  l'interrupteur `Paused` ; bouton `Skip Tomorrow` / `Restore` dans Demain.
   Spécification : §2.4, §2.5, §2.7, §2.9, §3.3, §3.4, §3.8, §3.16.
   **Ne pas tester sur les vraies données** : les autres PC (`2.5.0` ou
   avant) et le compagnon Android (core au format 5) ne lisent pas le format
   6.
-  Version : des `feat` et un changement de format, donc une mineure
-  (`2.6.0`), à publier le même jour sur tous les PC et avec un APK du
-  compagnon reconstruit sur le nouveau core.
-  **Reste à la charge de VertOurs** : les décisions à valider (B1 à B11, C1
-  à C4, D1 à D3, E1, E2, F1 à F3) et la checklist à l'écran, toutes deux
-  dans la PR #266 ; la relecture du catalogue français (quinze chaînes
-  traduites par machine, comme dans les cinq autres langues).
+  Version : des `feat` et un changement de format, donc une mineure,
+  `2.6.0`, préparée le 26 décembre 2026.
+  Testée à l'écran depuis les sources et validée par VertOurs le
+  26 décembre 2026, textes français relus.
+  **Reste à la charge de VertOurs** : publier `2.6.0` une fois l'APK du
+  compagnon reconstruit sur le nouveau core, et mettre à jour tous les PC
+  et le téléphone le même jour.
   Le 26 décembre 2026, `main` (#265 et `2.5.0`) est fusionnée dans la
   branche, et les nouveaux gestes passent par le journal détaillé sous leur
   nom. Le journal de la session autonome est retiré : ses décisions sont
@@ -391,7 +390,7 @@ environ un an, jusqu'à la sortie de la stable suivante.
 |---|---|---|
 | Runtime | `org.gnome.Platform//51` | Stable courante. SDK 51 : Python 3.14.7, Meson 1.12.0, GTK 4.24.0, libadwaita 1.10.0, PyGObject 3.58.0. Image CI `gnome-51` épinglée par digest |
 | Python cible | 3.13 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 est en 3.13.15 (Fedora 44 et Arch en 3.14). `requires-python` et ruff `py313`. Le job `test` de la CI tourne en matrice sur 3.13 (plancher) et 3.14 (runtime) : ruff `py313` bloque la syntaxe 3.14, pas une API de la bibliothèque standard apparue en 3.14. Le check exigé par le ruleset reste `test`, un job de synthèse qui ne passe que si les deux versions passent ; lint et meson restent en 3.14. Une cible `py314` ferait réécrire à `ruff format` des `except (A, B):` en syntaxe 3.14 seule (PEP 758) |
-| Version du projet | `2.5.0` | Journal détaillé par session et fenêtre Preferences (#265). Format de données version 5, inchangé. Préparée le 26 décembre 2026 |
+| Version du projet | `2.6.0` | Item de réserve programmé, récurrentes mensuelles, saut et pause (#266). Format de données version 6 (ADR 0012). Préparée le 26 décembre 2026 |
 | Meson minimal | 1.9 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 en 1.10.1, Fedora 44 (et la machine) en 1.11.2, Arch en 1.12.1, SDK 51 en 1.12.0. Aucune fonction postérieure à 1.9 utilisée |
 
 `0.10.0` (3 septembre 2026) publie les sept fonctionnalités du chantier 4
@@ -472,6 +471,14 @@ pCloud. Mineure : un `feat` depuis `2.2.0`, aucun changement de format.
 Note de version traduite par machine dans les six catalogues. Release PR
 #234 (squash `9c1c407`), tag `v2.3.0` annoté et signé, `release.yml` vert
 (run `44129043814`).
+
+`2.6.0` (préparée le 26 décembre 2026) publie U1 à U4 (PR #266, squash
+`89e0fcc`).
+Mineure : des `feat`, et un format de données qui passe à la version 6
+(ADR 0012) : tous les appareils se mettent à jour le même jour, compagnon
+Android compris. Note de version et description AppStream traduites par
+machine dans les six catalogues. Préparée en session cloud à la demande
+de VertOurs ; la fusion de la PR de version et le tag sont de sa main.
 
 `2.5.0` (26 décembre 2026) publie le journal détaillé par session et la
 fenêtre Preferences (PR #265, squash `9bea58f`). Mineure : un `feat`.
