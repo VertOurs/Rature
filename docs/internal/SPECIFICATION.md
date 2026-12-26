@@ -1063,7 +1063,10 @@ Demain, l'édition des récurrentes, les archives, les statistiques, le
 glisser-déposer, renommer, figer, supprimer depuis la réserve (`core` n'en
 a pas l'annulation), et tout réglage autre que le dossier de données. Les
 tâches issues de Demain ou d'une récurrente s'affichent dans la journée
-comme les autres : seules leurs vues manquent.
+comme les autres : seules leurs vues manquent. Ce que le bureau a réglé et
+que le compagnon ne montre pas (date d'un item de réserve, jour du mois,
+dates sautées et pause d'une récurrente, ADR 0012) reste dans le fichier à
+chaque geste du téléphone, et son passage du jour en tient compte.
 
 **Une liste figée** sur le bureau l'est aussi sur le téléphone, qui ne peut
 ni figer ni défiger : l'ajout et le tirage y sont refusés (§2.1 point 3),
