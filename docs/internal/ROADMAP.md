@@ -879,12 +879,12 @@ Sans changement de format, branche `feat/detailed-session-log` :
 Format de données version 6 (ADR 0012), branche
 `feat/schedule-and-pause` :
 
-- [ ] U1. Programmer un item de la réserve : à sa date, il entre de
+- [x] U1. Programmer un item de la réserve : à sa date, il entre de
       lui-même dans la journée (`SPECIFICATION.md` §2.5, §3.3)
-- [ ] U2. Récurrente mensuelle, « tous les mois, le N » (§2.5, §3.4)
-- [ ] U3. Sauter une récurrente pour le lendemain, depuis Demain (§2.5,
+- [x] U2. Récurrente mensuelle, « tous les mois, le N » (§2.5, §3.4)
+- [x] U3. Sauter une récurrente pour le lendemain, depuis Demain (§2.5,
       §3.16)
-- [ ] U4. Mettre une récurrente en pause, sans date de fin (§2.5, §3.4)
+- [x] U4. Mettre une récurrente en pause, sans date de fin (§2.5, §3.4)
 
 **Ordre de sortie.** U5 est sortie seule, en `2.5.0`. U1 à U4 ne sortent
 qu'avec un APK du compagnon Android reconstruit avec le nouveau `core`
