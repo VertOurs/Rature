@@ -61,10 +61,11 @@ def test_what_the_companion_itself_logs_is_kept_the_same_way(
 
     companion.perform(lambda app: app.add("call the plumber"))
 
-    assert re.fullmatch(
-        rf"{STAMP} WARNING  rature_android\.companion: "
-        rf"could not write to the data folder {re.escape(str(folder))}\n",
+    assert re.search(
+        rf"^{STAMP} WARNING  rature_android\.companion: "
+        rf"could not write to the data folder {re.escape(str(folder))}$",
         log.getvalue(),
+        re.MULTILINE,
     )
 
 

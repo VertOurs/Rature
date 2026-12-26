@@ -2,6 +2,9 @@
 
 Where things live, and why. Updated whenever the structure changes.
 
+A section number such as §3.2 refers to the product specification,
+`docs/internal/SPECIFICATION.md`, an internal document in French.
+
 ---
 
 ## The rule that matters
@@ -15,30 +18,47 @@ belong in `core/`. The reasoning and its consequences are in
 
 ## Layout
 
-```
+```text
 rature/
+├── src/meson.build             Fills config.py, installs the package
+│                               under datadir (ADR 0006), the launcher
+│                               under bindir
+├── src/rature.in               Launcher, configured by Meson
 ├── src/rature/
 │   ├── core/                   Business logic, zero GTK
 │   │   ├── models.py           Task, PreparedTask, ReserveItem, RecurringItem, Deletion, Trace
 │   │   ├── session.py          Rules: add, strike, day rollover
 │   │   ├── merge.py            Merge two versions of the data, item by item
-│   │   ├── recurrence.py       Which recurring templates apply on a date
+│   │   ├── recurrence.py       Which recurring templates apply on a date:
+│   │   │                       weekly or monthly, skipped, paused
 │   │   ├── storage.py          Data paths, atomic JSON writes, archiving
+│   │   ├── validation.py       Strict type checks of the decoded files
 │   │   ├── migrations.py       Version-to-version migration base
 │   │   ├── app.py              Coordination: App, one Session, one clock
+│   │   ├── dates.py            Displayed dates, format from the catalogue (§3.8)
 │   │   ├── export.py           Render a day as plain text (§3.12)
 │   │   ├── search.py           Case- and accent-insensitive archive search (§3.13)
 │   │   └── stats.py            Per-day archive counters (§3.14)
 │   ├── ui/                     Everything that touches GTK
 │   │   ├── application.py      Adw.Application, actions, shortcuts
 │   │   ├── window.py           Main window, App, timer, navigation
+│   │   ├── data_folder.py      Dialogs to choose and join a data folder, §3.17
+│   │   ├── preferences_dialog.py Preferences: the detailed log, §3.18
 │   │   ├── day_view.py         Day view, SPECIFICATION.md §3.2
 │   │   ├── task_row.py         Row shared by both Day-view blocks
+│   │   ├── tomorrow_view.py    Tomorrow view, §3.16
+│   │   ├── prepared_row.py     Prepared task row of the Tomorrow view
+│   │   ├── tomorrow_recurring_row.py Row of the Tomorrow view's upper
+│   │   │                       block: a recurring task, which can be
+│   │   │                       skipped, or a scheduled item
 │   │   ├── reserve_view.py     Reserve view, §3.3
-│   │   ├── reserve_row.py      Reserve row: send button, drag source
+│   │   ├── reserve_row.py      Reserve row: send button, drag source,
+│   │   │                       scheduled date
+│   │   ├── schedule_dialog.py  Calendar to schedule a reserve item, §3.3
 │   │   ├── recurring_view.py   Recurring view, §3.4
 │   │   ├── recurring_form.py   AdwDialog to create/edit a recurring task
-│   │   ├── recurring_row.py    Recurring row: text and weekday subtitle
+│   │   ├── recurring_row.py    Recurring row: text, cadence subtitle,
+│   │   │                       dimmed while paused
 │   │   ├── archives_window.py  Archives window, §3.5, with search
 │   │   ├── archive_date_row.py Sidebar date entry of the Archives window
 │   │   ├── archive_task_row.py Read-only task row of the Archives window
@@ -50,8 +70,10 @@ rature/
 │   │   ├── list_helpers.py     GtkListBox plumbing shared by the views
 │   │   ├── reorder.py          Where a drag-and-drop reorder lands (no gi)
 │   │   └── weekdays.py         Locale weekday names via strftime (no gi)
+│   ├── config.py.in            Build-time constants, filled by Meson
 │   ├── i18n.py                 Launcher locale helpers (no gi)
-│   ├── logging_setup.py        Stderr handler, RATURE_LOG_LEVEL (no gi)
+│   ├── logging_setup.py        Stderr handler, RATURE_LOG_LEVEL, and the
+│   │                           detailed log of a session (no gi)
 │   └── main.py                 Process entry point
 ├── android/                    The Android companion (ADR 0011), built by Flet
 │   ├── src/
@@ -73,10 +95,18 @@ rature/
 │   ├── icons/
 │   ├── *.desktop.in
 │   ├── *.metainfo.xml.in
-│   └── *.gschema.xml           Window geometry settings
-├── po/                         LINGUAS, POTFILES.in, fr.po
-├── tests/                      pytest: core/, launcher wiring, packaging;
-│                               ui/ drives real widgets under gtk4-broadwayd
+│   └── *.gschema.xml           Settings of the device: window geometry,
+│                               data folder, detailed log
+├── po/                         LINGUAS, POTFILES.in, one .po per language
+├── tests/
+│   ├── core/                   rature.core, imports no gi
+│   ├── static/                 The rest of the product, without GTK:
+│   │                           .ui wiring, translations, gi-free helpers
+│   ├── repo/                   The repository's tooling: versions,
+│   │                           packaging, lint, contrib/; left out of
+│   │                           meson test
+│   ├── ui/                     Real widgets under gtk4-broadwayd
+│   └── data/formats/           Files written by released versions
 ├── build-aux/
 │   ├── flatpak/                 Flatpak manifest, repo signing, landing page
 │   ├── aur/                     PKGBUILD, .SRCINFO, checksum filler
@@ -87,7 +117,9 @@ rature/
 │                                module, not installed by Meson
 ├── docs/
 ├── meson.build
-└── pyproject.toml              ruff and pytest configuration
+└── pyproject.toml              Project metadata, the development
+                                dependency group, and the settings of
+                                ruff, mypy, pytest and coverage
 ```
 
 ---
@@ -121,6 +153,17 @@ deleted, moved) leaves a trace on the reserve item it would have become.
 The rules are in `docs/adr/0010-merge-across-devices.md`, "A deterministic
 day rollover".
 
+Since format 6 (`docs/adr/0012-schedule-and-recurring-options.md`) the
+rollover also brings in the reserve items whose date has come
+(`_inject_scheduled`, after the templates and before Tomorrow's tasks),
+each as a task whose identifier `scheduled_task_id` derives from the date
+and the item. A template that is paused or skips the date is not
+injected and leaves a trace of the task it would have made. A gesture on
+a task made from a scheduled item never dates it before its item
+(`_date`), and a gesture on the item takes its older task out of the day
+at once (`_outlive_its_scheduled_task`): both mirror the one rule the
+merge applies across two lists, below.
+
 ### `core/merge.py`
 Merges two versions of the data, like KeePass: `merge` for the main file,
 `merge_days` for one day, the current one or an archive. Pure: it reads no
@@ -137,6 +180,13 @@ idempotence and convergence on random gestures from fixed seeds. For
 `App`'s technical log, `changes` counts what a merge changed, item by item,
 and `latest_time` gives the latest time a version holds, to note a device
 clock set in the future.
+
+One rule reads two lists (`_given_way_to_reserve_items`, ADR 0012): a task
+the rollover made from a scheduled reserve item, not struck, gives way
+when the merged reserve holds that item, or a trace of it, later than the
+task. A device that rolled over on data it had not refreshed would
+otherwise bring back an item handled elsewhere. The rule hands the merge
+of the day a trace, so the order and the archives follow the usual rules.
 
 ### `core/storage.py`
 Data paths, reading, atomic writing, archiving. The atomic-write procedure,
@@ -160,8 +210,8 @@ with mode `0o600`, its data migrated on reading like the main file's.
 Every function of the module takes its folder as a parameter: `data_dir`, and
 `state_dir` for the private copy. The XDG folders are only the defaults, the
 desktop's. A device without them, the Android companion (ADR 0011), passes
-its own, and `App.open` hands `state_dir` down. `tests/test_core_is_portable.py`
-keeps `core` free of anything else that would tie it to the desktop: an
+its own, and `App.open` hands `state_dir` down.
+`tests/core/test_core_is_portable.py` keeps `core` free of anything else that would tie it to the desktop: an
 import outside a short list of portable standard modules, or a `strftime`
 code with a flag, an extension outside the C and POSIX standards.
 
@@ -169,13 +219,13 @@ When `load` migrates the main file, it first keeps the file as it was on
 disk, byte for byte, as `data.json.v<N>.bak`, `N` being the version read.
 The copy goes through a temporary file and `os.link`, which never
 overwrites: an existing backup is kept, and an interrupted copy leaves no
-truncated one. On a storage that refuses hard links, Android's shared
-storage first (ADR 0011, addendum), the copy is created exclusively and
-written through that handle: an existing backup is still never replaced,
-but a process killed during the write can leave a copy cut short. A
-failed copy raises `OSError`, so no migrated data is written without a
-backup. An archive of an older format gets the same backup before the
-merge rewrites it (`archived_day`, above).
+truncated one. On a storage that refuses hard links (ADR 0009, addendum of
+2026-12-06; Android's shared storage, ADR 0011, addendum), the copy is
+created exclusively and written through that handle: an existing backup is
+still never replaced, but a process killed during the write can leave a
+copy cut short. A failed copy raises `OSError`, so no migrated data is
+written without a backup. An archive of an older format gets the same
+backup before the merge rewrites it (`archived_day`, above).
 
 ### `core/migrations.py`
 One function per version jump, each with its own test over a sample of the
@@ -199,6 +249,11 @@ files go through the same chain; they carry no `recurring`, `reserve` or
 only bumps their number, and version 5 adds the day's fields and each
 task's `modified`.
 
+Version 6 adds `scheduled` to each reserve item, `null` on migration, and
+`month_day`, `skipped` and `paused` to each template, `null`, empty and
+`false` (`docs/adr/0012-schedule-and-recurring-options.md`); it changes no
+`modified`, and an archive only changes its number.
+
 ### `core/app.py`
 `App` coordinates a `Session` with `storage` behind a single injectable
 clock (`clock`, a `Callable[[], datetime]`, the system clock by default).
@@ -211,7 +266,11 @@ that does not exist is a first launch, an empty day in memory: the folder and
 `data.json` raises `DataFileMissingError`, a file that does not load raises
 `DataFileUnreadableError`, and the interface blocks on a message: only the
 user's confirmation, through `App.start_empty`, sets a file aside
-(`storage.set_aside`) and writes an empty day. It lets
+(`storage.set_aside`) and writes an empty day, this folder's private copy
+merged into it. The interface opens through `Opening`, which gives such a
+file 30 seconds to arrive before either error goes up, and raises
+`DataFileNotReadyError` meanwhile (ADR 0010, "Automatic re-read").
+`App.open` lets
 `migrations.FutureVersionError` pass through without building anything for a
 future version. It also lets any other `OSError` pass through (folder or file
 out of reach, backup impossible); the interface then alerts and quits, as for
@@ -252,7 +311,11 @@ written. On unchanged data, business errors (`LockedError`, `KeyError`,
 mid-mutation does not undo the in-memory mutation, a deliberate decision
 documented on the class itself (`SPECIFICATION.md` §2.9).
 
-A re-read that fails raises what `App.open` raises, and nothing is written. The
+A re-read that fails raises what `App.open` raises, and nothing is written. A
+file missing or unreadable gets the same 30 seconds first, one wait held by
+`App` for every read: the timer and the return of focus keep quiet, a gesture
+raises `DataFileNotReadyError` and the window says so in a toast, and
+`App.try_again` starts the wait again. Past it, the
 interface shows the startup messages on the main window, with one difference:
 memory holds the last successful read, so the way out is
 `App.save_device_data`, which writes it, rather than an empty day. The same
@@ -265,14 +328,16 @@ After every successful write, `App` keeps a private copy of what it wrote
 (`storage.keep_private_copy`, in `$XDG_STATE_HOME/rature/`, never synced). At
 startup, `App.open` merges it with the data file it loaded, when the copy
 belongs to the same folder and is at most 30 days older than the file's day:
-a change the sync tool overwrote while Rature was closed comes back. Joining
-a folder removes the copy.
+a change the sync tool overwrote while Rature was closed comes back.
+`App.start_empty` merges it the same way into the day it writes, so a lost
+data file never costs what this device wrote last. Joining a folder removes
+the copy.
 
-When the window regains focus, `App.catch_up` reads the file again, merges
-it, and detects a due rollover, in memory. An unchanged file with no rollover
-rebuilds nothing. Every 5 seconds, focused or not, the window's timer calls
-`App.poll`, the same read with 30 seconds of patience for a file the sync
-tool is still writing (ADR 0010, "Automatic re-read").
+When the window regains focus, and every 5 seconds, focused or not, the
+window calls `App.poll`: it reads the file again, merges it, and detects a
+due rollover, in memory, with 30 seconds of patience for a file the sync
+tool is still writing (ADR 0010, "Automatic re-read"). An unchanged file
+with no rollover rebuilds nothing.
 While a row's menu or rename is open, the catch-up waits for it to close, so
 that no row is destroyed under the user's hands (ADR 0007, "Withdrawal"). The
 timer skips its tick instead, as during a drag or behind a read-failure
@@ -308,6 +373,25 @@ steps, and the folder then opens through `App.open` or `App.start_empty`.
 A graphical application can be written calling only `App`: no
 product-behaviour decision is left to make in `ui/`.
 
+### `logging_setup.py`
+Every module logs through `logging.getLogger(__name__)`, a child of
+`rature`. `configure`, called by the launcher before anything else,
+attaches the stderr handler at the level of `RATURE_LOG_LEVEL` (`INFO` by
+default). The detailed log of a session (`SPECIFICATION.md` §3.18) is a
+second handler on the same logger, at `DEBUG`: `start_session_log` and
+`stop_session_log`, which `RatureApplication` calls as the `detailed-log`
+GSettings key changes, or `RATURE_DETAILED_LOG` from the launcher for a
+problem at startup. It writes one private file per session in
+`xdg_state_dir()/logs/`, hands over to a new file at 5 MB and keeps the
+ten latest. The logger's own level follows its handlers, so the `debug`
+calls of `core/` cost nothing while no detailed log runs.
+
+What goes into that log is written where it happens, in `core/`: every
+read and write with its size (`storage`), every gesture by its name and
+the identifier it aims at, every merge and rollover (`App`), and the
+system cause of every `OSError` (`storage.cause`). Never a task text:
+`tests/core/test_core_detailed_log.py` plays every gesture and checks it.
+
 ### `ui/`
 Holds no business rule. It shows the state `core/` provides and forwards
 the user's actions, nothing more. A business condition you are tempted to
@@ -321,7 +405,7 @@ only shows at launch.
 
 `reorder.py`, `weekdays.py` and `rature/i18n.py` import no `gi` and are
 unit tested directly. The rest of `ui/` is covered structurally
-(`tests/test_ui_wiring.py`), by tests on real widgets under
+(`tests/static/test_ui_wiring.py`), by tests on real widgets under
 `gtk4-broadwayd` (`tests/ui/`, run in the GNOME SDK), and by a human
 looking at the running app for everything visual (`CLAUDE.md` §6).
 
@@ -399,7 +483,7 @@ the application looks is still checked on a phone.
 
 ## Data flow
 
-```
+```text
 user -> ui -> app (core) -> session and storage (core) -> disk
                  |
                  v
@@ -418,7 +502,7 @@ chose (`SPECIFICATION.md` §3.17).
 
 ```json
 {
-  "version": 5,
+  "version": 6,
   "date": "2026-08-24",
   "counter": 12,
   "locked": false,
@@ -433,6 +517,7 @@ chose (`SPECIFICATION.md` §3.17).
   ],
   "reserve": [
     {"id": "uuid", "text": "...", "created": "2026-08-20", "priority": false,
+     "scheduled": "2026-09-03",
      "modified": "2026-08-20T17:02:11.500000+00:00"}
   ],
   "reserve_order_modified": "1970-01-01T00:00:00+00:00",
@@ -444,7 +529,8 @@ chose (`SPECIFICATION.md` §3.17).
   "tomorrow_order_modified": "1970-01-01T00:00:00+00:00",
   "recurring": [
     {"id": "uuid", "text": "...", "weekdays": [0,1,2,3,4],
-     "every_other_week_from": null,
+     "every_other_week_from": null, "month_day": null,
+     "skipped": ["2026-08-25"], "paused": false,
      "modified": "1970-01-01T00:00:00+00:00"}
   ],
   "removed": [
@@ -493,8 +579,18 @@ is given only when the task enters a day, nothing is struck in Tomorrow,
 and a recurring task never goes there, so `origin` is never `recurring`.
 The list lives in the main file only, never in an archive.
 
-`weekdays` is never empty, see `SPECIFICATION.md` §2.7.2. Monday is 0;
-"every day" is `[0,1,2,3,4,5,6]`.
+A template is weekly or monthly, never both (`SPECIFICATION.md` §2.5,
+ADR 0012). Weekly: `weekdays` is never empty, see `SPECIFICATION.md`
+§2.7.2; Monday is 0, "every day" is `[0,1,2,3,4,5,6]`. Monthly:
+`month_day` is its day of the month, 1 to 31, the last day in a shorter
+month, and `weekdays` is empty. `skipped` holds the dates the template is
+not injected on, sorted and unique; the rollover drops those before the
+day that opens. `paused` stops the template until it is resumed, without
+touching its days or its parity.
+
+`scheduled`, on a reserve item, is the date the item enters the day by
+itself, or `null`: not a deadline, nothing sorts by it, and the item
+comes back without it (`SPECIFICATION.md` §2.5).
 
 `every_other_week_from` is `null` for a template that applies every week.
 Otherwise it is the Monday of one active week, and the template applies
@@ -559,6 +655,7 @@ stateDiagram-v2
     [*] --> Active : typed in (origin day)
     [*] --> Active : drawn from the reserve (origin reserve, a move)
     [*] --> Active : recurring template injected (origin recurring)
+    [*] --> Active : scheduled reserve item, on its date (origin reserve)
 
     Active --> StruckThrough : strike, done_at stamped
     StruckThrough --> Active : unstrike, done_at back to null
@@ -601,7 +698,9 @@ exclusive destination.
 Simplicity decisions, not to be revisited without a strong reason.
 
 - No due dates, tags or priority levels: priority is a single marker that
-  never changes the order or the numbers, see `SPECIFICATION.md` §2.5
+  never changes the order or the numbers, and the date of a scheduled
+  reserve item only says when the item enters the day, see
+  `SPECIFICATION.md` §2.5
 - No sub-tasks
 - No database; one JSON file is enough at this scale. See
   [`docs/adr/0003-single-json-file.md`](adr/0003-single-json-file.md)

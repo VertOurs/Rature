@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 VertOurs
 """The companion opens the folder the user chose, and no failure stays silent.
 
-SPECIFICATION.md §2.10 and §3.18: no default folder, nothing written to a
+SPECIFICATION.md §2.10 and §3.19: no default folder, nothing written to a
 folder that does not open, never an empty day born on the phone. Either
 the views have data to show or a screen says why not, and a gesture that
 fails shows the banner, a brief message or the blocking message (§3.6).
@@ -254,7 +254,7 @@ def test_try_again_opens_the_data_once_the_sync_tool_brought_it(
     assert _texts(companion) == ["from the desktop"]
 
 
-# A path with no folder behind it is refused on the folder screen (§3.18):
+# A path with no folder behind it is refused on the folder screen (§3.19):
 # a typo, or what the system's picker gave instead of a path.
 
 NO_FOLDER = "There is no folder at this path."

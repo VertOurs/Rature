@@ -126,7 +126,7 @@ size of the APK.
   change for the phone. A test checks that the companion imports nothing
   of the desktop beyond what the script copies.
 - The companion carries the version of the desktop, in
-  `android/pyproject.toml`; `tests/test_versions.py` keeps them equal.
+  `android/pyproject.toml`; `tests/repo/test_versions.py` keeps them equal.
 - The Android identifier is `io.github.vertours.rature`.
 - The logic of each screen lives in a presentation module in pure Python,
   with no Flet import, tested at 100 % of its branches. The Flet view
@@ -225,7 +225,7 @@ packages), the repository of rclone and the releases of Round Sync.
 
 ## Consequences
 
-- `docs/internal/SPECIFICATION.md` gains §2.10 (the companion) and §3.18
+- `docs/internal/SPECIFICATION.md` gains §2.10 (the companion) and §3.19
   (its interface)
 - The work is split into steps A1 to A7 in `docs/internal/ROADMAP.md`,
   chantier 11, on one branch, `feat/android-companion`, with one draft

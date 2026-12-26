@@ -119,7 +119,7 @@ prebuilt Electron 43 (`electron_43-bin`).
 
 ## Tests
 
-[`tests/test_contrib_filen.py`](../../tests/test_contrib_filen.py) runs
+[`tests/repo/test_contrib_filen.py`](../../tests/repo/test_contrib_filen.py) runs
 the script in a sandbox: a made-up
 home folder and distribution, and stand-ins for `curl`, `sudo`, `dnf` and
 `apt-get`. Nothing is installed and no network is reached. The same file

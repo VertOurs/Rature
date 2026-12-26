@@ -1,0 +1,340 @@
+{
+  "version": 5,
+  "date": "2026-08-27",
+  "counter": 8,
+  "locked": false,
+  "tasks": [
+    {
+      "id": "5b608fed-fbad-4119-9c3f-79bca773a96b",
+      "num": 1,
+      "text": "prepare the slides 2",
+      "done": false,
+      "done_at": null,
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "24b2b385-2eb3-49a6-a775-956855049501",
+      "num": 2,
+      "text": "read the manual 2",
+      "done": false,
+      "done_at": null,
+      "origin": "reserve",
+      "source_id": "de64dc74-a58c-4d7d-ad5f-5f97151e0311",
+      "source_created": "2026-08-26",
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "4c5bc168-2e39-4801-9957-ff0cb4702f7b",
+      "num": 3,
+      "text": "écrire les tests ✓ 3",
+      "done": true,
+      "done_at": "2026-08-27T09:00:00+02:00",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-27T07:00:00+00:00"
+    },
+    {
+      "id": "2317dc95-3e62-4716-a872-59c9da3fbfd4",
+      "num": 4,
+      "text": "call the bank 3",
+      "done": false,
+      "done_at": null,
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": true,
+      "modified": "2026-08-27T07:00:00+00:00"
+    },
+    {
+      "id": "907c6951-940c-45ba-856f-f3420e63990b",
+      "num": 6,
+      "text": "already done 3",
+      "done": true,
+      "done_at": "2026-08-27T09:00:00+02:00",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-27T07:00:00+00:00"
+    },
+    {
+      "id": "2be2283c-cbb8-4355-a703-0e0d1f243cc5",
+      "num": 7,
+      "text": "fix the bike 3",
+      "done": false,
+      "done_at": null,
+      "origin": "reserve",
+      "source_id": "1f3d7701-9ab5-4c0d-add6-dbb052900787",
+      "source_created": "2026-08-27",
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-27T07:00:00+00:00"
+    }
+  ],
+  "deletions": [
+    {
+      "id": "faca7f1a-3555-45b8-b217-45749aed8d83",
+      "num": 5,
+      "text": "never mind 3",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "done": false,
+      "done_at": null,
+      "priority": false,
+      "index": 4,
+      "deleted_at": "2026-08-27T09:00:00+02:00"
+    }
+  ],
+  "removed": [
+    {
+      "id": "0990d8fc-06c0-4eb5-b9b6-35911f53723f",
+      "list": "day",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "7cfdf378-f13d-41ff-800d-28c56112bd50",
+      "list": "day",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "0df00117-c3a7-56ff-b881-dc72205f97ad",
+      "list": "reserve",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "43e93a26-3ef2-5793-bfc3-fcf416ca6443",
+      "list": "reserve",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "5f2f2330-d44c-5998-af81-29c9cbfbf00c",
+      "list": "reserve",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "9a56ffa4-e3f0-5e1b-a305-fc7ffeb91247",
+      "list": "reserve",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "c352fffc-cf33-51f9-a117-6f0fd5534d45",
+      "list": "reserve",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "0990d8fc-06c0-4eb5-b9b6-35911f53723f",
+      "list": "tomorrow",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "7cfdf378-f13d-41ff-800d-28c56112bd50",
+      "list": "tomorrow",
+      "at": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "0d90eff5-a41f-4e45-b138-d060ceb0116f",
+      "list": "day",
+      "at": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "e252b4d1-b932-4251-aea3-ed94c55e0825",
+      "list": "day",
+      "at": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "3eb0bd5d-5758-52b9-ac00-6171b7975650",
+      "list": "reserve",
+      "at": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "d12f6aab-cf08-53fe-8d54-a8f13b4eaad9",
+      "list": "reserve",
+      "at": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "de21897e-2608-5de6-891d-6eccc5ccf023",
+      "list": "reserve",
+      "at": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "0d90eff5-a41f-4e45-b138-d060ceb0116f",
+      "list": "tomorrow",
+      "at": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "e252b4d1-b932-4251-aea3-ed94c55e0825",
+      "list": "tomorrow",
+      "at": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "5b91005d-fcd9-5353-9134-c048fc205724",
+      "list": "reserve",
+      "at": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "c3c09328-7484-5e0c-bc27-6f531339f29c",
+      "list": "reserve",
+      "at": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "de1b142f-4afe-5aee-9dc1-fb2f812eab15",
+      "list": "reserve",
+      "at": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "de64dc74-a58c-4d7d-ad5f-5f97151e0311",
+      "list": "reserve",
+      "at": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "24b2b385-2eb3-49a6-a775-956855049501",
+      "list": "tomorrow",
+      "at": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "5b608fed-fbad-4119-9c3f-79bca773a96b",
+      "list": "tomorrow",
+      "at": "2026-08-26T07:00:00+00:00"
+    },
+    {
+      "id": "1f3d7701-9ab5-4c0d-add6-dbb052900787",
+      "list": "reserve",
+      "at": "2026-08-27T07:00:00+00:00"
+    },
+    {
+      "id": "2de7d2ad-97bf-4d9a-985d-0dde7f614284",
+      "list": "reserve",
+      "at": "2026-08-27T07:00:00+00:00"
+    }
+  ],
+  "order_modified": "1970-01-01T00:00:00+00:00",
+  "locked_modified": "1970-01-01T00:00:00+00:00",
+  "reserve": [
+    {
+      "id": "65cea456-9b18-4648-ac0f-431f20c2efaf",
+      "text": "fix the bike 0",
+      "created": "2026-08-24",
+      "priority": true,
+      "modified": "2026-08-27T07:00:00+00:00"
+    },
+    {
+      "id": "cadf2e47-dc93-5a6f-9cdd-51f37aba28a0",
+      "text": "call the bank 0",
+      "created": "2026-08-25",
+      "priority": true,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "308ee30a-9620-4f97-89a4-00ce1ff0fd41",
+      "text": "read the manual 0",
+      "created": "2026-08-24",
+      "priority": true,
+      "modified": "2026-08-24T07:00:00.000001+00:00"
+    },
+    {
+      "id": "b98d3229-6ea0-4186-a890-5702524ec89a",
+      "text": "fix the bike 1",
+      "created": "2026-08-25",
+      "priority": false,
+      "modified": "2026-08-25T07:00:00.000001+00:00"
+    },
+    {
+      "id": "5c519c41-85f1-55c3-8cf6-5806ba90b0ec",
+      "text": "prepare the slides 0",
+      "created": "2026-08-26",
+      "priority": false,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "89a9487a-b9cf-5290-9328-7fd44b3cbee2",
+      "text": "call the bank 1",
+      "created": "2026-08-26",
+      "priority": true,
+      "modified": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "33327326-c9e9-4ead-9796-6274245e4bb3",
+      "text": "read the manual 1",
+      "created": "2026-08-25",
+      "priority": false,
+      "modified": "2026-08-25T07:00:00.000001+00:00"
+    },
+    {
+      "id": "4e99884c-9e0f-4876-85f8-fb019a32e06b",
+      "text": "fix the bike 2",
+      "created": "2026-08-26",
+      "priority": false,
+      "modified": "2026-08-26T07:00:00.000001+00:00"
+    },
+    {
+      "id": "2eb3e43a-3855-575b-90d3-f558ec693e48",
+      "text": "prepare the slides 1",
+      "created": "2026-08-27",
+      "priority": false,
+      "modified": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "34b4cf0f-d75b-5165-8793-edf21b69780f",
+      "text": "call the bank 2",
+      "created": "2026-08-27",
+      "priority": true,
+      "modified": "2026-08-26T07:00:00+00:00"
+    }
+  ],
+  "tomorrow": [
+    {
+      "id": "c7968830-8460-41ca-9bfb-b6728470947d",
+      "text": "prepare the slides 3",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "priority": false,
+      "modified": "2026-08-27T07:00:00+00:00"
+    },
+    {
+      "id": "602b9d54-34a9-4c0d-95c8-0fd2250a1858",
+      "text": "read the manual 3",
+      "origin": "reserve",
+      "source_id": "2de7d2ad-97bf-4d9a-985d-0dde7f614284",
+      "source_created": "2026-08-27",
+      "priority": false,
+      "modified": "2026-08-27T07:00:00+00:00"
+    }
+  ],
+  "recurring": [
+    {
+      "id": "40e7d358-fe55-476f-afc2-da1e21ebabaa",
+      "text": "water plants",
+      "weekdays": [
+        1
+      ],
+      "every_other_week_from": null,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "692b5f4b-e11d-4695-9e7e-a5c22526ee38",
+      "text": "bins",
+      "weekdays": [
+        2
+      ],
+      "every_other_week_from": "2026-08-24",
+      "modified": "2026-08-24T07:00:00+00:00"
+    }
+  ],
+  "reserve_order_modified": "1970-01-01T00:00:00+00:00",
+  "tomorrow_order_modified": "1970-01-01T00:00:00+00:00"
+}

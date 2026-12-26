@@ -1,0 +1,118 @@
+{
+  "version": 5,
+  "date": "2026-08-25",
+  "counter": 9,
+  "locked": false,
+  "tasks": [
+    {
+      "id": "0f9625cf-2365-5d81-ae4a-e76e3f2b7b08",
+      "num": 1,
+      "text": "water plants",
+      "done": true,
+      "done_at": "2026-08-25T09:00:00+02:00",
+      "origin": "recurring",
+      "source_id": null,
+      "source_created": null,
+      "template_id": "40e7d358-fe55-476f-afc2-da1e21ebabaa",
+      "priority": false,
+      "modified": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "7cfdf378-f13d-41ff-800d-28c56112bd50",
+      "num": 2,
+      "text": "prepare the slides 0",
+      "done": false,
+      "done_at": null,
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "0990d8fc-06c0-4eb5-b9b6-35911f53723f",
+      "num": 3,
+      "text": "read the manual 0",
+      "done": false,
+      "done_at": null,
+      "origin": "reserve",
+      "source_id": "308ee30a-9620-4f97-89a4-00ce1ff0fd41",
+      "source_created": "2026-08-24",
+      "template_id": null,
+      "priority": true,
+      "modified": "2026-08-24T07:00:00+00:00"
+    },
+    {
+      "id": "1e336d57-3c2f-49ff-ab34-a246ef9cecfb",
+      "num": 4,
+      "text": "écrire les tests ✓ 1",
+      "done": true,
+      "done_at": "2026-08-25T09:00:00+02:00",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "af296b3e-3de7-49ce-8d04-24d76b2528b7",
+      "num": 5,
+      "text": "call the bank 1",
+      "done": false,
+      "done_at": null,
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": true,
+      "modified": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "06f3b89f-3ac7-4076-81aa-37d31d9edfe8",
+      "num": 7,
+      "text": "already done 1",
+      "done": true,
+      "done_at": "2026-08-25T09:00:00+02:00",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-25T07:00:00+00:00"
+    },
+    {
+      "id": "65838b1c-8751-451f-9537-d13cac4bdbb9",
+      "num": 8,
+      "text": "fix the bike 1",
+      "done": false,
+      "done_at": null,
+      "origin": "reserve",
+      "source_id": "b98d3229-6ea0-4186-a890-5702524ec89a",
+      "source_created": "2026-08-25",
+      "template_id": null,
+      "priority": false,
+      "modified": "2026-08-25T07:00:00+00:00"
+    }
+  ],
+  "deletions": [
+    {
+      "id": "ea54130e-2eba-403a-a9cb-b4d6ee5fc7ba",
+      "num": 6,
+      "text": "never mind 1",
+      "origin": "day",
+      "source_id": null,
+      "source_created": null,
+      "template_id": null,
+      "done": false,
+      "done_at": null,
+      "priority": false,
+      "index": 5,
+      "deleted_at": "2026-08-25T09:00:00+02:00"
+    }
+  ],
+  "removed": [],
+  "order_modified": "1970-01-01T00:00:00+00:00",
+  "locked_modified": "1970-01-01T00:00:00+00:00"
+}

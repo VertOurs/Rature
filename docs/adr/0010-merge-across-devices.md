@@ -1,9 +1,10 @@
 # ADR 0010: merge the data across devices, like KeePass
 
 - **Date**: 2026-12-03
-- **Status**: accepted. Supersedes the "no merge engine" decision of
-  ADR 0009 and its postponed "deterministic day rollover"; the rest of
-  ADR 0009 stands.
+- **Status**: accepted, supersedes part of
+  [ADR 0009](0009-sync-through-a-chosen-folder.md): the "no merge
+  engine" decision and the postponed deterministic day rollover; the
+  rest of ADR 0009 stands
 
 ## Context
 
@@ -303,10 +304,36 @@ Settled at step E5:
   a missing or unreadable file, "Start Empty" and "Save This Device's
   Data" keep their meaning; the copy waits for the next startup on a
   file. Rejected: restoring from the copy on its own, a new recovery path
-  the scoping sheet does not ask for.
+  the scoping sheet does not ask for. *Amended on 11 December 2026, see
+  below: the copy never reached that next startup.*
 - A copy that does not load, or from a newer version, is ignored with a
   warning. A copy that cannot be written is logged and nothing more: the
   data file is written, only the next startup's safety net is missing.
+
+Amended on 11 December 2026, after the code review of that day (finding
+SY2): "the copy waits for the next startup on a file" did not hold. "Start
+Empty" wrote the empty day, and that write, like every successful write,
+replaced the copy with what it had just written: the changes this device
+had not synced were gone before any file could load. VertOurs decided the
+same day:
+
+- "Start Empty" merges the copy into the day it writes, with the rules of
+  a copy merged at startup (same folder, at most 30 days before that
+  day's date). The new file is the next file the copy was waiting for.
+  What this device wrote last comes back at once, a day that ended since
+  goes to the archives, and the file another device still holds merges
+  with the result when it arrives. A deletion made elsewhere after the
+  copy comes back with that file's trace; until then the item may show
+  again (rule 1).
+- "Start Empty" therefore starts from an empty day only when there is no
+  copy to merge: another folder's, too old, unreadable or absent. Its
+  confirmation says that what this device last saved is brought back.
+  The button keeps its name.
+- "Save This Device's Data" needed no change: it writes memory, which
+  already holds what the copy holds. A test now says so.
+- Still rejected: opening from the copy without the user's confirmation.
+  A missing or unreadable file stays a blocking message, and nothing is
+  written before "Start Empty" is confirmed.
 
 ### When the merge writes
 
@@ -366,7 +393,8 @@ for them to close, like the reload on focus return (ADR 0009, ADR 0007).
 A file found unreadable or missing by this timer is retried silently for
 30 seconds, the time for the sync tool to finish writing, before the
 blocking message of ADR 0009. The reads before a gesture and on focus
-return do not change.
+return do not change. *Amended on 11 December 2026, see "The same 30
+seconds for every read" below: they wait too, and so does startup.*
 
 No file watching: notifications do not cross the Flatpak portal (spike of
 31 October 2026, ADR 0009).
@@ -400,6 +428,43 @@ Settled at step E6:
   rolls over too, so it is mostly redundant: it still rolls over when a
   read fails or during a drag. Removing it is left for later (noted in
   `docs/internal/ROADMAP.md`).
+
+#### The same 30 seconds for every read
+
+Amended on 11 December 2026, after the code review of that day (finding
+SY4). Only the timer waited. At startup, before a gesture, on focus return
+and on Try Again, a file missing for an instant brought the blocking
+message at once, and at startup that message offers "Start Empty". VertOurs
+decided the same day: the same patience, with the same constant, for every
+read, and the message only once it is over.
+
+- While running, the 30 seconds are one wait, held by `App`. It starts at
+  the first read that fails, whoever made it, and ends with a read that
+  succeeds. The timer and the return of focus keep quiet meanwhile: both
+  go through `App.poll`. This replaces the E6 note above that a catch-up
+  when a menu closes has no 30 seconds.
+- A gesture made during the wait is not written and not replayed: writing
+  would replace a file that may be arriving. A toast says that the data
+  file is not ready yet, and a text being added stays in its entry. In
+  `core/` the gesture raises `DataFileNotReadyError`, and past the 30
+  seconds the error it raised before, which brings the message. Rejected:
+  queueing the gesture until the file is back, which would apply it to
+  rows the user no longer sees as they were.
+- Try Again starts the 30 seconds again: the user asks to wait once more.
+  The message closes, and comes back if the file still does not load once
+  they are over.
+- At startup there is no `App` and no window yet. `Opening`, in `core/`,
+  holds the same wait around `App.open`, behind the same injected clock.
+  The interface calls it again every second from a GLib timeout, never a
+  sleep, so the main loop stays free, and shows nothing meanwhile. A
+  second launch during the wait starts nothing more. Try Again starts a
+  new `Opening`.
+- Not waited for, as before: a folder out of reach or that refuses
+  access, and a file from a newer version. "Start Empty" and "Save This
+  Device's Data" do not wait either: the user has decided.
+
+**Known limit**: at startup, a data file that is really gone shows nothing
+for 30 seconds, then the message. No waiting window was asked for.
 
 ### Conflict copies
 
@@ -485,14 +550,17 @@ texts of `SPECIFICATION.md` §3.6 ("When the merge writes").
 
 - `docs/internal/SPECIFICATION.md` §2.5, §2.9, §3.1 and §3.17 follow this
   ADR
-- The work is split into steps E1 to E7 in `docs/internal/ROADMAP.md`,
-  chantier 10, on one branch, `feat/merge-like-keepass`, with one draft
-  pull request, squashed into `main` once everything is validated, after a
-  test on two real computers. Issue #235 and the Filen script get their
-  own pull requests, each from `main`
+- The work is split into steps E1 to E7 in milestone 10 of the roadmap
+  (`docs/internal/ROADMAP.md`, internal, in French), on one branch,
+  `feat/merge-like-keepass`, with one draft pull request, squashed into
+  `main` once everything is validated, after a test on two real
+  computers. Issue #235 and the Filen script get their own pull requests,
+  each from `main`
 - The ADR planned for the Android companion becomes ADR 0011
 - No release from an unattended session. The merge ships in `2.4.0`: the
   format changes, but major versions follow the milestones of
   `docs/internal/ROADMAP.md`, as the earlier migrations did, shipped as
-  minor releases. `3.0.0` stays the end of chantier 11
+  minor releases. `3.0.0` stays the end of milestone 11
 - The README names Filen only after a real test on two computers
+  (2026-12-06: that test has not taken place; the Filen section leaves
+  the README for the syncing guide, which says so)

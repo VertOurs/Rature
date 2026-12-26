@@ -47,19 +47,11 @@ _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _TEXT_FIELD = "android.widget.EditText"
 _ENTER = "66"
 
-# The example goes to the emulator in format 4, as a computer not yet
-# updated leaves it. What format 5 added (rature.core.migrations): a time
-# on every item, and these keys. A later format has to be taken off the
-# example here first.
-_OLDER_FORMAT = 4
-_ADDED_KEYS = (
-    "removed",
-    "order_modified",
-    "locked_modified",
-    "reserve_order_modified",
-    "tomorrow_order_modified",
-)
-_ITEM_LISTS = ("tasks", "reserve", "tomorrow", "recurring")
+# The example goes to the emulator in format 5, as a computer not yet
+# updated leaves it. Format 6 added keys to reserve items and recurring
+# templates only (rature.core.migrations), and the example has neither: the
+# version is all there is to take off. A later format may ask for more.
+_OLDER_FORMAT = 5
 
 # A cold start unpacks Python on an emulator without a graphics card.
 _START_SECONDS = 300
@@ -165,14 +157,8 @@ def write_example(folder: Path) -> Path:
         App.open(folder, state_dir=Path(state)).add(TASK)
     example = folder / "data.json"
     data = json.loads(example.read_text(encoding="utf-8"))
-    older = {key: value for key, value in data.items() if key not in _ADDED_KEYS}
-    older["version"] = _OLDER_FORMAT
-    for name in _ITEM_LISTS:
-        older[name] = [
-            {key: value for key, value in item.items() if key != "modified"}
-            for item in data[name]
-        ]
-    example.write_text(json.dumps(older, indent=2), encoding="utf-8")
+    data["version"] = _OLDER_FORMAT
+    example.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return example
 
 

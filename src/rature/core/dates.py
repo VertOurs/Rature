@@ -3,7 +3,8 @@
 
 """Displayed dates (SPECIFICATION.md §3.8): the long form of the Day view
 and Archives titles, the Statistics Day column and the clipboard copy,
-and the Archives sidebar's date with its year.
+the Archives sidebar's date with its year, and the short date of a
+scheduled reserve item.
 
 No gi: gettext and strftime only. strftime supplies the weekday and month
 names from LC_TIME; the pattern itself comes from the catalogue, since
@@ -49,6 +50,7 @@ def _fill(pattern: str, day: date) -> str:
         pattern.replace("{weekday}", day.strftime("%A"))
         .replace("{day}", str(day.day))
         .replace("{month}", day.strftime("%B"))
+        .replace("{short_month}", day.strftime("%b"))
         .replace("{year}", day.strftime("%Y"))
     )
 
@@ -75,3 +77,27 @@ def date_with_year(day: date) -> str:
     # the year. Reorder them and add words as your language needs. Do not
     # translate the names in braces.
     return _fill(_("{day} {month} {year}"), day)
+
+
+def short_date(day: date, *, today: date) -> str:
+    """The date a reserve item is scheduled for, on its row (§3.3).
+
+    Short, with its year only when it is not ``today``'s: "Dec 23" reads
+    wrong for a date more than a year away.
+    """
+    if day.year == today.year:
+        if not _use_catalogue:
+            return _fill("{short_month} {day}", day)
+        # Translators: the pattern of a short date without its year, e.g.
+        # "Dec 23", next to a reserve item scheduled for that day.
+        # {short_month} is the abbreviated name of the month, {day} the
+        # day of the month without a leading zero. Reorder them and add
+        # words as your language needs. Do not translate the names in
+        # braces.
+        return _fill(_("{short_month} {day}"), day)
+    if not _use_catalogue:
+        return _fill("{short_month} {day}, {year}", day)
+    # Translators: the same short date with its year, e.g. "Jan 5, 2028",
+    # for a reserve item scheduled in another year. {year} is the year. Do
+    # not translate the names in braces.
+    return _fill(_("{short_month} {day}, {year}"), day)

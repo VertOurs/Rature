@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
-"""The Reserve view, without its widgets (SPECIFICATION.md §3.18).
+"""The Reserve view, without its widgets (SPECIFICATION.md §3.19).
 
 What the view shows and what its gestures do, in plain Python: no Flet
 here (docs/adr/0011-android-companion.md). Nothing is deleted from the

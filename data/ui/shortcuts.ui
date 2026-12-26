@@ -19,6 +19,13 @@
         </child>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title" translatable="yes">Preferences</property>
+            <property name="action-name">app.preferences</property>
+            <property name="accelerator">&lt;Control&gt;comma</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title" translatable="yes">Keyboard Shortcuts</property>
             <property name="action-name">win.show-help-overlay</property>
             <property name="accelerator">&lt;Control&gt;question F1</property>

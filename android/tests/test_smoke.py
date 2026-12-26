@@ -47,7 +47,7 @@ SILENT_FAILURE = "a dump that writes no file and reports no error"
 FOLDER = "/storage/emulated/0/Rature"
 # What the application leaves in the folder once the task is added.
 WRITTEN = json.dumps(
-    {"version": 5, "tasks": [{"text": "call the plumber"}, {"text": "milk"}]}
+    {"version": 6, "tasks": [{"text": "call the plumber"}, {"text": "milk"}]}
 )
 
 
@@ -91,7 +91,7 @@ class _Emulator:
         if arguments[0] == "push":
             self.pushed = Path(arguments[1]).read_text()
             if self.backs_up:
-                self.files["data.json.v4.bak"] = self.pushed
+                self.files["data.json.v5.bak"] = self.pushed
         self.commands.append(arguments)
         return ""
 
@@ -201,12 +201,12 @@ def test_the_example_is_a_data_file_of_the_previous_format_with_one_task(
 
     assert example == tmp_path / "Rature" / "data.json"
     original = example.read_bytes()
-    assert json.loads(original)["version"] == 4
+    assert json.loads(original)["version"] == 5
     # core reads it as a file an older version wrote: strictly, and after
     # the backup that only a migration makes.
     tasks = storage.load(data_dir=tmp_path / "Rature").day.tasks
     assert [task.text for task in tasks] == ["call the plumber"]
-    assert (tmp_path / "Rature" / "data.json.v4.bak").read_bytes() == original
+    assert (tmp_path / "Rature" / "data.json.v5.bak").read_bytes() == original
 
 
 def test_a_line_of_a_list_is_not_the_entry_being_typed() -> None:
@@ -260,11 +260,11 @@ def test_the_run_chooses_the_folder_finds_the_task_and_adds_one() -> None:
         ("shell", "input", "keyevent", "66"),
     ]
     assert '"call the plumber"' in emulator.pushed
-    assert json.loads(emulator.pushed)["version"] == 4
+    assert json.loads(emulator.pushed)["version"] == 5
     assert said[-3:] == [
         "the Day view shows 'call the plumber': core read the data file",
-        "the format 4 file is kept beside it, byte for byte",
-        "'milk' is in the data file, written in format 5",
+        "the format 5 file is kept beside it, byte for byte",
+        "'milk' is in the data file, written in format 6",
     ]
 
 
@@ -280,7 +280,7 @@ def test_a_run_without_the_backup_before_migration_fails() -> None:
 
     assert _failure(emulator) == (
         "no backup before migration: "
-        "/storage/emulated/0/Rature/data.json.v4.bak cannot be read"
+        "/storage/emulated/0/Rature/data.json.v5.bak cannot be read"
     )
     # It stopped there: nothing was typed in the entry of the day.
     assert ("shell", "input", "text", "milk") not in emulator.commands
@@ -289,10 +289,10 @@ def test_a_run_without_the_backup_before_migration_fails() -> None:
 def test_a_run_whose_backup_is_not_the_pushed_file_fails() -> None:
     emulator = _run_to_the_end()
     emulator.backs_up = False
-    emulator.files["data.json.v4.bak"] = ""
+    emulator.files["data.json.v5.bak"] = ""
 
     assert _failure(emulator) == (
-        "data.json.v4.bak is not the data file as it was pushed"
+        "data.json.v5.bak is not the data file as it was pushed"
     )
 
 
@@ -301,15 +301,15 @@ def test_a_run_whose_gesture_is_not_written_fails() -> None:
     # write failed, which the application says in a banner only.
     emulator = _run_to_the_end()
     emulator.files["data.json"] = json.dumps(
-        {"version": 4, "tasks": [{"text": "call the plumber"}]}
+        {"version": 5, "tasks": [{"text": "call the plumber"}]}
     )
 
     assert _failure(emulator) == (
-        "the gesture was not written: format 4, tasks ['call the plumber']"
+        "the gesture was not written: format 5, tasks ['call the plumber']"
     )
 
 
-@pytest.mark.parametrize("content", ["", "[]", '{"version": 5}', '{"tasks": [1]}'])
+@pytest.mark.parametrize("content", ["", "[]", '{"version": 6}', '{"tasks": [1]}'])
 def test_a_run_that_leaves_something_else_than_a_data_file_fails(
     content: str,
 ) -> None:

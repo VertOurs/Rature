@@ -5,8 +5,8 @@
 
 ## Context
 
-Session B had to make the Meson installation runnable whatever the
-prefix, including a throwaway prefix used to check the window locally.
+The Meson installation had to become runnable whatever the prefix,
+including a throwaway prefix used to check the window locally.
 
 Two interpreters coexist on the development machine: the project venv in
 Python 3.13 without PyGObject, used for `ruff` and `pytest`, and the

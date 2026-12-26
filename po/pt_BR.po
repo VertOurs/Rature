@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rature\n"
 "Report-Msgid-Bugs-To: https://github.com/VertOurs/Rature/issues\n"
-"POT-Creation-Date: 2026-11-17 17:36+0100\n"
+"POT-Creation-Date: 2026-12-26 19:34+0000\n"
 "PO-Revision-Date: 2026-10-29 18:00+0100\n"
 "Last-Translator: Machine translation\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -19,17 +19,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: data/io.github.vertours.Rature.desktop.in:2
+#: data/io.github.vertours.Rature.desktop.in:3
 #: data/io.github.vertours.Rature.metainfo.xml.in:9
+#: android/src/rature_android/view.py:141
+#: android/src/rature_android/view.py:474
 msgid "Rature"
 msgstr "Rature"
 
-#: data/io.github.vertours.Rature.desktop.in:3
+#: data/io.github.vertours.Rature.desktop.in:4
 #: data/io.github.vertours.Rature.metainfo.xml.in:10
 msgid "Your day, one line at a time"
 msgstr "Seu dia, uma linha de cada vez"
 
-#: data/io.github.vertours.Rature.desktop.in:9
+#: data/io.github.vertours.Rature.desktop.in:10
 msgid "todo;list;tasks;daily;"
 msgstr "tarefas;lista;afazeres;diário;dia;todo;"
 
@@ -57,10 +59,6 @@ msgstr ""
 "lista do dia, uma reserva sem data guarda o que não está planejado, e os "
 "modelos recorrentes voltam nos seus dias da semana. Os dias passados são "
 "mantidos, pesquisáveis e somente leitura."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:37
-msgid "VertOurs"
-msgstr "VertOurs"
 
 #: data/io.github.vertours.Rature.metainfo.xml.in:51
 msgid "The Day view: struck tasks on top, active tasks below, stable numbers"
@@ -90,317 +88,6 @@ msgstr "A janela Histórico: um dia passado, somente leitura, com busca"
 msgid "The Statistics window: counts per archived day"
 msgstr "A janela Estatísticas: contagens por dia arquivado"
 
-#: data/io.github.vertours.Rature.metainfo.xml.in:78
-msgid ""
-"Rature 2.3. Conflict copies kept by pCloud are now recognized, next to those "
-"of Syncthing. No change to the data format."
-msgstr ""
-"Rature 2.3. As cópias de conflito mantidas pelo pCloud agora são "
-"reconhecidas, além das do Syncthing. Nenhuma mudança no formato dos dados."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:86
-msgid ""
-"Rature 2.2. Several computers can share the same data through a sync tool "
-"such as Syncthing: choose the folder from Data Folder in the main menu. "
-"Rature reads the data again before every change, never replaces a file it "
-"cannot read without asking, and shows a banner when the sync tool has kept "
-"two versions. No change to the data format."
-msgstr ""
-"Rature 2.2. Vários computadores podem compartilhar os mesmos dados por meio "
-"de uma ferramenta de sincronização como o Syncthing: escolha a pasta em "
-"Pasta de dados no menu principal. O Rature lê os dados de novo antes de cada "
-"alteração, nunca substitui sem perguntar um arquivo que não consegue ler e "
-"mostra um aviso quando a ferramenta de sincronização manteve duas versões. "
-"Nenhuma mudança no formato dos dados."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:98
-msgid ""
-"Rature 2.1.1. An Archives window left open overnight now shows the day that "
-"was just archived, keeping the day you are reading and your search. "
-"Screenshots of the Tomorrow and Reserve views. No change to the data format."
-msgstr ""
-"Rature 2.1.1. Uma janela Histórico deixada aberta durante a noite agora "
-"mostra o dia que acabou de ser arquivado, mantendo o dia que você está "
-"consultando e a sua busca. Capturas de tela das visões Amanhã e Reserva. "
-"Nenhuma mudança no formato dos dados."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:108
-msgid ""
-"Rature 2.1. Before a data format update, your data file is now kept as it "
-"was, next to it in the data folder. If the data folder cannot be used at "
-"startup, Rature says so and shows where it is, instead of closing without a "
-"word. No change to the data format."
-msgstr ""
-"Rature 2.1. Antes de uma atualização do formato de dados, seu arquivo de "
-"dados agora é mantido como estava, ao lado dele na pasta de dados. Se a "
-"pasta de dados não puder ser usada na inicialização, o Rature avisa e mostra "
-"onde ela está, em vez de fechar sem dizer nada. Nenhuma mudança no formato "
-"de dados."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:118
-msgid ""
-"Rature 2.0. The interface is now also available in Spanish, German, "
-"Brazilian Portuguese, Russian and Esperanto, as machine translations marked "
-"as such. Dates follow each language's own format, and stay in a single "
-"language when the matching locale is missing. No change to the data format."
-msgstr ""
-"Rature 2.0. A interface agora também está disponível em espanhol, alemão, "
-"português do Brasil, russo e esperanto, como traduções automáticas "
-"sinalizadas como tais. As datas seguem o formato próprio de cada idioma e "
-"permanecem em um único idioma quando falta a localidade correspondente. "
-"Nenhuma mudança no formato dos dados."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:129
-msgid ""
-"Every icon-only button now has an accessible name, so screen readers "
-"announce what it does. An open Statistics window updates when a new day "
-"starts. No change to the data format."
-msgstr ""
-"Todo botão que mostra apenas um ícone agora tem um nome acessível, para que "
-"os leitores de tela anunciem o que ele faz. Uma janela Estatísticas aberta "
-"se atualiza quando um novo dia começa. Nenhuma mudança no formato dos dados."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:138
-msgid ""
-"A Tomorrow view prepares the next day's list. Tasks and reserve items move "
-"there from their row menu or by drag and drop, and enter the day when the "
-"next day starts, after the recurring tasks. Ctrl+2 now shows Tomorrow; "
-"Reserve and Recurring move to Ctrl+3 and Ctrl+4. Existing data is migrated "
-"on first launch; earlier versions of Rature can no longer open it afterwards."
-msgstr ""
-"Uma visão Amanhã prepara a lista do dia seguinte. As tarefas e os itens da "
-"reserva vão para ela pelo menu da sua linha ou arrastando e soltando, e "
-"entram no dia quando o dia seguinte começa, depois das tarefas recorrentes. "
-"Ctrl+2 agora mostra Amanhã; Reserva e Recorrentes passam para Ctrl+3 e "
-"Ctrl+4. Os dados existentes são migrados na primeira execução; versões "
-"anteriores do Rature não conseguem mais abri-los depois."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:150
-msgid ""
-"Rature now runs on the GNOME 51 runtime. No new feature and no change to the "
-"data format."
-msgstr ""
-"O Rature agora roda no runtime do GNOME 51. Nenhum recurso novo e nenhuma "
-"mudança no formato dos dados."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:158
-msgid ""
-"Tasks and reserve items can be marked as priority from their row menu. The "
-"marker never changes the order or the numbers. Existing data is migrated on "
-"first launch; earlier versions of Rature can no longer open it afterwards."
-msgstr ""
-"Tarefas e itens da reserva podem ser marcados como prioritários pelo menu da "
-"sua linha. A marcação nunca muda a ordem nem os números. Os dados existentes "
-"são migrados na primeira execução; versões anteriores do Rature não "
-"conseguem mais abri-los depois."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:168
-msgid ""
-"A recurring task can apply every two weeks, starting this week or next week. "
-"Existing data is migrated on first launch; earlier versions of Rature can no "
-"longer open it afterwards."
-msgstr ""
-"Uma tarefa recorrente pode valer a cada duas semanas, a partir desta semana "
-"ou da próxima. Os dados existentes são migrados na primeira execução; "
-"versões anteriores do Rature não conseguem mais abri-los depois."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:177
-msgid ""
-"A Day view task can be sent back to the reserve by dragging it onto the "
-"Reserve entry of the sidebar. Reserve items can be reordered by drag-and-"
-"drop."
-msgstr ""
-"Uma tarefa da visão Hoje pode ser devolvida à reserva arrastando-a para a "
-"entrada Reserva da barra lateral. Os itens da reserva podem ser reordenados "
-"arrastando e soltando."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:186
-msgid ""
-"In the Day view, struck and recurring tasks line up with the other rows "
-"again."
-msgstr ""
-"Na visão Hoje, as tarefas riscadas e recorrentes voltam a se alinhar com as "
-"demais linhas."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:194
-msgid ""
-"A Day view task can be sent back to the reserve with the arrow at the start "
-"of its row. Sending a reserve item to the day no longer scrolls the list "
-"back to the top."
-msgstr ""
-"Uma tarefa da visão Hoje pode ser devolvida à reserva com a seta no início "
-"da sua linha. Enviar um item da reserva para hoje não rola mais a lista de "
-"volta ao topo."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:203
-msgid ""
-"Capture from a synced folder is removed: it did not fit daily use. Tasks it "
-"already imported stay in the reserve. Also fixes the task menu in the Day "
-"view, where Rename and Delete had stopped working."
-msgstr ""
-"A captura a partir de uma pasta sincronizada foi removida: ela não se "
-"encaixava no uso diário. As tarefas já importadas continuam na reserva. "
-"Também corrige o menu de tarefas da visão Hoje, onde Renomear e Excluir "
-"tinham parado de funcionar."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:213
-msgid ""
-"Capture tasks from a folder synced from your phone (a text file named inbox-"
-"*.txt, one task per line): read at startup and whenever the window regains "
-"focus, never continuously. Also fixes two issues in previously released "
-"code: a recurring item's title or a banner could show raw markup instead of "
-"plain text, and the data file, its archives and their directory are now "
-"written readable to their owner only."
-msgstr ""
-"Captura de tarefas a partir de uma pasta sincronizada com seu celular (um "
-"arquivo de texto chamado inbox-*.txt, uma tarefa por linha): lida na "
-"inicialização e sempre que a janela recupera o foco, nunca continuamente. "
-"Também corrige dois problemas em código já publicado: o título de uma "
-"recorrente ou um aviso podia mostrar marcação bruta em vez de texto simples, "
-"e o arquivo de dados, seus dias arquivados e a pasta deles agora são "
-"gravados legíveis apenas pelo seu dono."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:226
-msgid ""
-"Structured logging: startup, the data directory, a day rolling over, an "
-"archive being written and a write failure now show up in the system journal, "
-"with no task or reserve text logged at the default level."
-msgstr ""
-"Registro estruturado: a inicialização, a pasta de dados, a virada do dia, a "
-"gravação de um dia arquivado e uma falha de gravação agora aparecem no "
-"diário do sistema, sem registrar nenhum texto de tarefa ou da reserva no "
-"nível padrão."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:236
-msgid ""
-"Rature 1.0. The application installs and updates itself from the self-hosted "
-"Flatpak repository, verified end to end on a clean machine. No functional "
-"change since 0.10.1."
-msgstr ""
-"Rature 1.0. O aplicativo se instala e se atualiza a partir do repositório "
-"Flatpak auto-hospedado, verificado de ponta a ponta em uma máquina limpa. "
-"Nenhuma mudança funcional desde a 0.10.1."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:245
-msgid ""
-"Rature is now installable from a self-hosted Flatpak repository, with "
-"automatic updates, and as a standalone bundle attached to each release. This "
-"release also fixes the interface staying in English on a translated system "
-"when run as a Flatpak."
-msgstr ""
-"O Rature agora pode ser instalado a partir de um repositório Flatpak auto-"
-"hospedado, com atualizações automáticas, e como pacote independente anexado "
-"a cada versão. Esta versão também corrige a interface que ficava em inglês "
-"em um sistema traduzido quando executada como Flatpak."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:255
-msgid ""
-"The comfort features and the translation. You can undo the last deletion, "
-"add a task already struck in one gesture, copy a day to the clipboard as "
-"plain text, and reach every action with a keyboard shortcut listed in a help "
-"window. The Archives window gains a search over task text, a read-only "
-"Statistics window shows plain counts per archived day, and the interface is "
-"fully translated to French."
-msgstr ""
-"Os recursos de conforto e a tradução. Você pode desfazer a última exclusão, "
-"adicionar uma tarefa já riscada em um só gesto, copiar um dia para a área de "
-"transferência como texto simples e chegar a cada ação por um atalho de "
-"teclado listado em uma janela de ajuda. A janela Histórico ganha uma busca "
-"no texto das tarefas, uma janela Estatísticas somente leitura mostra "
-"contagens simples por dia arquivado, e a interface está totalmente traduzida "
-"para o francês."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:268
-msgid ""
-"The main window adapts to narrow widths: under 500 units, the sidebar "
-"becomes its own page with a back button, and the Day view keeps its entry "
-"bar and full task text. This completes the interface rebuild."
-msgstr ""
-"A janela principal se adapta a larguras estreitas: abaixo de 500 unidades, a "
-"barra lateral vira uma página própria com um botão de voltar, e a visão Hoje "
-"mantém sua barra de entrada e o texto completo das tarefas. Isso conclui a "
-"reconstrução da interface."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:278
-msgid ""
-"A read-only Archives window, opened from the main menu: a sidebar of every "
-"archived date, most recent first, and the matching day on the right, laid "
-"out like the Day view. An archive that fails to load shows a neutral message "
-"instead of blocking the others."
-msgstr ""
-"Uma janela Histórico somente leitura, aberta pelo menu principal: uma barra "
-"lateral com cada data arquivada, da mais recente para a mais antiga, e o dia "
-"correspondente à direita, disposto como a visão Hoje. Um dia arquivado que "
-"não carrega mostra uma mensagem neutra em vez de bloquear os demais."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:289
-msgid ""
-"The Recurring view: create, edit and delete task templates and pick the "
-"weekdays they run on. A reserve row can now be dragged onto the Day entry in "
-"the sidebar. Day and month names follow the system language. This completes "
-"the interface rebuild."
-msgstr ""
-"A visão Recorrentes: criar, editar e excluir modelos de tarefas e escolher "
-"os dias da semana em que valem. Uma linha da reserva agora pode ser "
-"arrastada para a entrada Hoje da barra lateral. Os nomes de dias e meses "
-"seguem o idioma do sistema. Isso conclui a reconstrução da interface."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:299
-msgid ""
-"The Reserve view: add entries, rename them in place, delete them, and send "
-"one into the day. The Recurring view and the archive window are still to "
-"come."
-msgstr ""
-"A visão Reserva: adicionar entradas, renomeá-las no próprio lugar, excluí-"
-"las e enviar uma para hoje. A visão Recorrentes e a janela Histórico ainda "
-"estão por vir."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:308
-msgid ""
-"Day view tasks can be reordered by dragging a row within its own block. The "
-"Reserve and Recurring views and the archive window are still to come."
-msgstr ""
-"As tarefas da visão Hoje podem ser reordenadas arrastando uma linha dentro "
-"do seu próprio bloco. As visões Reserva e Recorrentes e a janela Histórico "
-"ainda estão por vir."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:317
-msgid ""
-"The Day view works: add, strike, unstrike, rename in place, delete and "
-"freeze the list. Drag-and-drop reordering, the Reserve and Recurring views, "
-"and the archive window are still to come."
-msgstr ""
-"A visão Hoje funciona: adicionar, riscar, desfazer o risco, renomear no "
-"próprio lugar, excluir e congelar a lista. A reordenação arrastando e "
-"soltando, as visões Reserva e Recorrentes e a janela Histórico ainda estão "
-"por vir."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:326
-msgid ""
-"The first visible feature: a main window with sidebar navigation between the "
-"Day, Reserve and Recurring views (still placeholders), window size "
-"persisted, an About dialog. Reading the daily list back is still not "
-"possible."
-msgstr ""
-"O primeiro recurso visível: uma janela principal com navegação lateral entre "
-"as visões Hoje, Reserva e Recorrentes (ainda provisórias), o tamanho da "
-"janela preservado, uma caixa de diálogo Sobre. Ainda não é possível ler de "
-"volta a lista do dia."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:336
-msgid ""
-"Complete core business logic and the App coordination layer: the day list "
-"and its operations, the reserve, recurring templates, the day rollover, "
-"atomic JSON storage. Still no graphical interface."
-msgstr ""
-"Lógica de negócio completa e camada de coordenação App: a lista do dia e "
-"suas operações, a reserva, os modelos recorrentes, a virada do dia, o "
-"armazenamento JSON atômico. Ainda sem interface gráfica."
-
-#: data/io.github.vertours.Rature.metainfo.xml.in:345
-msgid "Project foundations. Not a functional release."
-msgstr "Fundações do projeto. Não é uma versão funcional."
-
 #: data/ui/window.ui:10 data/ui/archives_window.ui:14
 #: data/ui/archives_window.ui:77
 msgid "Archives"
@@ -410,70 +97,79 @@ msgstr "Histórico"
 msgid "Statistics"
 msgstr "Estatísticas"
 
-#: data/ui/window.ui:18
+#: data/ui/window.ui:18 android/src/rature_android/view.py:165
 msgid "Data Folder…"
 msgstr "Pasta de dados…"
 
 #: data/ui/window.ui:24 data/ui/shortcuts.ui:22
+msgid "Preferences"
+msgstr "Preferências"
+
+#: data/ui/window.ui:28 data/ui/shortcuts.ui:29
 msgid "Keyboard Shortcuts"
 msgstr "Atalhos de teclado"
 
-#: data/ui/window.ui:28
+#: data/ui/window.ui:32
 msgid "About Rature"
 msgstr "Sobre o Rature"
 
-#: data/ui/window.ui:49 data/ui/window.ui:51
+#: data/ui/window.ui:53 data/ui/window.ui:55
+#: android/src/rature_android/view.py:162
 msgid "Main menu"
 msgstr "Menu principal"
 
-#: data/ui/window.ui:69 data/ui/window.ui:131
+#: data/ui/window.ui:73 data/ui/window.ui:135
+#: android/src/rature_android/view.py:92
 msgid "Day"
 msgstr "Hoje"
 
-#: data/ui/window.ui:85 data/ui/window.ui:154
+#: data/ui/window.ui:89 data/ui/window.ui:158
 msgid "Tomorrow"
 msgstr "Amanhã"
 
-#: data/ui/window.ui:99 data/ui/window.ui:157
+#: data/ui/window.ui:103 data/ui/window.ui:161
+#: android/src/rature_android/view.py:94 android/src/rature_android/view.py:285
 msgid "Reserve"
 msgstr "Reserva"
 
-#: data/ui/window.ui:113 data/ui/window.ui:160
+#: data/ui/window.ui:117 data/ui/window.ui:164
 msgid "Recurring"
 msgstr "Recorrentes"
 
 #: data/ui/task_row.ui:18 data/ui/task_row.ui:20 data/ui/prepared_row.ui:18
-#: data/ui/prepared_row.ui:20
+#: data/ui/prepared_row.ui:20 android/src/rature_android/view.py:331
 msgid "Send back to the reserve"
 msgstr "Devolver à reserva"
 
 #: data/ui/task_row.ui:63 data/ui/task_row.ui:65 data/ui/prepared_row.ui:47
-#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:46
-#: data/ui/reserve_row.ui:48
+#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:65
+#: data/ui/reserve_row.ui:67 android/src/rature_android/view.py:381
 msgid "Priority"
 msgstr "Prioritária"
 
 #: data/ui/task_row.ui:75 data/ui/task_row.ui:77 data/ui/prepared_row.ui:59
-#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:58
-#: data/ui/reserve_row.ui:60 data/ui/recurring_row.ui:16
-#: data/ui/recurring_row.ui:18
+#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:77
+#: data/ui/reserve_row.ui:79 data/ui/recurring_row.ui:16
+#: data/ui/recurring_row.ui:18 android/src/rature_android/view.py:386
 msgid "More options"
 msgstr "Mais opções"
 
-#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:77
+#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:96
 msgid "Rename"
 msgstr "Renomear"
 
-#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:94
+#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:113
 msgid "Move to tomorrow"
 msgstr "Passar para amanhã"
 
 #: data/ui/task_row.ui:120 data/ui/prepared_row.ui:104
-#: data/ui/reserve_row.ui:103 data/ui/recurring_row.ui:44
+#: data/ui/reserve_row.ui:141 data/ui/recurring_row.ui:44
+#: android/src/rature_android/view.py:337
 msgid "Delete"
 msgstr "Excluir"
 
 #: data/ui/day_view.ui:31 data/ui/day_view.ui:33
+#: android/src/rature_android/view.py:85
 msgid "Undo delete"
 msgstr "Desfazer a exclusão"
 
@@ -482,11 +178,12 @@ msgstr "Desfazer a exclusão"
 msgid "Copy as text"
 msgstr "Copiar como texto"
 
-#: data/ui/day_view.ui:59
+#: data/ui/day_view.ui:59 android/src/rature_android/day.py:74
 msgid "Add a task…"
 msgstr "Adicionar uma tarefa…"
 
 #: data/ui/day_view.ui:122 data/ui/archives_window.ui:146
+#: android/src/rature_android/view.py:273
 msgid "The list is empty."
 msgstr "A lista está vazia."
 
@@ -502,15 +199,29 @@ msgstr "Adicionar uma tarefa para amanhã…"
 msgid "Nothing is prepared."
 msgstr "Nada foi preparado."
 
-#: data/ui/reserve_row.ui:32 data/ui/reserve_row.ui:34
+#: data/ui/schedule_dialog.ui:10 data/ui/schedule_dialog.ui:25
+msgid "Schedule"
+msgstr "Agendar"
+
+#: data/ui/schedule_dialog.ui:20 data/ui/recurring_form.ui:22
+#: src/rature/ui/application.py:393 src/rature/ui/data_folder.py:206
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: data/ui/reserve_row.ui:51 data/ui/reserve_row.ui:53
+#: android/src/rature_android/view.py:351
 msgid "Send to the day"
 msgstr "Enviar para hoje"
 
-#: data/ui/reserve_view.ui:15
+#: data/ui/reserve_row.ui:132
+msgid "Remove date"
+msgstr "Remover a data"
+
+#: data/ui/reserve_view.ui:15 android/src/rature_android/view.py:72
 msgid "Add to the reserve…"
 msgstr "Adicionar à reserva…"
 
-#: data/ui/reserve_view.ui:57
+#: data/ui/reserve_view.ui:57 android/src/rature_android/view.py:283
 msgid "The reserve is empty."
 msgstr "A reserva está vazia."
 
@@ -522,11 +233,6 @@ msgstr "Editar"
 msgid "Recurring task"
 msgstr "Tarefa recorrente"
 
-#: data/ui/recurring_form.ui:22 src/rature/ui/application.py:295
-#: src/rature/ui/data_folder.py:206
-msgid "Cancel"
-msgstr "Cancelar"
-
 #: data/ui/recurring_form.ui:27
 msgid "Save"
 msgstr "Salvar"
@@ -535,21 +241,41 @@ msgstr "Salvar"
 msgid "Task text"
 msgstr "Texto da tarefa"
 
-#: data/ui/recurring_form.ui:51
+#: data/ui/recurring_form.ui:59
+msgid "Days of the week"
+msgstr "Dias da semana"
+
+#: data/ui/recurring_form.ui:65
+msgid "Every month"
+msgstr "Todo mês"
+
+#: data/ui/recurring_form.ui:78
 msgid "Days"
 msgstr "Dias"
 
-#: data/ui/recurring_form.ui:71
+#: data/ui/recurring_form.ui:98
 msgid "Every two weeks"
 msgstr "A cada duas semanas"
 
-#: data/ui/recurring_form.ui:82
+#: data/ui/recurring_form.ui:109
 msgid "This week"
 msgstr "Esta semana"
 
-#: data/ui/recurring_form.ui:88
+#: data/ui/recurring_form.ui:115
 msgid "Next week"
 msgstr "Próxima semana"
+
+#: data/ui/recurring_form.ui:134
+msgid "Day of the month"
+msgstr "Dia do mês"
+
+#: data/ui/recurring_form.ui:163
+msgid "In a shorter month, the last day."
+msgstr "Em um mês mais curto, o último dia."
+
+#: data/ui/recurring_form.ui:181
+msgid "Paused"
+msgstr "Em pausa"
 
 #: data/ui/recurring_view.ui:15 data/ui/recurring_view.ui:17
 msgid "Add a recurring task"
@@ -605,57 +331,76 @@ msgstr "Total"
 msgid "General"
 msgstr "Geral"
 
-#: data/ui/shortcuts.ui:15 src/rature/ui/application.py:243
-#: src/rature/ui/application.py:334
+#: data/ui/shortcuts.ui:15 src/rature/ui/application.py:321
+#: src/rature/ui/application.py:432
 msgid "Quit"
 msgstr "Sair"
 
-#: data/ui/shortcuts.ui:31
+#: data/ui/shortcuts.ui:38
 msgid "Navigation"
 msgstr "Navegação"
 
-#: data/ui/shortcuts.ui:34
+#: data/ui/shortcuts.ui:41
 msgid "Show the Day view"
 msgstr "Mostrar a visão Hoje"
 
-#: data/ui/shortcuts.ui:42
+#: data/ui/shortcuts.ui:49
 msgid "Show the Tomorrow view"
 msgstr "Mostrar a visão Amanhã"
 
-#: data/ui/shortcuts.ui:49
+#: data/ui/shortcuts.ui:56
 msgid "Show the Reserve view"
 msgstr "Mostrar a visão Reserva"
 
-#: data/ui/shortcuts.ui:56
+#: data/ui/shortcuts.ui:63
 msgid "Show the Recurring view"
 msgstr "Mostrar a visão Recorrentes"
 
-#: data/ui/shortcuts.ui:65
+#: data/ui/shortcuts.ui:72
 msgid "Tasks"
 msgstr "Tarefas"
 
-#: data/ui/shortcuts.ui:68
+#: data/ui/shortcuts.ui:75
 msgid "Add a task"
 msgstr "Adicionar uma tarefa"
 
-#: data/ui/shortcuts.ui:74
+#: data/ui/shortcuts.ui:81
 msgid "Add a task already struck"
 msgstr "Adicionar uma tarefa já riscada"
 
-#: data/ui/shortcuts.ui:80
+#: data/ui/shortcuts.ui:87
 msgid "Undo the last deletion"
 msgstr "Desfazer a última exclusão"
 
-#: data/ui/shortcuts.ui:87
+#: data/ui/shortcuts.ui:94
 msgid "Cancel an edit"
 msgstr "Cancelar uma edição"
+
+#: data/ui/preferences_dialog.ui:14
+msgid "Troubleshooting"
+msgstr "Solução de problemas"
+
+#: data/ui/preferences_dialog.ui:17
+msgid "Detailed Log"
+msgstr "Registro detalhado"
+
+#: data/ui/preferences_dialog.ui:18
+msgid ""
+"Records what Rature does, in one file per session. Never the text of a task."
+msgstr ""
+"Registra o que o Rature faz, em um arquivo por sessão. Nunca o texto de uma "
+"tarefa."
+
+#: data/ui/preferences_dialog.ui:24
+msgid "Open Log Folder"
+msgstr "Abrir pasta de registros"
 
 #. Translators: the pattern of a long date with its weekday, e.g.
 #. "Thursday 5 November". {weekday} is the name of the day, {day} the
 #. day of the month without a leading zero, {month} the name of the
 #. month; the names come out in your language. Reorder them and add
 #. words as your language needs. Do not translate the names in braces.
-#: src/rature/core/dates.py:64
+#: src/rature/core/dates.py:67
 #, python-brace-format
 msgid "{weekday} {day} {month}"
 msgstr "{weekday}, {day} de {month}"
@@ -665,72 +410,92 @@ msgstr "{weekday}, {day} de {month}"
 #. month without a leading zero, {month} the name of the month, {year}
 #. the year. Reorder them and add words as your language needs. Do not
 #. translate the names in braces.
-#: src/rature/core/dates.py:76
+#: src/rature/core/dates.py:79
 #, python-brace-format
 msgid "{day} {month} {year}"
 msgstr "{day} de {month} de {year}"
 
-#: src/rature/ui/application.py:135
+#. Translators: the pattern of a short date without its year, e.g.
+#. "Dec 23", next to a reserve item scheduled for that day.
+#. {short_month} is the abbreviated name of the month, {day} the
+#. day of the month without a leading zero. Reorder them and add
+#. words as your language needs. Do not translate the names in
+#. braces.
+#: src/rature/core/dates.py:97
+#, python-brace-format
+msgid "{short_month} {day}"
+msgstr "{day} de {short_month}"
+
+#. Translators: the same short date with its year, e.g. "Jan 5, 2028",
+#. for a reserve item scheduled in another year. {year} is the year. Do
+#. not translate the names in braces.
+#: src/rature/core/dates.py:103
+#, python-brace-format
+msgid "{short_month} {day}, {year}"
+msgstr "{day} de {short_month} de {year}"
+
+#: src/rature/ui/application.py:188 android/src/rature_android/companion.py:396
 msgid "This file was saved by a newer version of Rature."
 msgstr "Este arquivo foi salvo por uma versão mais recente do Rature."
 
-#: src/rature/ui/application.py:137
+#: src/rature/ui/application.py:190 android/src/rature_android/companion.py:398
 #, python-format
 msgid "Opening it could overwrite data. Update Rature to open this file: %s"
 msgstr ""
 "Abri-lo poderia sobrescrever dados. Atualize o Rature para abrir este "
 "arquivo: %s"
 
-#: src/rature/ui/application.py:170
+#: src/rature/ui/application.py:247 android/src/rature_android/companion.py:405
 msgid "The data file cannot be read."
 msgstr "Não é possível ler o arquivo de dados."
 
-#: src/rature/ui/application.py:171
+#: src/rature/ui/application.py:248 android/src/rature_android/companion.py:406
 #, python-format
 msgid "It may still be syncing, or it may be damaged: %s"
 msgstr "Ele pode ainda estar sincronizando ou pode estar danificado: %s"
 
-#: src/rature/ui/application.py:172
+#: src/rature/ui/application.py:249
 msgid "Set Aside and Start Empty"
 msgstr "Separar e começar vazio"
 
-#: src/rature/ui/application.py:174
+#: src/rature/ui/application.py:251
 msgid "Set Aside and Save This Device's Data"
 msgstr "Separar e salvar os dados deste dispositivo"
 
-#: src/rature/ui/application.py:181
+#: src/rature/ui/application.py:258 android/src/rature_android/companion.py:411
 msgid "The data file is missing."
 msgstr "O arquivo de dados está faltando."
 
-#: src/rature/ui/application.py:182
+#: src/rature/ui/application.py:259 android/src/rature_android/companion.py:412
 #, python-format
 msgid "No data file was found in this folder: %s"
 msgstr "Nenhum arquivo de dados foi encontrado nesta pasta: %s"
 
-#: src/rature/ui/application.py:183 src/rature/ui/application.py:284
+#: src/rature/ui/application.py:260 src/rature/ui/application.py:382
 #: src/rature/ui/data_folder.py:180
 msgid "Start Empty"
 msgstr "Começar vazio"
 
-#: src/rature/ui/application.py:185 src/rature/ui/application.py:291
+#: src/rature/ui/application.py:262 src/rature/ui/application.py:389
 msgid "Save This Device's Data"
 msgstr "Salvar os dados deste dispositivo"
 
-#: src/rature/ui/application.py:193
+#: src/rature/ui/application.py:270 android/src/rature_android/companion.py:415
 msgid "Rature cannot reach its data folder."
 msgstr "O Rature não consegue acessar sua pasta de dados."
 
-#: src/rature/ui/application.py:194
+#: src/rature/ui/application.py:271 android/src/rature_android/companion.py:416
 #, python-format
 msgid "It may have been moved or deleted, or access to it removed: %s"
 msgstr ""
 "Ela pode ter sido movida ou excluída, ou o acesso a ela foi removido: %s"
 
-#: src/rature/ui/application.py:196 src/rature/ui/window.py:566
+#: src/rature/ui/application.py:273 src/rature/ui/window.py:641
+#: android/src/rature_android/view.py:251
 msgid "Choose a Folder…"
 msgstr "Escolher uma pasta…"
 
-#: src/rature/ui/application.py:243
+#: src/rature/ui/application.py:321 android/src/rature_android/view.py:248
 msgid "Try Again"
 msgstr "Tentar novamente"
 
@@ -738,11 +503,18 @@ msgstr "Tentar novamente"
 #. into the folder as soon as it is confirmed. On a second
 #. computer, an empty folder has most often not finished its
 #. first sync: the empty day would go to the other device.
-#: src/rature/ui/application.py:279 src/rature/ui/data_folder.py:172
+#: src/rature/ui/application.py:367 src/rature/ui/data_folder.py:172
 msgid "Start from an empty day?"
 msgstr "Começar com um dia vazio?"
 
-#: src/rature/ui/application.py:281 src/rature/ui/application.py:288
+#: src/rature/ui/application.py:373
+msgid ""
+"Rature brings back what this device last saved, if it still holds a copy."
+msgstr ""
+"O Rature traz de volta o que este dispositivo salvou por último, se ainda "
+"tiver uma cópia."
+
+#: src/rature/ui/application.py:377 src/rature/ui/application.py:386
 #: src/rature/ui/data_folder.py:175
 msgid ""
 "Changes made on your other synced devices will come back at their next sync."
@@ -750,16 +522,16 @@ msgstr ""
 "As alterações feitas nos seus outros dispositivos sincronizados voltarão na "
 "próxima sincronização deles."
 
-#: src/rature/ui/application.py:286
+#: src/rature/ui/application.py:384
 msgid "Save this device's data?"
 msgstr "Salvar os dados deste dispositivo?"
 
 #. SPECIFICATION.md §3.6 situation 4.
-#: src/rature/ui/application.py:303
+#: src/rature/ui/application.py:401 android/src/rature_android/companion.py:278
 msgid "Rature could not use its data folder."
 msgstr "O Rature não conseguiu usar sua pasta de dados."
 
-#: src/rature/ui/application.py:306
+#: src/rature/ui/application.py:404 android/src/rature_android/companion.py:280
 #, python-format
 msgid ""
 "Check that this folder can be read and written, and that the disk is not "
@@ -768,8 +540,8 @@ msgstr ""
 "Verifique se esta pasta pode ser lida e gravada e se o disco não está cheio: "
 "%s"
 
-#: src/rature/ui/application.py:319 src/rature/ui/data_folder.py:144
-#: src/rature/ui/window.py:564
+#: src/rature/ui/application.py:417 src/rature/ui/data_folder.py:144
+#: src/rature/ui/window.py:639
 msgid "Close"
 msgstr "Fechar"
 
@@ -815,7 +587,7 @@ msgstr "Usar os dados desta pasta?"
 msgid "Your current data will be set aside as %s, in the previous folder."
 msgstr "Seus dados atuais serão guardados à parte como %s, na pasta anterior."
 
-#: src/rature/ui/data_folder.py:162
+#: src/rature/ui/data_folder.py:162 android/src/rature_android/view.py:227
 msgid "Use This Folder"
 msgstr "Usar esta pasta"
 
@@ -844,92 +616,129 @@ msgstr "Descongelar a lista"
 msgid "Freeze the list"
 msgstr "Congelar a lista"
 
-#: src/rature/ui/editable_row.py:87
+#: src/rature/ui/editable_row.py:87 android/src/rature_android/view.py:370
 msgid "Remove priority"
 msgstr "Remover a prioridade"
 
-#: src/rature/ui/editable_row.py:87
+#: src/rature/ui/editable_row.py:87 android/src/rature_android/view.py:370
 msgid "Mark as priority"
 msgstr "Marcar como prioritária"
 
-#: src/rature/ui/recurring_row.py:71
+#: src/rature/ui/recurring_row.py:70
+msgid "paused"
+msgstr "em pausa"
+
+#. No ordinal ("the 5th"): its rules differ in every language,
+#. and gettext has none for them.
+#: src/rature/ui/recurring_row.py:78
+#, python-format
+msgid "Every month on day %d"
+msgstr "Todo mês, no dia %d"
+
+#: src/rature/ui/recurring_row.py:85
 msgid "this week"
 msgstr "esta semana"
 
-#: src/rature/ui/recurring_row.py:73
+#: src/rature/ui/recurring_row.py:87
 msgid "next week"
 msgstr "próxima semana"
 
-#: src/rature/ui/recurring_row.py:74
+#: src/rature/ui/recurring_row.py:88
 msgid "every two weeks"
 msgstr "a cada duas semanas"
 
-#: src/rature/ui/task_row.py:70
+#: src/rature/ui/reserve_row.py:94
+msgid "Change date…"
+msgstr "Alterar a data…"
+
+#: src/rature/ui/reserve_row.py:94
+msgid "Schedule…"
+msgstr "Agendar…"
+
+#: src/rature/ui/task_row.py:70 android/src/rature_android/view.py:311
 msgid "Undo the strike"
 msgstr "Desfazer o risco"
 
-#: src/rature/ui/task_row.py:73
+#: src/rature/ui/task_row.py:73 android/src/rature_android/view.py:317
 msgid "Strike through"
 msgstr "Riscar"
 
-#: src/rature/ui/window.py:446
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Restore"
+msgstr "Restaurar"
+
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Skip Tomorrow"
+msgstr "Pular amanhã"
+
+#. The file may still be arriving (docs/adr/0010, "Automatic
+#. re-read"): the gesture is not written, and the entry keeps
+#. its text.
+#: src/rature/ui/window.py:507 android/src/rature_android/companion.py:378
+msgid "The data file is not ready yet. Try again in a moment."
+msgstr ""
+"O arquivo de dados ainda não está pronto. Tente novamente em instantes."
+
+#: src/rature/ui/window.py:515 android/src/rature_android/companion.py:380
 msgid "This task changed on another device."
 msgstr "Esta tarefa mudou em outro dispositivo."
 
-#: src/rature/ui/window.py:511
+#: src/rature/ui/window.py:586 android/src/rature_android/view.py:300
 msgid "Changes could not be saved to disk."
 msgstr "Não foi possível salvar as alterações no disco."
 
-#: src/rature/ui/window.py:517
+#: src/rature/ui/window.py:592
 msgid "Two devices changed the data at the same time. Both versions were kept."
 msgstr ""
 "Dois dispositivos alteraram os dados ao mesmo tempo. As duas versões foram "
 "mantidas."
 
-#: src/rature/ui/window.py:521 src/rature/ui/window.py:565
+#: src/rature/ui/window.py:596 src/rature/ui/window.py:640
 msgid "Open Folder"
 msgstr "Abrir pasta"
 
-#: src/rature/ui/window.py:524
+#: src/rature/ui/window.py:599 android/src/rature_android/companion.py:350
 msgid "A new day has started."
 msgstr "Um novo dia começou."
 
-#: src/rature/ui/window.py:525
+#: src/rature/ui/window.py:600
 msgid "Dismiss"
 msgstr "Dispensar"
 
-#: src/rature/ui/window.py:561
+#: src/rature/ui/window.py:636
 msgid "Data Folder"
 msgstr "Pasta de dados"
 
-#: src/rature/ui/window.py:562
+#: src/rature/ui/window.py:637
 #, python-format
 msgid "Rature keeps its data in: %s"
 msgstr "O Rature guarda seus dados em: %s"
 
-#: android/src/rature_android/view.py
+#: android/src/rature_android/companion.py:194
+msgid "The system did not give the path of the folder. Type it by hand."
+msgstr "O sistema não forneceu o caminho da pasta. Digite-o manualmente."
+
+#: android/src/rature_android/companion.py:227
+msgid "There is no folder at this path."
+msgstr "Não há nenhuma pasta neste caminho."
+
+#: android/src/rature_android/companion.py:234
+msgid "Rature stays on this folder until the changes are saved."
+msgstr "O Rature permanece nesta pasta até que as alterações sejam salvas."
+
+#: android/src/rature_android/day.py:73
+msgid "The list is frozen."
+msgstr "A lista está congelada."
+
+#: android/src/rature_android/view.py:99
 msgid "Folder path"
 msgstr "Caminho da pasta"
 
-#: android/src/rature_android/view.py
-msgid "Choose the data folder"
-msgstr "Escolher a pasta de dados"
-
-#: android/src/rature_android/view.py
-msgid "The folder that your sync tool keeps in sync with your other devices."
-msgstr ""
-"A pasta que sua ferramenta de sincronização mantém sincronizada com seus "
-"outros dispositivos."
-
-#: android/src/rature_android/view.py
-msgid "Browse…"
-msgstr "Procurar…"
-
-#: android/src/rature_android/view.py
+#: android/src/rature_android/view.py:179
 msgid "Rature needs access to your files."
 msgstr "O Rature precisa de acesso aos seus arquivos."
 
-#: android/src/rature_android/view.py
+#: android/src/rature_android/view.py:185
 msgid ""
 "Its data lives in a folder that your sync tool keeps up to date. Allow \"All "
 "files access\" for Rature."
@@ -937,22 +746,374 @@ msgstr ""
 "Os dados dele ficam em uma pasta que sua ferramenta de sincronização mantém "
 "atualizada. Permita o “Acesso a todos os arquivos” para o Rature."
 
-#: android/src/rature_android/view.py
+#: android/src/rature_android/view.py:192
 msgid "Allow Access"
 msgstr "Permitir acesso"
 
-#: android/src/rature_android/day.py
-msgid "The list is frozen."
-msgstr "A lista está congelada."
+#: android/src/rature_android/view.py:213
+msgid "Choose the data folder"
+msgstr "Escolher a pasta de dados"
 
-#: android/src/rature_android/companion.py
-msgid "Rature stays on this folder until the changes are saved."
-msgstr "O Rature permanece nesta pasta até que as alterações sejam salvas."
+#: android/src/rature_android/view.py:219
+msgid "The folder that your sync tool keeps in sync with your other devices."
+msgstr ""
+"A pasta que sua ferramenta de sincronização mantém sincronizada com seus "
+"outros dispositivos."
 
-#: android/src/rature_android/companion.py
-msgid "There is no folder at this path."
-msgstr "Não há nenhuma pasta neste caminho."
+#: android/src/rature_android/view.py:225
+msgid "Browse…"
+msgstr "Procurar…"
 
-#: android/src/rature_android/companion.py
-msgid "The system did not give the path of the folder. Type it by hand."
-msgstr "O sistema não forneceu o caminho da pasta. Digite-o manualmente."
+#~ msgid "VertOurs"
+#~ msgstr "VertOurs"
+
+#~ msgid ""
+#~ "Rature 2.5.0. A detailed log, off by default, helps to trace a problem: "
+#~ "switch it on from the new Preferences window. It writes one file per "
+#~ "session on this device and never holds the text of a task. No change to "
+#~ "the data format."
+#~ msgstr ""
+#~ "Rature 2.5.0. Um registro detalhado, desativado por padrão, ajuda a "
+#~ "rastrear um problema: ative-o na nova janela Preferências. Ele grava um "
+#~ "arquivo por sessão neste dispositivo e nunca contém o texto de uma "
+#~ "tarefa. Nenhuma mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Rature 2.4.2. Choosing Start Empty brings back what this device last "
+#~ "saved, instead of losing the changes it had not synced yet. When the data "
+#~ "file is missing or cannot be read for a moment, Rature now waits up to 30 "
+#~ "seconds for the sync tool before showing an error, at startup too. No "
+#~ "change to the data format."
+#~ msgstr ""
+#~ "Rature 2.4.2. Escolher Começar vazio traz de volta o que este dispositivo "
+#~ "salvou por último, em vez de perder as alterações que ele ainda não tinha "
+#~ "sincronizado. Quando o arquivo de dados está faltando ou não pode ser "
+#~ "lido por um momento, o Rature agora espera até 30 segundos pela "
+#~ "ferramenta de sincronização antes de mostrar um erro, também na "
+#~ "inicialização. Nenhuma mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Rature 2.4.1. In some synced folders, Rature 2.4.0 could not keep the "
+#~ "copy of the data file it makes before a data format update, and stopped "
+#~ "at an error message. It now opens there. No change to the data format."
+#~ msgstr ""
+#~ "Rature 2.4.1. Em algumas pastas sincronizadas, o Rature 2.4.0 não "
+#~ "conseguia manter a cópia do arquivo de dados que faz antes de uma "
+#~ "atualização do formato de dados, e parava em uma mensagem de erro. Agora "
+#~ "ele abre nelas. Nenhuma mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Rature 2.4. Several devices now merge their data, like KeePass: a change "
+#~ "made on another computer is merged task by task instead of replacing the "
+#~ "file, and shows within seconds while the window is open. The data format "
+#~ "moves to version 5: update every device on the same day, because an older "
+#~ "version refuses to write the new file."
+#~ msgstr ""
+#~ "Rature 2.4. Vários dispositivos agora mesclam seus dados, como o KeePass: "
+#~ "uma alteração feita em outro computador é mesclada tarefa por tarefa em "
+#~ "vez de substituir o arquivo, e aparece em segundos enquanto a janela está "
+#~ "aberta. O formato dos dados passa para a versão 5: atualize todos os "
+#~ "dispositivos no mesmo dia, pois uma versão anterior se recusa a gravar o "
+#~ "novo arquivo."
+
+#~ msgid ""
+#~ "Rature 2.3. Conflict copies kept by pCloud are now recognized, next to "
+#~ "those of Syncthing. No change to the data format."
+#~ msgstr ""
+#~ "Rature 2.3. As cópias de conflito mantidas pelo pCloud agora são "
+#~ "reconhecidas, além das do Syncthing. Nenhuma mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Rature 2.2. Several computers can share the same data through a sync tool "
+#~ "such as Syncthing: choose the folder from Data Folder in the main menu. "
+#~ "Rature reads the data again before every change, never replaces a file it "
+#~ "cannot read without asking, and shows a banner when the sync tool has "
+#~ "kept two versions. No change to the data format."
+#~ msgstr ""
+#~ "Rature 2.2. Vários computadores podem compartilhar os mesmos dados por "
+#~ "meio de uma ferramenta de sincronização como o Syncthing: escolha a pasta "
+#~ "em Pasta de dados no menu principal. O Rature lê os dados de novo antes "
+#~ "de cada alteração, nunca substitui sem perguntar um arquivo que não "
+#~ "consegue ler e mostra um aviso quando a ferramenta de sincronização "
+#~ "manteve duas versões. Nenhuma mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Rature 2.1.1. An Archives window left open overnight now shows the day "
+#~ "that was just archived, keeping the day you are reading and your search. "
+#~ "Screenshots of the Tomorrow and Reserve views. No change to the data "
+#~ "format."
+#~ msgstr ""
+#~ "Rature 2.1.1. Uma janela Histórico deixada aberta durante a noite agora "
+#~ "mostra o dia que acabou de ser arquivado, mantendo o dia que você está "
+#~ "consultando e a sua busca. Capturas de tela das visões Amanhã e Reserva. "
+#~ "Nenhuma mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Rature 2.1. Before a data format update, your data file is now kept as it "
+#~ "was, next to it in the data folder. If the data folder cannot be used at "
+#~ "startup, Rature says so and shows where it is, instead of closing without "
+#~ "a word. No change to the data format."
+#~ msgstr ""
+#~ "Rature 2.1. Antes de uma atualização do formato de dados, seu arquivo de "
+#~ "dados agora é mantido como estava, ao lado dele na pasta de dados. Se a "
+#~ "pasta de dados não puder ser usada na inicialização, o Rature avisa e "
+#~ "mostra onde ela está, em vez de fechar sem dizer nada. Nenhuma mudança no "
+#~ "formato de dados."
+
+#~ msgid ""
+#~ "Rature 2.0. The interface is now also available in Spanish, German, "
+#~ "Brazilian Portuguese, Russian and Esperanto, as machine translations "
+#~ "marked as such. Dates follow each language's own format, and stay in a "
+#~ "single language when the matching locale is missing. No change to the "
+#~ "data format."
+#~ msgstr ""
+#~ "Rature 2.0. A interface agora também está disponível em espanhol, alemão, "
+#~ "português do Brasil, russo e esperanto, como traduções automáticas "
+#~ "sinalizadas como tais. As datas seguem o formato próprio de cada idioma e "
+#~ "permanecem em um único idioma quando falta a localidade correspondente. "
+#~ "Nenhuma mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Every icon-only button now has an accessible name, so screen readers "
+#~ "announce what it does. An open Statistics window updates when a new day "
+#~ "starts. No change to the data format."
+#~ msgstr ""
+#~ "Todo botão que mostra apenas um ícone agora tem um nome acessível, para "
+#~ "que os leitores de tela anunciem o que ele faz. Uma janela Estatísticas "
+#~ "aberta se atualiza quando um novo dia começa. Nenhuma mudança no formato "
+#~ "dos dados."
+
+#~ msgid ""
+#~ "A Tomorrow view prepares the next day's list. Tasks and reserve items "
+#~ "move there from their row menu or by drag and drop, and enter the day "
+#~ "when the next day starts, after the recurring tasks. Ctrl+2 now shows "
+#~ "Tomorrow; Reserve and Recurring move to Ctrl+3 and Ctrl+4. Existing data "
+#~ "is migrated on first launch; earlier versions of Rature can no longer "
+#~ "open it afterwards."
+#~ msgstr ""
+#~ "Uma visão Amanhã prepara a lista do dia seguinte. As tarefas e os itens "
+#~ "da reserva vão para ela pelo menu da sua linha ou arrastando e soltando, "
+#~ "e entram no dia quando o dia seguinte começa, depois das tarefas "
+#~ "recorrentes. Ctrl+2 agora mostra Amanhã; Reserva e Recorrentes passam "
+#~ "para Ctrl+3 e Ctrl+4. Os dados existentes são migrados na primeira "
+#~ "execução; versões anteriores do Rature não conseguem mais abri-los depois."
+
+#~ msgid ""
+#~ "Rature now runs on the GNOME 51 runtime. No new feature and no change to "
+#~ "the data format."
+#~ msgstr ""
+#~ "O Rature agora roda no runtime do GNOME 51. Nenhum recurso novo e nenhuma "
+#~ "mudança no formato dos dados."
+
+#~ msgid ""
+#~ "Tasks and reserve items can be marked as priority from their row menu. "
+#~ "The marker never changes the order or the numbers. Existing data is "
+#~ "migrated on first launch; earlier versions of Rature can no longer open "
+#~ "it afterwards."
+#~ msgstr ""
+#~ "Tarefas e itens da reserva podem ser marcados como prioritários pelo menu "
+#~ "da sua linha. A marcação nunca muda a ordem nem os números. Os dados "
+#~ "existentes são migrados na primeira execução; versões anteriores do "
+#~ "Rature não conseguem mais abri-los depois."
+
+#~ msgid ""
+#~ "A recurring task can apply every two weeks, starting this week or next "
+#~ "week. Existing data is migrated on first launch; earlier versions of "
+#~ "Rature can no longer open it afterwards."
+#~ msgstr ""
+#~ "Uma tarefa recorrente pode valer a cada duas semanas, a partir desta "
+#~ "semana ou da próxima. Os dados existentes são migrados na primeira "
+#~ "execução; versões anteriores do Rature não conseguem mais abri-los depois."
+
+#~ msgid ""
+#~ "A Day view task can be sent back to the reserve by dragging it onto the "
+#~ "Reserve entry of the sidebar. Reserve items can be reordered by drag-and-"
+#~ "drop."
+#~ msgstr ""
+#~ "Uma tarefa da visão Hoje pode ser devolvida à reserva arrastando-a para a "
+#~ "entrada Reserva da barra lateral. Os itens da reserva podem ser "
+#~ "reordenados arrastando e soltando."
+
+#~ msgid ""
+#~ "In the Day view, struck and recurring tasks line up with the other rows "
+#~ "again."
+#~ msgstr ""
+#~ "Na visão Hoje, as tarefas riscadas e recorrentes voltam a se alinhar com "
+#~ "as demais linhas."
+
+#~ msgid ""
+#~ "A Day view task can be sent back to the reserve with the arrow at the "
+#~ "start of its row. Sending a reserve item to the day no longer scrolls the "
+#~ "list back to the top."
+#~ msgstr ""
+#~ "Uma tarefa da visão Hoje pode ser devolvida à reserva com a seta no "
+#~ "início da sua linha. Enviar um item da reserva para hoje não rola mais a "
+#~ "lista de volta ao topo."
+
+#~ msgid ""
+#~ "Capture from a synced folder is removed: it did not fit daily use. Tasks "
+#~ "it already imported stay in the reserve. Also fixes the task menu in the "
+#~ "Day view, where Rename and Delete had stopped working."
+#~ msgstr ""
+#~ "A captura a partir de uma pasta sincronizada foi removida: ela não se "
+#~ "encaixava no uso diário. As tarefas já importadas continuam na reserva. "
+#~ "Também corrige o menu de tarefas da visão Hoje, onde Renomear e Excluir "
+#~ "tinham parado de funcionar."
+
+#~ msgid ""
+#~ "Capture tasks from a folder synced from your phone (a text file named "
+#~ "inbox-*.txt, one task per line): read at startup and whenever the window "
+#~ "regains focus, never continuously. Also fixes two issues in previously "
+#~ "released code: a recurring item's title or a banner could show raw markup "
+#~ "instead of plain text, and the data file, its archives and their "
+#~ "directory are now written readable to their owner only."
+#~ msgstr ""
+#~ "Captura de tarefas a partir de uma pasta sincronizada com seu celular (um "
+#~ "arquivo de texto chamado inbox-*.txt, uma tarefa por linha): lida na "
+#~ "inicialização e sempre que a janela recupera o foco, nunca continuamente. "
+#~ "Também corrige dois problemas em código já publicado: o título de uma "
+#~ "recorrente ou um aviso podia mostrar marcação bruta em vez de texto "
+#~ "simples, e o arquivo de dados, seus dias arquivados e a pasta deles agora "
+#~ "são gravados legíveis apenas pelo seu dono."
+
+#~ msgid ""
+#~ "Structured logging: startup, the data directory, a day rolling over, an "
+#~ "archive being written and a write failure now show up in the system "
+#~ "journal, with no task or reserve text logged at the default level."
+#~ msgstr ""
+#~ "Registro estruturado: a inicialização, a pasta de dados, a virada do dia, "
+#~ "a gravação de um dia arquivado e uma falha de gravação agora aparecem no "
+#~ "diário do sistema, sem registrar nenhum texto de tarefa ou da reserva no "
+#~ "nível padrão."
+
+#~ msgid ""
+#~ "Rature 1.0. The application installs and updates itself from the self-"
+#~ "hosted Flatpak repository, verified end to end on a clean machine. No "
+#~ "functional change since 0.10.1."
+#~ msgstr ""
+#~ "Rature 1.0. O aplicativo se instala e se atualiza a partir do repositório "
+#~ "Flatpak auto-hospedado, verificado de ponta a ponta em uma máquina limpa. "
+#~ "Nenhuma mudança funcional desde a 0.10.1."
+
+#~ msgid ""
+#~ "Rature is now installable from a self-hosted Flatpak repository, with "
+#~ "automatic updates, and as a standalone bundle attached to each release. "
+#~ "This release also fixes the interface staying in English on a translated "
+#~ "system when run as a Flatpak."
+#~ msgstr ""
+#~ "O Rature agora pode ser instalado a partir de um repositório Flatpak auto-"
+#~ "hospedado, com atualizações automáticas, e como pacote independente "
+#~ "anexado a cada versão. Esta versão também corrige a interface que ficava "
+#~ "em inglês em um sistema traduzido quando executada como Flatpak."
+
+#~ msgid ""
+#~ "The comfort features and the translation. You can undo the last deletion, "
+#~ "add a task already struck in one gesture, copy a day to the clipboard as "
+#~ "plain text, and reach every action with a keyboard shortcut listed in a "
+#~ "help window. The Archives window gains a search over task text, a read-"
+#~ "only Statistics window shows plain counts per archived day, and the "
+#~ "interface is fully translated to French."
+#~ msgstr ""
+#~ "Os recursos de conforto e a tradução. Você pode desfazer a última "
+#~ "exclusão, adicionar uma tarefa já riscada em um só gesto, copiar um dia "
+#~ "para a área de transferência como texto simples e chegar a cada ação por "
+#~ "um atalho de teclado listado em uma janela de ajuda. A janela Histórico "
+#~ "ganha uma busca no texto das tarefas, uma janela Estatísticas somente "
+#~ "leitura mostra contagens simples por dia arquivado, e a interface está "
+#~ "totalmente traduzida para o francês."
+
+#~ msgid ""
+#~ "The main window adapts to narrow widths: under 500 units, the sidebar "
+#~ "becomes its own page with a back button, and the Day view keeps its entry "
+#~ "bar and full task text. This completes the interface rebuild."
+#~ msgstr ""
+#~ "A janela principal se adapta a larguras estreitas: abaixo de 500 "
+#~ "unidades, a barra lateral vira uma página própria com um botão de voltar, "
+#~ "e a visão Hoje mantém sua barra de entrada e o texto completo das "
+#~ "tarefas. Isso conclui a reconstrução da interface."
+
+#~ msgid ""
+#~ "A read-only Archives window, opened from the main menu: a sidebar of "
+#~ "every archived date, most recent first, and the matching day on the "
+#~ "right, laid out like the Day view. An archive that fails to load shows a "
+#~ "neutral message instead of blocking the others."
+#~ msgstr ""
+#~ "Uma janela Histórico somente leitura, aberta pelo menu principal: uma "
+#~ "barra lateral com cada data arquivada, da mais recente para a mais "
+#~ "antiga, e o dia correspondente à direita, disposto como a visão Hoje. Um "
+#~ "dia arquivado que não carrega mostra uma mensagem neutra em vez de "
+#~ "bloquear os demais."
+
+#~ msgid ""
+#~ "The Recurring view: create, edit and delete task templates and pick the "
+#~ "weekdays they run on. A reserve row can now be dragged onto the Day entry "
+#~ "in the sidebar. Day and month names follow the system language. This "
+#~ "completes the interface rebuild."
+#~ msgstr ""
+#~ "A visão Recorrentes: criar, editar e excluir modelos de tarefas e "
+#~ "escolher os dias da semana em que valem. Uma linha da reserva agora pode "
+#~ "ser arrastada para a entrada Hoje da barra lateral. Os nomes de dias e "
+#~ "meses seguem o idioma do sistema. Isso conclui a reconstrução da "
+#~ "interface."
+
+#~ msgid ""
+#~ "The Reserve view: add entries, rename them in place, delete them, and "
+#~ "send one into the day. The Recurring view and the archive window are "
+#~ "still to come."
+#~ msgstr ""
+#~ "A visão Reserva: adicionar entradas, renomeá-las no próprio lugar, excluí-"
+#~ "las e enviar uma para hoje. A visão Recorrentes e a janela Histórico "
+#~ "ainda estão por vir."
+
+#~ msgid ""
+#~ "Day view tasks can be reordered by dragging a row within its own block. "
+#~ "The Reserve and Recurring views and the archive window are still to come."
+#~ msgstr ""
+#~ "As tarefas da visão Hoje podem ser reordenadas arrastando uma linha "
+#~ "dentro do seu próprio bloco. As visões Reserva e Recorrentes e a janela "
+#~ "Histórico ainda estão por vir."
+
+#~ msgid ""
+#~ "The Day view works: add, strike, unstrike, rename in place, delete and "
+#~ "freeze the list. Drag-and-drop reordering, the Reserve and Recurring "
+#~ "views, and the archive window are still to come."
+#~ msgstr ""
+#~ "A visão Hoje funciona: adicionar, riscar, desfazer o risco, renomear no "
+#~ "próprio lugar, excluir e congelar a lista. A reordenação arrastando e "
+#~ "soltando, as visões Reserva e Recorrentes e a janela Histórico ainda "
+#~ "estão por vir."
+
+#~ msgid ""
+#~ "The first visible feature: a main window with sidebar navigation between "
+#~ "the Day, Reserve and Recurring views (still placeholders), window size "
+#~ "persisted, an About dialog. Reading the daily list back is still not "
+#~ "possible."
+#~ msgstr ""
+#~ "O primeiro recurso visível: uma janela principal com navegação lateral "
+#~ "entre as visões Hoje, Reserva e Recorrentes (ainda provisórias), o "
+#~ "tamanho da janela preservado, uma caixa de diálogo Sobre. Ainda não é "
+#~ "possível ler de volta a lista do dia."
+
+#~ msgid ""
+#~ "Complete core business logic and the App coordination layer: the day list "
+#~ "and its operations, the reserve, recurring templates, the day rollover, "
+#~ "atomic JSON storage. Still no graphical interface."
+#~ msgstr ""
+#~ "Lógica de negócio completa e camada de coordenação App: a lista do dia e "
+#~ "suas operações, a reserva, os modelos recorrentes, a virada do dia, o "
+#~ "armazenamento JSON atômico. Ainda sem interface gráfica."
+
+#~ msgid "Project foundations. Not a functional release."
+#~ msgstr "Fundações do projeto. Não é uma versão funcional."
+
+#~ msgid "%A %-d %B"
+#~ msgstr "%A, %-d de %B"
+
+#~ msgid "%-d %B %Y"
+#~ msgstr "%-d de %B de %Y"
+
+#~ msgid "%b %-d"
+#~ msgstr "%-d de %b"
+
+#~ msgid "%b %-d, %Y"
+#~ msgstr "%-d de %b de %Y"

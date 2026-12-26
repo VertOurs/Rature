@@ -73,6 +73,49 @@
   </screenshots>
 
   <releases>
+    <release version="2.5.0" date="2026-12-26">
+      <description>
+        <p>
+          Rature 2.5.0. A detailed log, off by default, helps to trace a
+          problem: switch it on from the new Preferences window. It writes
+          one file per session on this device and never holds the text of
+          a task. No change to the data format.
+        </p>
+      </description>
+    </release>
+    <release version="2.4.2" date="2026-12-13">
+      <description>
+        <p>
+          Rature 2.4.2. Choosing Start Empty brings back what this device
+          last saved, instead of losing the changes it had not synced yet.
+          When the data file is missing or cannot be read for a moment,
+          Rature now waits up to 30 seconds for the sync tool before showing
+          an error, at startup too. No change to the data format.
+        </p>
+      </description>
+    </release>
+    <release version="2.4.1" date="2026-12-06">
+      <description>
+        <p>
+          Rature 2.4.1. In some synced folders, Rature 2.4.0 could not keep
+          the copy of the data file it makes before a data format update,
+          and stopped at an error message. It now opens there. No change to
+          the data format.
+        </p>
+      </description>
+    </release>
+    <release version="2.4.0" date="2026-12-06">
+      <description>
+        <p>
+          Rature 2.4. Several devices now merge their data, like KeePass: a
+          change made on another computer is merged task by task instead of
+          replacing the file, and shows within seconds while the window is
+          open. The data format moves to version 5: update every device on
+          the same day, because an older version refuses to write the new
+          file.
+        </p>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-11-17">
       <description>
         <p>

@@ -79,8 +79,8 @@ rollover.
 - **A weekly or monthly calendar.** Rejected: it is exactly the planning
   that §1 excludes, and it would impose dated tasks, hence delays, which
   §2.3 forbids commenting on but which a calendar shows by construction.
-  Noted as a v3 candidate in "Repoussé volontairement", to see whether
-  Tomorrow is enough.
+  Noted as a v3 candidate in the roadmap (internal, in French), to see
+  whether Tomorrow is enough.
 - **A setting for automatic carry-over** of unstruck tasks to the next
   day, instead of the return to the reserve. Rejected for now: the
   carry-over would be silent, and a task pushed back every evening
@@ -115,3 +115,14 @@ The automatic carry-over setting, rejected "for now" above, is abandoned:
 VertOurs's decision on 29 October 2026, without waiting for the planned
 two weeks of use. Moving to Tomorrow remains an explicit gesture, and an
 unstruck task still follows §2.5.
+
+## Addendum (2026-12-16)
+
+"Dated tasks in the reserve, which would move over at the day rollover",
+rejected above, are reopened by VertOurs's decision of 16 December 2026,
+in a limited form: a reserve item can carry the date it enters the day,
+and nothing else. The weekly or monthly calendar stays rejected: no view
+lists items by date, and nothing marks an item as late.
+[ADR 0012](0012-schedule-and-recurring-options.md) gives the rules. The
+Tomorrow view also lists the scheduled items of the next day, read-only,
+and lets a recurring item be skipped for that day.

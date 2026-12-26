@@ -1,15 +1,16 @@
 # ADR 0009: synchronisation through a chosen folder
 
 - **Date**: 2026-10-31
-- **Status**: accepted. The "no merge engine" decision and the
-  postponed deterministic day rollover are superseded by
-  [ADR 0010](0010-merge-across-devices.md), 2026-12-03
+- **Status**: accepted, partly superseded by
+  [ADR 0010](0010-merge-across-devices.md) on 2026-12-03: the "no merge
+  engine" decision and the postponed deterministic day rollover
 
 ## Context
 
-Chantier 10 makes the same data usable from several devices: two desktop
-machines first, the phone of chantier 11 as the reference case. Decisions
-already taken on 30 October 2026 (`docs/internal/ROADMAP.md`, chantier
+Milestone 10 of the roadmap (`docs/internal/ROADMAP.md`, internal, in
+French) makes the same data usable from several devices: two desktop
+machines first, the phone of milestone 11 as the reference case.
+Decisions already taken on 30 October 2026 (same document, milestone
 10):
 
 - no merge engine and no exclusive lock: a phone stays open all the time,
@@ -19,8 +20,8 @@ already taken on 30 October 2026 (`docs/internal/ROADMAP.md`, chantier
 - the phone is the reference case, not a late addition
 
 The scoping session held with VertOurs on 31 October 2026 settled the
-rest, recorded in French in the same document ("Cadrage du 31 octobre
-2026"). This ADR restates it and adds the result of the portal spike.
+rest, recorded in French in the same document. This ADR restates it and
+adds the result of the portal spike.
 
 The data stays what ADR 0003 describes: one `data.json`, one file per
 archived day in `archive/`, atomic writes. What changes is where that
@@ -32,7 +33,7 @@ folder lives and who else writes into it.
 
 Rature is designed for any tool that synchronises whole files, and is
 tested and documented with **Syncthing** only. Only Syncthing's conflict
-files are recognised. Its Android client is checked at chantier 11, not
+files are recognised. Its Android client is checked in milestone 11, not
 assumed from memory.
 
 ### The folder: chosen through the portal
@@ -243,14 +244,14 @@ Not covered by the spike, to check at implementation:
   portal mount. If it fails, an `os.open` with `O_CREAT | O_EXCL` keeps
   the same guarantee: an existing backup is never overwritten
 - a real Syncthing delivery into the folder: covered by the end
-  criterion of chantier 10, two machines for a week of real use
+  criterion of milestone 10, two machines for a week of real use
 
 ## Open risk
 
 The spike covers the desktop only. On Android, reaching a folder written
 by another application goes through the Storage Access Framework, with no
-known atomic replacement, or through access to all files. To validate at
-chantier 11, before any commitment on the phone. A half-written file is
+known atomic replacement, or through access to all files. To validate in
+milestone 11, before any commitment on the phone. A half-written file is
 already covered: it is unreadable, and falls into the blocking message.
 
 ## Alternatives rejected
@@ -319,9 +320,8 @@ change. That fallback would only have kept half of the guarantee: an
 existing backup is never overwritten, but an interrupted copy could leave a
 truncated backup, which would then never be replaced.
 
-Since 6 December 2026 that fallback exists all the same, for a storage
-that refuses hard links, with that cost: see the addendum of
-[ADR 0011](0011-android-companion.md).
+Superseded on 6 December 2026: a real synced folder refused the link. See
+the addendum of that date, below.
 
 ## Addendum (2026-11-01): the way out while running
 
@@ -370,3 +370,53 @@ synchronised folder with "All files access", which gives a real path, and
 the Storage Access Framework is rejected. The validation this ADR asked
 for is still to come: the atomic replacement on a real phone, with the
 first build of the companion.
+
+## Addendum (2026-12-06): a synced folder that refuses hard links
+
+`2.4.0` is the first version to change the data format since folders can be
+chosen, so its first launch is the first backup before migration made in a
+real synced folder. On the day of its release, on such a folder reached
+through the document portal, `os.link` raised `PermissionError` (`EPERM`),
+and the application stopped at "Rature could not use its data folder."
+Nothing was written: the backup comes before any migrated data.
+
+The check of 1 November 2026 ran on a throwaway folder, not on a synced
+one. The portal does implement the link (`xdp_fuse_link` in
+`document-portal-fuse.c` of xdg-desktop-portal, read on 6 December 2026):
+it hands it to the file system underneath, and answers `EPERM` itself in a
+few cases. Which of the two refused here is not known, and the code does
+not depend on it.
+
+### Decision
+
+Where `os.link` is refused for any reason other than an existing name, the
+copy is created exclusively (`open(path, "xb")`) and written through that
+one handle. Exclusive creation never replaces a name either, so the rule
+that matters holds: an existing backup, the true original, is never
+overwritten. The same goes for the two other copies made this way, the
+file set aside when joining a folder and the archives copied with it.
+
+The cost is the one the first addendum named. A write that does not end, a
+process killed above all, leaves a backup cut short, which the next launch
+takes for the original and does not replace. The data file is then still
+the intact original, in its old format, since nothing migrated is written
+before the backup is whole. But that next launch migrates it, and the
+first change rewrites it: from then on no whole copy of the old file is
+left. No task is lost, only the safety copy.
+
+What a failed write leaves is removed, as long as the name still leads to
+the file Rature created: a file the sync tool delivered under that name in
+the meantime is not Rature's to remove.
+
+Not tried yet on the folder that refused the link: the fallback is proven
+by tests, and on the shared storage of an Android emulator, which refuses
+hard links too. Exclusive creation goes through the portal the way the
+temporary file does, and that one was created.
+
+Where the link works, nothing changes: the fallback is not called.
+
+Rejected: taking the name with an empty file, then renaming the temporary
+file over it. Between the two calls, a file the sync tool delivers under
+that name would be replaced. Rejected too: an error code or a platform
+singled out for the fallback, since the code depends on the kernel and on
+the file system.

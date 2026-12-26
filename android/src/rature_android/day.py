@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
-"""The Day view, without its widgets (SPECIFICATION.md §3.18).
+"""The Day view, without its widgets (SPECIFICATION.md §3.19).
 
 What the view shows and what its gestures do, in plain Python: no Flet
 here (docs/adr/0011-android-companion.md).
@@ -64,7 +64,7 @@ class DayPresenter:
 
     @property
     def entry_hint(self) -> str:
-        """What the empty entry says (§3.18).
+        """What the empty entry says (§3.19).
 
         The companion has no lock button: on a list frozen on the desktop,
         the entry itself says so.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
-"""The Flet view: widgets only (SPECIFICATION.md §3.18).
+"""The Flet view: widgets only (SPECIFICATION.md §3.19).
 
 The one module that imports Flet. What it shows comes from the
 presentation modules, and every gesture goes back through them
@@ -130,7 +130,7 @@ class CompanionView:
         self._companion.set_access(granted=granted)
 
     def show(self) -> None:
-        """Redraw the screen the companion is on (§3.18)."""
+        """Redraw the screen the companion is on (§3.19)."""
         screen = self._companion.screen
         if screen is Screen.VIEWS:
             self._fill_views()
@@ -449,7 +449,7 @@ class CompanionView:
     async def _on_browse(self) -> None:
         # The system's picker does not always give a real path: what it
         # gives goes to the field, where the user can correct it, and the
-        # field says so when it is not a folder (§3.18).
+        # field says so when it is not a folder (§3.19).
         picked = await self._picker.get_directory_path()
         if picked:
             self._path.value = picked

@@ -11,12 +11,20 @@ Run from the repository root, only when adding a tag to TAGS:
 
     python3 tests/data/formats/generate.py
 
+This rewrites every sample, and their ids are random. To add one tag
+and leave the others as they are, run the scenario on that tag's tree
+and copy <out> to <tag>/:
+
+    git archive <tag> src/rature/core | tar -x -C <tree>
+    python3 -I tests/data/formats/generate.py --scenario <tree> <out>
+
 Not collected by pytest. Uses git and the tag's pure-Python core only;
 no gi, no network.
 """
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -24,8 +32,9 @@ import tempfile
 from pathlib import Path
 
 # One tag per release a user may still have data from, covering every
-# file version: 1 (1.0.0, 1.5.0), 2 (1.6.0), 3 (1.7.1), 4 (1.8.0, 2.1.1).
-TAGS = ("v1.0.0", "v1.5.0", "v1.6.0", "v1.7.1", "v1.8.0", "v2.1.1")
+# file version: 1 (1.0.0, 1.5.0), 2 (1.6.0), 3 (1.7.1), 4 (1.8.0, 2.1.1),
+# 5 (2.4.0).
+TAGS = ("v1.0.0", "v1.5.0", "v1.6.0", "v1.7.1", "v1.8.0", "v2.1.1", "v2.4.0")
 
 HERE = Path(__file__).resolve().parent
 
@@ -82,7 +91,12 @@ def _scenario(tree: Path, out: Path) -> None:
 
 def main() -> None:
     if len(sys.argv) == 4 and sys.argv[1] == "--scenario":
-        _scenario(Path(sys.argv[2]), Path(sys.argv[3]))
+        # Since v2.4.0 the core also keeps a private copy under
+        # XDG_STATE_HOME: a scratch folder, or the run would replace the
+        # developer's own.
+        with tempfile.TemporaryDirectory() as state:
+            os.environ["XDG_STATE_HOME"] = state
+            _scenario(Path(sys.argv[2]), Path(sys.argv[3]))
         return
     repo = HERE.parents[2]
     for tag in TAGS:

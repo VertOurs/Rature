@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 VertOurs
-"""The messages of SPECIFICATION.md §3.6 while running, on the main window."""
+"""The messages of SPECIFICATION.md §3.6 while running, on the main window.
+
+A file that is missing or does not load gets 30 seconds first (docs/adr/0010,
+"Automatic re-read"): the tests move the clock and play the timer's tick.
+"""
 
 import json
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -27,10 +32,12 @@ from rature.ui.window import RatureWindow
 
 
 class _Running:
-    def __init__(self, window: RatureWindow, app: App) -> None:
+    def __init__(self, window: RatureWindow, app: App, now: list[datetime]) -> None:
         self.window = window
         self.app = app
+        self.now = now
         self.quits = 0
+        self.toasts: list[str] = []
         self.path: Path = app.data_dir / "data.json"
 
     @property
@@ -39,6 +46,17 @@ class _Running:
 
     def gesture(self, text: str = "never written") -> None:
         type_into(self.window.day_view.entry, text)
+
+    def tick(self, *, after: int) -> None:
+        """The re-read timer fires, ``after`` seconds later by the clock."""
+        self.now[0] += timedelta(seconds=after)
+        self.window._on_reread_tick()
+        process_events()
+
+    def gesture_past_the_wait(self) -> None:
+        """A gesture the file does not let through, then its 30 seconds."""
+        self.gesture()
+        self.tick(after=30)
 
     def shown(self) -> list[str]:
         rows = list_helpers.rows(self.window.day_view.active_list)
@@ -53,17 +71,23 @@ def running(
     application: RatureApplication,
     window: RatureWindow,
     app: App,
+    now: list[datetime],
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[_Running]:
     FakeAlertDialog._real_class = Gtk.AlertDialog
     FakeAlertDialog.shown = []
     monkeypatch.setattr(Gtk, "AlertDialog", FakeAlertDialog)
-    state = _Running(window, app)
+    state = _Running(window, app, now)
 
     def count() -> None:
         state.quits += 1
 
     monkeypatch.setattr(application, "quit", count)
+    monkeypatch.setattr(
+        window.toast_overlay,
+        "add_toast",
+        lambda toast: state.toasts.append(toast.get_title()),
+    )
     state.gesture("buy bread")
     yield state
     application._failing_window = None
@@ -94,7 +118,7 @@ def test_a_future_version_alerts_on_the_window_then_quits(running: _Running) -> 
 def test_an_unreadable_file_offers_this_devices_data(running: _Running) -> None:
     running.path.write_text("half delivered")
 
-    running.gesture()
+    running.gesture_past_the_wait()
 
     assert running.dialog.get_message() == "The data file cannot be read."
     assert running.dialog.parent is running.window
@@ -121,7 +145,7 @@ def test_an_unreadable_file_offers_this_devices_data(running: _Running) -> None:
 def test_a_missing_file_offers_this_devices_data(running: _Running) -> None:
     running.path.unlink()
 
-    running.gesture()
+    running.gesture_past_the_wait()
 
     assert running.dialog.get_message() == "The data file is missing."
     assert str(running.app.data_dir) in running.dialog.get_detail()
@@ -136,7 +160,7 @@ def test_a_missing_file_offers_this_devices_data(running: _Running) -> None:
 
 def test_cancelling_the_confirmation_returns_to_the_message(running: _Running) -> None:
     running.path.unlink()
-    running.gesture()
+    running.gesture_past_the_wait()
     running.dialog.press("Save This Device's Data")
 
     running.dialog.press("Cancel")
@@ -147,7 +171,7 @@ def test_cancelling_the_confirmation_returns_to_the_message(running: _Running) -
 
 def test_quitting_the_message_writes_nothing(running: _Running) -> None:
     running.path.unlink()
-    running.gesture()
+    running.gesture_past_the_wait()
 
     running.dialog.press("Quit")
 
@@ -155,18 +179,66 @@ def test_quitting_the_message_writes_nothing(running: _Running) -> None:
     assert not running.path.exists()
 
 
+def test_a_gesture_on_a_file_still_arriving_shows_a_toast_not_the_message(
+    running: _Running,
+) -> None:
+    content = running.path.read_bytes()
+    running.path.unlink()
+
+    running.gesture("too early")
+    running.tick(after=29)
+
+    assert FakeAlertDialog.shown == []
+    assert running.toasts == ["The data file is not ready yet. Try again in a moment."]
+    assert running.window.day_view.entry.get_text() == "too early"
+    assert running.shown() == ["buy bread"]
+    assert not running.path.exists()
+    assert not running.window.day_view.banner.get_revealed()
+
+    running.path.write_bytes(content)
+    running.gesture("too early")
+
+    assert running.shown() == ["buy bread", "too early"]
+    assert running.window.day_view.entry.get_text() == ""
+    assert FakeAlertDialog.shown == []
+
+
+def test_a_rename_on_a_file_still_arriving_leaves_the_row_as_it_was(
+    running: _Running,
+) -> None:
+    row = running.first_row()
+    row.rename_button.emit("clicked")
+    process_events()
+    running.path.unlink()
+
+    type_into(row.rename_entry, "renamed")
+
+    assert FakeAlertDialog.shown == []
+    assert len(running.toasts) == 1
+    assert running.shown() == ["buy bread"]
+
+
 def test_escape_on_the_message_tries_again_rather_than_quits(
     running: _Running,
 ) -> None:
     running.path.unlink()
-    running.gesture()
+    running.gesture_past_the_wait()
     first = running.dialog
 
     first.dismiss()
 
+    # Try Again waits for the file once more: no message for 30 seconds.
     assert running.quits == 0
+    assert running.dialog is first
+    assert not running.window.get_application().read_failure_shown
+    running.tick(after=29)
+    assert running.dialog is first
+
+    running.tick(after=1)
+
     assert running.dialog is not first
     assert running.dialog.get_message() == "The data file is missing."
+    assert not running.path.exists()
 
 
 def test_try_again_shows_a_delivered_file_without_replaying_the_gesture(
@@ -174,7 +246,7 @@ def test_try_again_shows_a_delivered_file_without_replaying_the_gesture(
 ) -> None:
     content = running.path.read_bytes()
     running.path.write_text("half delivered")
-    running.gesture()
+    running.gesture_past_the_wait()
     running.path.write_bytes(content)
     App.open(running.app.data_dir, clock=running.app.clock).add("delivered")
 
@@ -193,13 +265,15 @@ def test_a_refused_set_aside_alerts_then_returns_to_the_message(
 ) -> None:
     running.path.write_text("half delivered")
     monkeypatch.setattr(storage, "set_aside", _refuse)
-    running.gesture()
+    running.gesture_past_the_wait()
     running.dialog.press("Set Aside and Save This Device's Data")
     running.dialog.press("Save This Device's Data")
 
     assert running.dialog.get_message() == "Rature could not use its data folder."
     assert list(running.dialog.get_buttons()) == ["Close"]
     running.dialog.press("Close")
+    # Close tries again, with the 30 seconds of Try Again.
+    running.tick(after=30)
 
     assert running.dialog.get_message() == "The data file cannot be read."
     assert running.quits == 0
@@ -210,7 +284,7 @@ def test_a_failed_write_shows_the_banner_and_the_next_gesture_asks_nothing(
     running: _Running, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     running.path.unlink()
-    running.gesture()
+    running.gesture_past_the_wait()
     running.dialog.press("Save This Device's Data")
     with monkeypatch.context() as patch:
         patch.setattr(storage, "save", _refuse)
@@ -236,6 +310,8 @@ def test_an_open_rename_does_not_open_a_second_message(running: _Running) -> Non
     row.rename_button.emit("clicked")
     process_events()
     running.path.unlink()
+    running.app.poll()
+    running.now[0] += timedelta(seconds=30)
 
     type_into(row.rename_entry, "renamed")
     assert len(FakeAlertDialog.shown) == 1
@@ -253,6 +329,8 @@ def test_a_rename_never_written_leaves_the_row_once_recovered(
     row.rename_button.emit("clicked")
     process_events()
     running.path.unlink()
+    running.app.poll()
+    running.now[0] += timedelta(seconds=30)
     type_into(row.rename_entry, "renamed")
     running.path.write_bytes(content)
 

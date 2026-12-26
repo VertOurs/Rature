@@ -6,6 +6,141 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **17 décembre 2026 : programmer un item de réserve, récurrentes
+  mensuelles, saut et pause (U1 à U4), en attente de relecture.** Session
+  autonome cadrée par VertOurs le 16 décembre 2026. Branche
+  `feat/schedule-and-pause`, PR brouillon #266. **Format de données
+  version 6** (ADR 0012) : `scheduled` sur un item de réserve ;
+  `month_day`, `skipped` et `paused` sur une récurrente ; migration 5 → 6
+  testée sur le jeu `tests/data/formats/`. Fusion : les nouveaux champs
+  suivent l'item entier (ADR 0010), et une règle nouvelle entre listes,
+  la tâche née d'un item programmé cède à une version plus récente de son
+  item (ADR 0012, décision B3 de la PR). Interface : menu `Schedule…`,
+  `Change date…`, `Remove date` et date sur la ligne de réserve ;
+  formulaire des récurrentes à deux cadences avec l'interrupteur
+  `Paused` ; bouton `Skip Tomorrow` / `Restore` dans Demain.
+  Spécification : §2.4, §2.5, §2.7, §2.9, §3.3, §3.4, §3.8, §3.16.
+  **Ne pas tester sur les vraies données** : les autres PC (`2.5.0` ou
+  avant) et le compagnon Android (core au format 5) ne lisent pas le format
+  6.
+  Version : des `feat` et un changement de format, donc une mineure
+  (`2.6.0`), à publier le même jour sur tous les PC et avec un APK du
+  compagnon reconstruit sur le nouveau core.
+  **Reste à la charge de VertOurs** : les décisions à valider (B1 à B11, C1
+  à C4, D1 à D3, E1, E2, F1 à F3) et la checklist à l'écran, toutes deux
+  dans la PR #266 ; la relecture du catalogue français (quinze chaînes
+  traduites par machine, comme dans les cinq autres langues).
+  Le 26 décembre 2026, `main` (#265 et `2.5.0`) est fusionnée dans la
+  branche, et les nouveaux gestes passent par le journal détaillé sous leur
+  nom. Le journal de la session autonome est retiré : ses décisions sont
+  dans la PR #266 et l'ADR 0012, ses idées dans la ROADMAP.
+- **16 décembre 2026 : journal détaillé par session (U5).** Session autonome
+  cadrée par VertOurs le même jour (cinq améliorations issues de l'usage, U1 à
+  U5). U5 a sa propre branche, `feat/detailed-session-log`, PR #265 : fenêtre
+  Preferences (`Ctrl+,`) avec l'interrupteur `Detailed Log` (clé GSettings
+  `detailed-log`, désactivée par défaut) et `Open Log Folder` ; variable
+  `RATURE_DETAILED_LOG` pour un démarrage qui échoue ; un fichier par session
+  dans `$XDG_STATE_HOME/rature/logs/`, dix gardés, 5 Mo chacun ; jamais de
+  texte de tâche. Journal désactivé ou non, les lignes qui rapportent une
+  erreur système donnent sa cause (`errno`). Spécification : §3.18. Aucun
+  changement de format : peut sortir seule.
+  Testée depuis les sources et validée par VertOurs le 26 décembre 2026.
+  Acceptés nommément : l'interrupteur affiche « désactivé » quand la
+  variable tient le journal ouvert, un fichier plein passe la main à un
+  nouveau, et la relecture automatique écrit une ligne toutes les 5
+  secondes (une session ouverte vingt jours occupe les dix fichiers).
+  À revoir à l'usage si le fichier est trop bavard : regrouper les
+  relectures sans changement.
+  **Reste à la charge de VertOurs** : dans le Flatpak publié, contrôler
+  le chemin réel du dossier du portail dans la ligne `data folder`.
+  Version : `2.5.0`, préparée le 26 décembre 2026.
+  U1 à U4 (format 6) sont sur `feat/schedule-and-pause`, PR #266.
+- **11 décembre 2026 : revue de code en neuf axes, synthèse et plan du
+  modèle KeePass.** Rapports des axes 0 à 8 dans `docs/internal/`
+  (`REVUE-AXE-0.md`, `REVUE-CODE-01-SYNCHRO.md` à
+  `REVUE-CODE-08-ACCESSIBILITE.md`), synthèse dans
+  `REVUE-CODE-SYNTHESE.md`, fiche `CADRAGE-MODELE-KEEPASS.md` (brouillon,
+  à valider). Revérifié sur `42778aa` : C6/SY2 corrigés par #259, C5/SY4
+  par #260 (fusionnée, `9010397`) ; tiennent trois bloquants, SY3 (horloge
+  en avance), UI2 (« Choose a Folder… » pendant l'exécution) et SE3 (tags
+  non protégés, conditionnel), et un résidu neuf (copie privée de plus de
+  30 jours écrasée par « Start Empty »). 35 chantiers et une liste de
+  détails pour la ROADMAP ; ordre : données, refactorisations de
+  l'axe 6, chemin A. Décisions de VertOurs du
+  11 décembre 2026 : chemin A (API pCloud, copie locale qui fait foi,
+  téléphone d'abord), refactorisations avant, UI2 copie les données,
+  archives sur pCloud en deuxième étape, jeton dans le dossier d'état,
+  essai manuel de l'API avant tout code. §2.9 levé le même jour.
+  Version : `2.4.2` (#259, #260) publiée le 14 décembre 2026 ; cette
+  revue ne change pas l'application, aucun incrément. Relevés du Dell,
+  règle de tags et relecteur sur `release` : faits.
+  **Reste à la charge de VertOurs** : essai de l'API pCloud ; valider la
+  fiche ; checklist de la section 12 de la synthèse, dont les
+  vérifications à l'écran de #259 et #260.
+- **11 décembre 2026 : deux correctifs de protection des données**,
+  issus de la revue de code du même jour (constats SY2 et C6, SY4 et C5 ;
+  rapports sur les branches `review/01-synchro` et `ccr-4722c313-vvypqp`).
+  Une branche et une pull request par correctif, parties de `main` :
+  - `fix/keep-private-copy-on-start-empty` (bloquant), fusionnée le
+    11 décembre 2026 (PR #259, squash `482a41d`) : « Start Empty »
+    écrivait un jour vide et remplaçait la copie privée de l'appareil par
+    ce jour vide, avant qu'aucun fichier ait pu la reprendre.
+    `App.start_empty` fusionne désormais la copie privée dans le jour
+    qu'il écrit, selon les règles de la copie au démarrage (même dossier,
+    30 jours au plus). Texte de confirmation corrigé (une chaîne
+    nouvelle, six catalogues). « Save This Device's Data » n'avait rien à
+    corriger : un test le dit. ADR 0010 amendé, §2.9, §3.6 et §3.8 à jour
+  - `fix/wait-for-missing-file`, remise à jour sur `main` puis fusionnée
+    le 11 décembre 2026 (PR #260, squash `9010397`) : seule la relecture
+    automatique attendait 30 secondes un fichier absent ou illisible. La
+    même attente, avec la même constante, vaut maintenant au démarrage
+    (`Opening`, relecture chaque seconde sur une minuterie GLib), avant
+    un geste (toast, geste non écrit), au retour du focus et sur « Try
+    Again ». Décision de VertOurs du 11 décembre 2026. ADR 0010 amendé
+    (« The same 30 seconds for every read »), §3.1, §3.6 et §3.8 à jour
+
+  Version : deux `fix`, donc un correctif, `2.4.2`, publiée le
+  14 décembre 2026.
+  **Reprise de `main` dans la PR #260** : conflits de texte réglés dans
+  `CHANGELOG.md` et `docs/ARCHITECTURE.md` (les deux côtés gardés), et le
+  test `test_start_empty_brings_back_what_this_device_last_saved` de
+  `tests/ui/test_startup_dialogs.py` lance désormais l'application par
+  `startup.launch()` : « Start Empty » n'apparaît qu'après les 30
+  secondes.
+  **Vérifié en session** : `ruff`, `mypy`, `pytest --cov` hors `tests/ui`
+  (100 %), catalogues (`msgfmt`), et `tests/ui` sur GTK 4.14 et
+  libadwaita 1.5, à défaut du SDK GNOME : le job `ui` de la CI reste
+  juge.
+  **Reste à la charge de VertOurs**, à l'écran :
+  - correctif 1 : fermer Rature avec des tâches, retirer `data.json`,
+    relancer, « Start Empty » : les tâches reviennent. Lire la
+    confirmation (deux paragraphes) en anglais et en français
+  - correctif 2 : lancer sans `data.json` : rien pendant 30 secondes,
+    puis le message ; remettre le fichier avant : la fenêtre s'ouvre.
+    Fenêtre ouverte, retirer le fichier puis ajouter une tâche : toast,
+    texte gardé dans le champ ; « Try Again » ferme le message pour 30
+    secondes. Dire si 30 secondes sans rien à l'écran au démarrage sont
+    acceptables (limite connue, notée dans l'ADR 0010)
+  - les traductions des deux chaînes nouvelles (français à relire, les
+    cinq autres langues écrites par l'agent)
+  - l'essai sur deux appareils avec Filen, toujours pas déroulé
+- **6 décembre 2026 : la `2.4.0` ne s'ouvre pas sur un dossier
+  synchronisé qui refuse les liens physiques.** Constat de VertOurs le
+  jour de la sortie, sur un PC : au premier lancement, la sauvegarde
+  avant migration (§2.7.10) échoue sur `os.link` (`PermissionError`,
+  `EPERM`, à travers le portail) et Rature s'arrête sur « Rature could
+  not use its data folder. ». Aucune donnée touchée. Contournement :
+  copier soi-même `data.json` en `data.json.v4.bak`, l'application saute
+  alors cette étape. Correctif fusionné le même jour (PR #251, squash
+  `cfb9cfb`) : là où le lien est refusé, la copie est créée par création
+  exclusive (ADR 0009, addendum du 6 décembre 2026). L'essai du
+  1er novembre 2026 avait porté sur un dossier jetable, pas sur un
+  dossier synchronisé. Version : correctif, `2.4.1`, préparée le même
+  jour.
+  **Reste à la charge de VertOurs** : essai du correctif sur le dossier
+  synchronisé réel, sans le contournement. Le repli est prouvé par des
+  tests et sur le stockage partagé d'un émulateur Android, pas encore sur
+  ce dossier-là.
 - **4 décembre 2026 : compagnon Android, chantier 11 ouvert.** Cadrage
   validé par VertOurs le même jour (`docs/internal/CADRAGE-ANDROID.md`),
   travail en session autonome selon `docs/internal/MODE-AUTONOME.md`, sur
@@ -15,10 +150,10 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   du test sur le téléphone sont dans
   `docs/internal/JOURNAL-AUTONOME.md`, sur cette branche. A1 faite :
   ADR 0011 (`docs/adr/0011-android-companion.md`), `SPECIFICATION.md`
-  §2.10 et §3.18, roadmap redécoupée. A2 faite : `core` portable, sans
+  §2.10 et §3.19, roadmap redécoupée. A2 faite : `core` portable, sans
   changement visible sur le bureau (motifs de date à parties nommées au
   lieu de `%-d`, dossier d'état en paramètre de `App.open`,
-  `tests/test_core_is_portable.py`). A3 faite : dossier `android/`,
+  `tests/core/test_core_is_portable.py`). A3 faite : dossier `android/`,
   première tranche de la vue Jour avec Flet (lire, ajouter, rayer), sur
   le `core` du bureau que `android/stage.py` copie au moment de la
   construction ; ses contrôles se lancent depuis `android/`
@@ -76,8 +211,10 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   même jour, limite des archives écrites sur les deux appareils avant
   leur synchronisation acceptée pour `2.4.0`. Fiche de cadrage mise d'accord
   (R3, A3, D6), correctif des archives suivi dans l'issue #242, prévu en
-  `2.4.1`. Reste le test sur deux PC avec Filen, checklist dans la
-  description de la pull request #240. Le journal de la session autonome
+  `2.4.1`. Le test sur deux PC avec Filen (checklist dans la description
+  de la pull request #240) n'a pas été déroulé avant la sortie : `2.4.0`
+  est préparée le 6 décembre 2026 sur décision de VertOurs, des
+  correctifs suivront si elle montre un défaut. Le journal de la session autonome
   est retiré de la branche : ses décisions sont dans l'ADR 0010 et la
   fiche de cadrage, ses idées dans la ROADMAP.
 - **4 décembre 2026 : script d'installation de Filen**, outil d'appoint
@@ -88,7 +225,7 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   Test manuel validé par VertOurs le 4 décembre 2026, sur un PC sous
   Fedora et un PC sous NixOS. Les onze décisions prises par la session
   sont décrites dans la pull request #244 ; son journal est retiré.
-  Version : mineure, celle qui suit `2.4.0`.
+  Version : embarqué dans `2.4.0`, la première sortie après sa fusion.
   Test NixOS 26.11 (4 décembre) : Filen plantait au démarrage,
   construit par nixpkgs avec Electron 45 alors qu'il vise Electron 43
   (`app.isUnityRunning()` retiré en Electron 44). `filen.nix` le
@@ -109,7 +246,8 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
   vide). Découpage de l'implémentation consigné dans `ROADMAP.md` le
   1er novembre 2026, limite du geste perdu après un échec d'écriture
   ajoutée à §2.9. Essai de `os.link` sur le portail réussi le même jour,
-  sans repli. A1 (#218), A2 (#219), A3 (#221), A4 (#222), A5a (#223), A5b (#224), A6 (#225), A7 (#226), B1 (#227), B2 (#228) et B3 faites.
+  sans repli (démenti le 6 décembre 2026 sur un dossier synchronisé
+  réel, voir plus haut). A1 (#218), A2 (#219), A3 (#221), A4 (#222), A5a (#223), A5b (#224), A6 (#225), A7 (#226), B1 (#227), B2 (#228) et B3 faites.
   Pendant l'exécution, la sortie du message écrit les données de l'appareil,
   jamais une journée vide (addendum à l'ADR 0009). B1 : clé `data-folder`
   réglable seulement par `gsettings` tant que B3 n'existe pas ; erreur de
@@ -245,7 +383,7 @@ environ un an, jusqu'à la sortie de la stable suivante.
 |---|---|---|
 | Runtime | `org.gnome.Platform//51` | Stable courante. SDK 51 : Python 3.14.7, Meson 1.12.0, GTK 4.24.0, libadwaita 1.10.0, PyGObject 3.58.0. Image CI `gnome-51` épinglée par digest |
 | Python cible | 3.13 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 est en 3.13.15 (Fedora 44 et Arch en 3.14). `requires-python` et ruff `py313`. Le job `test` de la CI tourne en matrice sur 3.13 (plancher) et 3.14 (runtime) : ruff `py313` bloque la syntaxe 3.14, pas une API de la bibliothèque standard apparue en 3.14. Le check exigé par le ruleset reste `test`, un job de synthèse qui ne passe que si les deux versions passent ; lint et meson restent en 3.14. Une cible `py314` ferait réécrire à `ruff format` des `except (A, B):` en syntaxe 3.14 seule (PEP 758) |
-| Version du projet | `2.3.0` | Mineure : copies de conflit de pCloud reconnues (#233), sans changement de format (toujours la version 4). Publiée le 17 novembre 2026 |
+| Version du projet | `2.5.0` | Journal détaillé par session et fenêtre Preferences (#265). Format de données version 5, inchangé. Préparée le 26 décembre 2026 |
 | Meson minimal | 1.9 | Besoin du projet, jamais au-dessus de la plus ancienne distribution visée : Mageia 10 en 1.10.1, Fedora 44 (et la machine) en 1.11.2, Arch en 1.12.1, SDK 51 en 1.12.0. Aucune fonction postérieure à 1.9 utilisée |
 
 `0.10.0` (3 septembre 2026) publie les sept fonctionnalités du chantier 4
@@ -326,6 +464,46 @@ pCloud. Mineure : un `feat` depuis `2.2.0`, aucun changement de format.
 Note de version traduite par machine dans les six catalogues. Release PR
 #234 (squash `9c1c407`), tag `v2.3.0` annoté et signé, `release.yml` vert
 (run `44129043814`).
+
+`2.5.0` (26 décembre 2026) publie le journal détaillé par session et la
+fenêtre Preferences (PR #265, squash `9bea58f`). Mineure : un `feat`.
+Aucun changement de format. Note de version traduite par machine dans
+les six catalogues. Préparée en session cloud à la demande de VertOurs ;
+le tag est de sa main.
+
+`2.4.2` (14 décembre 2026) publie les deux correctifs issus de la revue
+de code du 11 décembre 2026, sur un fichier de données absent ou
+illisible : « Start Empty » fusionne la copie privée dans le jour qu'il
+écrit (PR #259), et toute lecture attend 30 secondes avant le message
+(PR #260). Correctifs seuls : incrément de patch, aucun changement de
+format. Note de version traduite par machine dans les six catalogues, à
+la main. Préparée en session cloud à la demande de VertOurs ; la fusion
+et le tag sont de sa main.
+
+`2.4.1` (6 décembre 2026) corrige la `2.4.0`, qui ne s'ouvrait pas sur
+un dossier synchronisé refusant les liens physiques (PR #251). Correctif
+seul : incrément de patch, aucun changement de format. Note de version
+traduite par machine dans les six catalogues, à la main. Préparée en
+session cloud à la demande de VertOurs, ligne de version de
+`pyproject.toml` comprise ; la fusion et le tag sont de sa main.
+
+`2.4.0` (6 décembre 2026) publie la fusion entre appareils façon KeePass
+(PR #240, ADR 0010), la relecture automatique toutes les 5 secondes, le
+correctif de l'issue #235 (PR #239) et le script d'appoint pour Filen
+(PR #244). Mineure : des `feat` depuis `2.3.0` ; le format de données
+passe à la version 5, changement que les versions antérieures ne lisent
+pas et qui sort en mineure comme de `1.6.0` à `1.8.0` (CHANGELOG,
+CONTRIBUTING « Versioning »). Sortie décidée par VertOurs le 6 décembre
+2026 pour mettre les PC au format 5 avant le test du compagnon Android,
+sans attendre le test sur deux PC avec Filen. Note de version traduite
+par machine dans les six catalogues, à la main : le gettext de la
+session n'extrait pas les notes de version du metainfo ; relue par un
+relecteur indépendant. Préparée en session cloud. Le garde-fou de ces
+sessions réserve à VertOurs la ligne de version de `pyproject.toml`, la
+fusion et le tag : il les a confiés à la session, par une demande
+expresse du 6 décembre 2026, pour cette sortie seulement. La session a
+fait la ligne de version et la fusion (#250, squash `93744a1`) ; le tag
+`v2.4.0` a été posé par VertOurs.
 
 `1.9.0` (25 octobre 2026) publie les noms accessibles (PR #170) et la
 fenêtre Statistiques rafraîchie au passage du jour (PR #171). Mineure,

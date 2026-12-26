@@ -4,12 +4,122 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html),
-with one exception: major versions close the project's milestones rather
+with one exception: major versions close the project's milestones (the
+numbered stages of its roadmap, an internal document in French) rather
 than follow every breaking change. A data format change that older
 versions cannot read therefore shipped as a minor release (`1.6.0` to
 `1.8.0`). See "Versioning" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## [Unreleased]
+
+A reserve item can be scheduled for a date, and a recurring task can run
+once a month, skip tomorrow or be paused. The data format moves to
+version 6: update every device on the same day.
+
+### Added
+
+- A reserve item can be scheduled: "Schedule…" in its row menu opens a
+  calendar, and the date shows on the row. On that date the item enters
+  the day by itself, after the recurring tasks, as if it had been drawn by
+  hand. Unfinished, it returns to the reserve without a date. "Change
+  date…" and "Remove date" are in the same menu, and the Tomorrow view
+  lists the items the next day will bring in.
+- A recurring task can run once a month, on a day from 1 to 31. In a
+  shorter month it runs on the last day.
+- "Skip Tomorrow", on each recurring task listed in the Tomorrow view,
+  keeps it out of the next day and of that day only. The row stays in
+  place, dimmed, with "Restore".
+- A recurring task can be paused from its form. It is then neither
+  injected nor listed in Tomorrow, its row is dimmed, and it keeps its
+  days and its cadence for when it resumes.
+- An Android companion, in `android/` (ADR 0011): the Day and Reserve
+  views on a phone, on the same code as the desktop. It asks for "All
+  files access", opens the folder you choose, the one your sync tool
+  keeps up to date, and reads it again every 5 seconds while it is on
+  screen. In the day: add, strike and undo the strike, mark as priority,
+  send back to the reserve, delete and undo the deletion. In the reserve:
+  add, send to the day, mark as priority. It never starts an empty day by
+  itself: the data is born on the desktop. Not distributed yet.
+
+### Changed
+
+- The data format moves to version 6 (ADR 0012): a reserve item can carry
+  a date, and a recurring task a day of the month, the days it skips and
+  whether it is paused. Opening a version 5 file migrates it, after the
+  usual backup. A version 5 build refuses to write a version 6 file:
+  update every device on the same day.
+- The merge across devices follows the new fields, removals included: a
+  date removed, a skip restored or a pause ended on one device wins over
+  an older copy that still carries it (ADR 0012). A task made from a
+  scheduled item gives way to a later change of that item made on another
+  device.
+- The date patterns of the translation catalogues name their parts in
+  braces (`{weekday} {day} {month}`) instead of carrying `strftime` codes:
+  the code for a day without its leading zero is an extension outside
+  the C and POSIX standards. The dates on screen are the same in every
+  language. This prepares the Android companion, which runs the same code
+  (ADR 0011).
+
+## [2.5.0] - 2026-12-26
+
+A detailed log, off by default, to trace a problem after the fact,
+switched on from a new Preferences window. No change to the data format.
+
+### Added
+
+- A detailed log, for troubleshooting: switched on from the new
+  Preferences window (`Ctrl+,`) or with `RATURE_DETAILED_LOG=1` when
+  Rature does not start, it writes one file per session with every read
+  and write of the data, every merge, every change by its identifier and
+  every error with its system cause. It never holds the text of a task.
+  The ten latest files are kept, 5 MB each at most, and "Open Log Folder"
+  shows them. Off by default.
+
+### Changed
+
+- A log line about a folder or a file Rature cannot use now gives the
+  system cause, such as `EACCES (13): Permission denied`, whether the
+  detailed log is on or not.
+
+## [2.4.2] - 2026-12-13
+
+Two fixes for a data file that is missing or cannot be read: "Start
+Empty" no longer loses what this computer had not synced yet, and a
+short absence no longer brings the error message at once. No change to
+the data format.
+
+### Fixed
+
+- "Start Empty" no longer discards what this computer had not synced yet.
+  When the data file was missing or unreadable at startup, choosing "Start
+  Empty" wrote an empty day and replaced the computer's private copy with
+  it, so its latest changes were lost for good. The private copy is now
+  merged into the day "Start Empty" writes, and the confirmation says so.
+- A data file that is missing or cannot be read for a moment no longer
+  brings the error message at once. Only the automatic re-read waited 30
+  seconds for the sync tool to finish; Rature now waits the same 30 seconds
+  at startup, before a change, when its window regains focus and on "Try
+  Again". A change made meanwhile is not saved, and a short notice says
+  that the data file is not ready yet.
+
+## [2.4.1] - 2026-12-06
+
+Rature 2.4.0 could not start in a synced folder that refuses hard links.
+No change to the data format.
+
+### Fixed
+
+- Rature 2.4.0 could not open a version 4 data file in a synced folder
+  that refuses hard links, and stopped at "Rature could not use its data
+  folder.": the backup before migration needed one. Where the link is
+  refused, the backup is now created without it. An existing backup is
+  still never replaced.
+
+## [2.4.0] - 2026-12-06
+
+Rature now merges the data of several devices instead of replacing one
+file with another, and reads it again every 5 seconds. The data format
+moves to version 5: update every device on the same day.
 
 ### Added
 
@@ -25,14 +135,6 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   every 5 seconds: a change made on another computer shows within seconds
   of its arrival. A data file the sync tool is still writing gets 30
   seconds before the error message.
-- An Android companion, in `android/` (ADR 0011): the Day and Reserve
-  views on a phone, on the same code as the desktop. It asks for "All
-  files access", opens the folder you choose, the one your sync tool
-  keeps up to date, and reads it again every 5 seconds while it is on
-  screen. In the day: add, strike and undo the strike, mark as priority,
-  send back to the reserve, delete and undo the deletion. In the reserve:
-  add, send to the day, mark as priority. It never starts an empty day by
-  itself: the data is born on the desktop. Not distributed yet.
 - An optional helper for folders synced with Filen, outside the
   application (`contrib/filen/`): `setup-filen.sh` installs the Filen
   desktop client if it is missing, checked against the sha512 of its
@@ -57,12 +159,6 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   change to a recurring task that another device's rollover drew again is
   now applied, instead of being refused with "This task changed on another
   device."
-- The date patterns of the translation catalogues name their parts in
-  braces (`{weekday} {day} {month}`) instead of carrying `strftime` codes:
-  the code for a day without its leading zero is an extension outside
-  the C and POSIX standards. The dates on screen are the same in every
-  language. This prepares the Android companion, which runs the same code
-  (ADR 0011).
 
 ### Fixed
 
@@ -72,11 +168,6 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
   renames the previous folder's `data.json`: Rature now keeps a dated copy
   beside it. The rename reached every other device syncing that folder,
   which then lost its data file (#235).
-- The backup before migration no longer needs a hard link, which some
-  storages do not make: Android's shared storage, where a data file of
-  an older format gave "Rature could not use its data folder.", and
-  presumably a FAT key on the desktop (not tried). An existing backup is
-  still never replaced.
 
 ## [2.3.0] - 2026-11-17
 
@@ -91,7 +182,7 @@ pCloud joins Syncthing as a tested sync tool. No change to the data format.
 
 ## [2.2.0] - 2026-11-13
 
-Closes chantier 10 (sync between devices). Several computers can now share
+Closes milestone 10 (sync between devices). Several computers can now share
 the same data through a tool that copies whole files, such as Syncthing:
 Rature reads the data again before every change, never writes an empty day
 or renames a file on its own, and reports the conflict copies a sync tool
@@ -162,7 +253,7 @@ keeps. No change to the data format.
 
 ## [2.1.1] - 2026-10-30
 
-Closes chantier 9 (cleanup and hardening). One fix you can see, two new
+Closes milestone 9 (cleanup and hardening). One fix you can see, two new
 screenshots, and under the hood strict typing on the business logic and
 UI tests on real widgets. No change to the data format.
 
@@ -184,7 +275,7 @@ UI tests on real widgets. No change to the data format.
 
 ## [2.1.0] - 2026-10-30
 
-First release of chantier 9 (cleanup and hardening): your data is kept
+First release of milestone 9 (cleanup and hardening): your data is kept
 before a format migration, and an unusable data folder is reported
 instead of failing silently. No change to the data format.
 
@@ -208,8 +299,8 @@ instead of failing silently. No change to the data format.
 
 ## [2.0.0] - 2026-10-29
 
-Version 2: chantier 8 closes with five more interface languages, after
-chantiers 6 (observability and native packaging) and 7 (capture and
+Version 2: milestone 8 closes with five more interface languages, after
+milestones 6 (observability and native packaging) and 7 (capture and
 reserve). No change to the data format.
 
 ### Added
@@ -237,7 +328,7 @@ reserve). No change to the data format.
 
 ## [1.9.0] - 2026-10-25
 
-Accessibility and a live Statistics window, chantier 8.2 and 8.3. No
+Accessibility and a live Statistics window, milestones 8.2 and 8.3. No
 change to the data format.
 
 ### Added
@@ -255,8 +346,8 @@ change to the data format.
 
 ## [1.8.0] - 2026-10-25
 
-The Tomorrow view, chantier 7.3. The data file moves to format version
-4. Chantier 7 is closed: chantier 8 remains before `2.0.0`
+The Tomorrow view, milestone 7.3. The data file moves to format version
+4. Milestone 7 is closed: milestone 8 remains before `2.0.0`
 (`docs/internal/ROADMAP.md`).
 
 ### Added
@@ -292,8 +383,8 @@ Runtime update only: no new feature and no change to the data format.
 
 ## [1.7.0] - 2026-10-12
 
-Priority, the last step of chantier 7.2. The data file moves to format
-version 3. Chantier 7 is not closed: 7.3 remains
+Priority, the last step of milestone 7.2. The data file moves to format
+version 3. Milestone 7 is not closed: 7.3 remains
 (`docs/internal/ROADMAP.md`).
 
 ### Added
@@ -316,8 +407,8 @@ version 3. Chantier 7 is not closed: 7.3 remains
 ## [1.6.0] - 2026-10-12
 
 Recurring tasks every two weeks, decided outside the planned steps of
-chantier 7. The data file moves to format version 2: the first real
-migration, applied on open. Chantier 7 is not closed: priority and its
+milestone 7. The data file moves to format version 2: the first real
+migration, applied on open. Milestone 7 is not closed: priority and its
 data migration, then 7.3, remain (`docs/internal/ROADMAP.md`).
 
 ### Added
@@ -338,7 +429,7 @@ data migration, then 7.3, remain (`docs/internal/ROADMAP.md`).
 
 ## [1.5.0] - 2026-10-05
 
-Two more steps of chantier 7.2, both by drag-and-drop. Chantier 7 is not
+Two more steps of milestone 7.2, both by drag-and-drop. Milestone 7 is not
 closed: priority and its data migration, then 7.3, remain
 (`docs/internal/ROADMAP.md`). No change to the data format.
 
@@ -364,8 +455,8 @@ Fixes the row alignment broken by the send-back arrow in `1.4.0`.
 
 ## [1.4.0] - 2026-10-05
 
-First step of chantier 7.2: a Day view task can be sent back to the
-reserve. Chantier 7 is not closed: the rest of 7.2 and 7.3 have not
+First step of milestone 7.2: a Day view task can be sent back to the
+reserve. Milestone 7 is not closed: the rest of 7.2 and 7.3 have not
 started (`docs/internal/ROADMAP.md`).
 
 ### Added
@@ -385,8 +476,8 @@ started (`docs/internal/ROADMAP.md`).
 
 ## [1.3.0] - 2026-09-28
 
-Withdraws chantier 7.1 (capture from a synced folder), shipped in
-`1.2.0`, and fixes the task menu regression it caused. Chantier 7 is not
+Withdraws milestone 7.1 (capture from a synced folder), shipped in
+`1.2.0`, and fixes the task menu regression it caused. Milestone 7 is not
 closed: 7.2 and 7.3 have not started (`docs/internal/ROADMAP.md`).
 
 ### Removed
@@ -408,11 +499,11 @@ closed: 7.2 and 7.3 have not started (`docs/internal/ROADMAP.md`).
 
 ## [1.2.0] - 2026-09-24
 
-Chantier 7.1 (capture depuis une boîte de dépôt) ships for the first
+Milestone 7.1 (capture from a synced folder) ships for the first
 time. Its own code went through a targeted bug/security review before
 this release (`docs/adr/0007-text-inbox.md`'s addendum), and
 two of its findings turned out to affect code already published in
-`1.1.0` as well, fixed here too. Chantier 7 is not closed: 7.2 and 7.3
+`1.1.0` as well, fixed here too. Milestone 7 is not closed: 7.2 and 7.3
 have not started (`docs/internal/ROADMAP.md`).
 
 ### Added
@@ -515,7 +606,7 @@ closes version 1 (ROADMAP.md).
   list, and "No matching days." shows when nothing matches.
 - Copy a day as plain text (SPECIFICATION.md §3.12): a Copy as text button
   in the Day view and the Archives window header puts the shown day on the
-  clipboard — the long-form date, then one `[x]`/`[ ]` line per task in the
+  clipboard: the long-form date, then one `[x]`/`[ ]` line per task in the
   on-screen order. Deleted tasks never appear. No file, no dialog, no
   confirmation.
 - Keyboard shortcuts and a help window (SPECIFICATION.md §3.11):
@@ -555,7 +646,7 @@ closes version 1 (ROADMAP.md).
   stay reachable in that layout, already true by construction. The
   Reserve-to-Day sidebar drag is unavailable while collapsed, since the
   sidebar entry it targets is off screen; the Reserve view's send
-  button already covers that case. Completes chantier 3.
+  button already covers that case. Completes milestone 3.
 
 ### Fixed
 
@@ -593,7 +684,7 @@ closes version 1 (ROADMAP.md).
   not the object, so a rollover between opening and Save cannot misdirect
   the write. Weekday names, in the subtitle and on the toggles, are
   derived from the locale with `strftime`, not catalogue strings.
-  Completes chantier 3.
+  Completes milestone 3.
 - Drag a reserve row onto the Day entry in the sidebar to draw it into
   the day. The drop goes through the same `RatureWindow.send_to_day` as
   the row's send button, never a second path. The action is `COPY`: the
@@ -621,7 +712,7 @@ closes version 1 (ROADMAP.md).
   through `RatureWindow.send_to_day`, the one method the sidebar drop
   target will share in step 7. The send button is insensitive while the day
   list is frozen. The `created` date is never shown. Empty-reserve status
-  page. Completes chantier 3 step 6.
+  page. Completes milestone 3 step 6.
 
 ## [0.5.0] - 2026-08-31
 
@@ -632,7 +723,7 @@ closes version 1 (ROADMAP.md).
   A drop onto the other block is refused with no "drop here" cue, since
   `Session.view()` always lifts struck tasks above active ones and the move
   would not show. Reordering stays available while the list is frozen
-  (SPECIFICATION.md §2.1 point 3). Completes chantier 3 step 5.
+  (SPECIFICATION.md §2.1 point 3). Completes milestone 3 step 5.
 
 ## [0.4.0] - 2026-08-31
 
@@ -650,7 +741,7 @@ closes version 1 (ROADMAP.md).
   focus, scrolls to it), and freezing the list. Business errors the
   interface should have made impossible (a locked list, an unknown task)
   are logged to stderr and never shown. Drag-and-drop reordering is
-  chantier 3 step 5, still to come.
+  milestone 3 step 5, still to come.
 
 ## [0.3.0] - 2026-08-31
 
@@ -713,7 +804,11 @@ closes version 1 (ROADMAP.md).
   supply the reference date or timestamp explicitly. `core/` never reads
   the system clock.
 
-[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/VertOurs/Rature/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/VertOurs/Rature/releases/tag/v2.5.0
+[2.4.2]: https://github.com/VertOurs/Rature/releases/tag/v2.4.2
+[2.4.1]: https://github.com/VertOurs/Rature/releases/tag/v2.4.1
+[2.4.0]: https://github.com/VertOurs/Rature/releases/tag/v2.4.0
 [2.3.0]: https://github.com/VertOurs/Rature/releases/tag/v2.3.0
 [2.2.0]: https://github.com/VertOurs/Rature/releases/tag/v2.2.0
 [2.1.1]: https://github.com/VertOurs/Rature/releases/tag/v2.1.1

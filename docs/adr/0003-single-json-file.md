@@ -47,3 +47,12 @@ archives included, so this single call also covers an installation
 predating this fix without touching each existing file one by one. A
 failure of this chmod is logged but never blocking: the restriction is a
 privacy improvement, not a startup requirement.
+
+## Addendum (2026-12-06): synchronisation
+
+Synchronisation across machines, out of scope when this ADR was written,
+became necessary in milestone 10 of the roadmap (internal, in French). It
+did not bring a database. [ADR 0009](0009-sync-through-a-chosen-folder.md)
+keeps the file described here and changes only where its folder lives
+and who else writes into it; [ADR 0010](0010-merge-across-devices.md)
+merges two versions of that file, item by item. This decision stands.

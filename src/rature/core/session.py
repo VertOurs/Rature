@@ -26,7 +26,14 @@ from rature.core.models import (
     trace_order,
     utc,
 )
-from rature.core.recurrence import Cadence, due_on, start_monday
+from rature.core.recurrence import (
+    Cadence,
+    announced_for,
+    due_on,
+    follows_cadence,
+    held_back_on,
+    start_monday,
+)
 
 
 class LockedError(Exception):
@@ -84,6 +91,16 @@ def _derived_id(day: date, kind: str, source_id: str) -> str:
     rolling over through different intermediate dates agree on both.
     """
     return str(uuid5(_ROLLOVER_NAMESPACE, f"{day.isoformat()}:{kind}:{source_id}"))
+
+
+def scheduled_task_id(day: date, item_id: str) -> str:
+    """The identifier of the task a scheduled reserve item becomes on ``day``.
+
+    docs/adr/0012: derived from the date of the day that opens and from
+    the item, so that two devices rolling over to that day make the same
+    task, and the merge can tell such a task from one drawn by hand.
+    """
+    return _derived_id(day, "scheduled", item_id)
 
 
 def _reserve_id_of(task: Task | PreparedTask | Deletion, ending: date) -> str | None:
@@ -269,7 +286,7 @@ class Session:
             raise ValueError(f"task {task.num} is already struck")
         task.done = True
         task.done_at = _stamp(now)
-        task.modified = utc(now)
+        self._date(task, now)
 
     def unstrike(self, task_id: str, *, now: datetime) -> None:
         task = self._task(task_id)
@@ -277,12 +294,12 @@ class Session:
             raise ValueError(f"task {task.num} is not struck")
         task.done = False
         task.done_at = None
-        task.modified = utc(now)
+        self._date(task, now)
 
     def rename(self, task_id: str, text: str, *, now: datetime) -> None:
         task = self._task(task_id)
         task.text = text
-        task.modified = utc(now)
+        self._date(task, now)
 
     def set_priority(self, task_id: str, *, priority: bool, now: datetime) -> None:
         """Mark or unmark a task. SPECIFICATION.md §2.5: a marker only.
@@ -292,7 +309,43 @@ class Session:
         """
         task = self._task(task_id)
         task.priority = priority
-        task.modified = utc(now)
+        self._date(task, now)
+
+    def _date(self, task: Task, now: datetime) -> None:
+        """Date a gesture on a day task: ``now``, with one exception.
+
+        A task the rollover made from a scheduled item gives way, at a
+        merge, to anything later about that item (docs/adr/0012). A gesture
+        on it must therefore never date it before what the reserve holds
+        about its item, the trace its own entry left there first of all,
+        whatever this device's clock says: the task would be taken out of
+        the day under the user's hands.
+        """
+        task.modified = self._after_its_item(utc(now), task.id, task.source)
+
+    def _made_from_scheduled(self, task_id: str, source: ReserveSource | None) -> bool:
+        return source is not None and task_id == scheduled_task_id(
+            self.day.date, source.id
+        )
+
+    def _after_its_item(
+        self, modified: datetime, task_id: str, source: ReserveSource | None
+    ) -> datetime:
+        """``modified``, later than the reserve's trace of a scheduled task's item.
+
+        For a task the rollover made from a scheduled item, touched or
+        brought back into the day by a gesture (see _date). Any other task
+        keeps ``modified``.
+        """
+        if source is None or not self._made_from_scheduled(task_id, source):
+            return modified
+        for trace in self.removed:
+            if trace.id == source.id and trace.list == TraceList.RESERVE:
+                modified = max(modified, trace.at + _ONE_MICROSECOND)
+        for item in self.reserve:
+            if item.id == source.id:
+                modified = max(modified, item.modified + _ONE_MICROSECOND)
+        return modified
 
     def delete(self, task_id: str, *, now: datetime) -> None:
         # The journal entry is the deletion's trace (docs/adr/0010):
@@ -341,7 +394,9 @@ class Session:
         if not entries:
             raise KeyError(task_id)
         entry = max(entries, key=deletion_order)
-        modified = self._back_in_the_day(task_id, now)
+        modified = self._after_its_item(
+            self._back_in_the_day(task_id, now), task_id, entry.source
+        )
         num = entry.num
         if any(t.num == num and t.id != task_id for t in self.day.tasks):
             num = self.day.counter
@@ -433,6 +488,7 @@ class Session:
         item = self._reserve_item(item_id)
         item.text = text
         item.modified = utc(now)
+        self._outlive_its_scheduled_task(item.id, item.modified)
 
     def set_reserve_priority(
         self, item_id: str, *, priority: bool, now: datetime
@@ -441,17 +497,105 @@ class Session:
         item = self._reserve_item(item_id)
         item.priority = priority
         item.modified = utc(now)
+        self._outlive_its_scheduled_task(item.id, item.modified)
+
+    def schedule_reserve(
+        self, item_id: str, day: date, *, today: date, now: datetime
+    ) -> None:
+        """Give a reserve item the date it enters the day, SPECIFICATION.md §2.5.
+
+        Always a later day than ``today``, the reference date: the item
+        enters at a rollover, and today's has happened. Never moves the
+        item: a date sorts nothing.
+        """
+        item = self._reserve_item(item_id)
+        if day <= today:
+            raise ValueError("a reserve item is scheduled for a later day")
+        item.scheduled = day
+        item.modified = utc(now)
+        self._outlive_its_scheduled_task(item.id, item.modified)
+
+    def unschedule_reserve(self, item_id: str, *, now: datetime) -> None:
+        """Take the date off a reserve item; it stays where it is (§2.5)."""
+        item = self._reserve_item(item_id)
+        if item.scheduled is None:
+            raise ValueError("the reserve item has no date")
+        item.scheduled = None
+        item.modified = utc(now)
+        self._outlive_its_scheduled_task(item.id, item.modified)
+
+    def scheduled_for_tomorrow(self, today: date) -> list[ReserveItem]:
+        """The items a rollover to the day after ``today`` would bring in.
+
+        What the Tomorrow view lists after the templates, read-only
+        (SPECIFICATION.md §2.5, §3.16), in reserve order. An earlier date
+        counts too: an item that reached this device through a merge,
+        after its rollover.
+        """
+        tomorrow = today + timedelta(days=1)
+        return [
+            item
+            for item in self.reserve
+            if item.scheduled is not None and item.scheduled <= tomorrow
+        ]
 
     def _take_from_reserve(self, item: ReserveItem, now: datetime) -> None:
         self.reserve.remove(item)
         _leave(self.removed, item.id, TraceList.RESERVE, now)
+        self._outlive_its_scheduled_task(item.id, utc(now))
 
-    def _put_in_reserve(self, item: ReserveItem, now: datetime) -> None:
+    def _put_in_reserve(
+        self, item: ReserveItem, now: datetime, *, after: datetime | None = None
+    ) -> None:
+        """Put ``item`` back in the reserve, dated by the return rule.
+
+        ``after`` is for the item of a task the rollover made from a
+        scheduled item: never dated before that task, whatever the clock
+        says (_after_its_scheduled_task).
+        """
         item.modified = _enter(self.removed, item.id, TraceList.RESERVE, now)
-        _keep_one(self.reserve, item)
+        if after is not None:
+            item.modified = max(item.modified, after)
+        kept = _keep_one(self.reserve, item)
+        self._outlive_its_scheduled_task(kept.id, kept.modified)
+
+    def _outlive_its_scheduled_task(self, item_id: str, at: datetime) -> None:
+        """Take out of the day the task the rollover made from this item.
+
+        docs/adr/0012, "A task gives way to its item": the merge removes
+        such a task, not struck, once the reserve holds anything later
+        about its item. A gesture on the item is something later, so the
+        task goes at once, as the merge would remove it; otherwise merging
+        a version with itself would change it. The two only meet after a
+        merge left the item both in the reserve and in the day. The trace
+        is dated by the task, not by the gesture: it removes this version
+        and the older ones, never a strike made elsewhere since.
+        """
+        task_id = scheduled_task_id(self.day.date, item_id)
+        for task in self.day.tasks:
+            if task.id == task_id and not task.done and task.modified < at:
+                self.day.tasks.remove(task)
+                _leave(self.day.removed, task_id, TraceList.DAY, task.modified)
+                return
 
     def delete_from_reserve(self, item_id: str, *, now: datetime) -> None:
-        self._take_from_reserve(self._reserve_item(item_id), now)
+        """Remove a reserve item for good.
+
+        Not through _take_from_reserve: after a merge left the item both
+        in the reserve and in the day, as the task the rollover made from
+        it, deleting the copy in the reserve must not take the task along
+        (docs/adr/0012). Nothing would be left of it, and nothing to undo.
+        The task stays, dated after the deletion.
+        """
+        item = self._reserve_item(item_id)
+        self.reserve.remove(item)
+        _leave(self.removed, item.id, TraceList.RESERVE, now)
+        task_id = scheduled_task_id(self.day.date, item.id)
+        for task in self.day.tasks:
+            if task.id == task_id and not task.done:
+                task.modified = self._after_its_item(
+                    task.modified, task.id, task.source
+                )
 
     def move_reserve_before(
         self, item_id: str, target_id: str | None, *, now: datetime
@@ -500,7 +644,9 @@ class Session:
             raise ValueError(f"task {task.num} cannot go back to the reserve")
         item = _returning_item(task, today)
         self._leave_day(task, now)
-        self._put_in_reserve(item, now)
+        self._put_in_reserve(
+            item, now, after=_after_its_scheduled_task(utc(now), task, self.day.date)
+        )
         return item
 
     def _leave_day(self, task: Task, now: datetime) -> None:
@@ -624,7 +770,7 @@ class Session:
             origin=prepared.origin,
             source=prepared.source,
             priority=prepared.priority,
-            modified=modified,
+            modified=self._after_its_item(modified, prepared.id, prepared.source),
         )
         self.day.counter += 1
         return _keep_one(self.day.tasks, task)
@@ -651,14 +797,23 @@ class Session:
         weekdays: list[int],
         *,
         cadence: Cadence = Cadence.WEEKLY,
+        month_day: int | None = None,
+        paused: bool = False,
         today: date | None = None,
         now: datetime,
     ) -> RecurringItem:
-        """Append a template. ``today`` is required for every other week."""
+        """Append a template. ``today`` is required for every other week.
+
+        Cadence.MONTHLY takes ``month_day`` and no weekday; every other
+        cadence takes ``weekdays`` (SPECIFICATION.md §2.5).
+        """
+        monthly = cadence is Cadence.MONTHLY
         item = RecurringItem(
             text=text,
-            weekdays=list(weekdays),
+            weekdays=[] if monthly else list(weekdays),
             every_other_week_from=start_monday(cadence, today),
+            month_day=_month_day_for(cadence, month_day),
+            paused=paused,
             modified=now,
         )
         self.recurring.append(item)
@@ -671,23 +826,61 @@ class Session:
         text: str | None = None,
         weekdays: list[int] | None = None,
         cadence: Cadence | None = None,
+        month_day: int | None = None,
+        paused: bool | None = None,
         today: date | None = None,
         now: datetime,
     ) -> RecurringItem:
-        """Replace the fields given; None keeps the current value."""
+        """Replace the fields given; None keeps the current value.
+
+        A cadence replaces the other kind: Cadence.MONTHLY drops the
+        weekdays, any other drops the day of the month. The skipped dates
+        stay, and the pause only changes when ``paused`` says so: resuming
+        moves neither the days nor the parity (SPECIFICATION.md §2.5).
+        """
         old = self._recurring_item(item_id)
         start = old.every_other_week_from
+        days = list(old.weekdays if weekdays is None else weekdays)
+        day_of_month = old.month_day if month_day is None else month_day
         if cadence is not None:
             start = start_monday(cadence, today, start)
+            day_of_month = _month_day_for(cadence, day_of_month)
+            if cadence is Cadence.MONTHLY:
+                days = []
         new = RecurringItem(
             id=old.id,
             text=old.text if text is None else text,
-            weekdays=list(old.weekdays if weekdays is None else weekdays),
+            weekdays=days,
             every_other_week_from=start,
+            month_day=day_of_month,
+            skipped=list(old.skipped),
+            paused=old.paused if paused is None else paused,
             modified=now,
         )
         self.recurring[self.recurring.index(old)] = new
         return new
+
+    def skip_recurring(
+        self, item_id: str, day: date, *, today: date, now: datetime
+    ) -> None:
+        """Keep a template from being injected on ``day``, and only then.
+
+        SPECIFICATION.md §2.5: a later day than ``today`` that the template
+        applies on, not skipped already. Nothing else of the template moves.
+        """
+        item = self._recurring_item(item_id)
+        if day <= today or not follows_cadence(item, day) or day in item.skipped:
+            raise ValueError("the template cannot skip that day")
+        item.skipped = sorted([*item.skipped, day])
+        item.modified = utc(now)
+
+    def restore_recurring(self, item_id: str, day: date, *, now: datetime) -> None:
+        """Undo skip_recurring for ``day`` (SPECIFICATION.md §2.5)."""
+        item = self._recurring_item(item_id)
+        if day not in item.skipped:
+            raise ValueError("the template does not skip that day")
+        item.skipped.remove(day)
+        item.modified = utc(now)
 
     def delete_recurring(self, item_id: str, *, now: datetime) -> None:
         self.recurring.remove(self._recurring_item(item_id))
@@ -724,11 +917,12 @@ class Session:
     def recurring_due_tomorrow(self, today: date) -> list[RecurringItem]:
         """The templates due the day after ``today``, in injection order.
 
-        What the Tomorrow view shows, read-only (SPECIFICATION.md §2.5,
-        §3.16). An indication only: after several days unopened, the
-        rollover injects the templates of the day that actually opens.
+        What the Tomorrow view shows (SPECIFICATION.md §2.5, §3.16): one
+        that skips that day is still listed, a paused one never is. An
+        indication only: after several days unopened, the rollover injects
+        the templates of the day that actually opens.
         """
-        return due_on(today + timedelta(days=1), self.recurring)
+        return announced_for(today + timedelta(days=1), self.recurring)
 
     def rollover_due(self, now: datetime) -> bool:
         return reference_date(now) > self.day.date
@@ -758,8 +952,17 @@ class Session:
             raise ValueError("the rollover only moves forward")
         self._trace_what_left_the_day(old)
         self._give_back_to_the_reserve(old, new_date)
-        self.day = Day(date=new_date, removed=self._tomorrow_traces_for(old))
+        self.day = Day(
+            date=new_date,
+            removed=self._tomorrow_traces_for(old) + self._held_back_traces(new_date),
+        )
+        for template in self.recurring:
+            # docs/adr/0012: the skips before the day that opens have no
+            # use left. Its own skip stays, for a device rolling over
+            # later; no modification time moves.
+            template.skipped = [day for day in template.skipped if day >= new_date]
         self.inject_recurring(new_date)
+        self._inject_scheduled(new_date)
         # Step 7: the prepared list enters the new day after the recurring
         # tasks, as if dictated first thing. Numbers are given here (§2.4).
         # A prepared task has no trace of Tomorrow, hence none of the day:
@@ -772,6 +975,53 @@ class Session:
         self.tomorrow = []
         return old
 
+    def _held_back_traces(self, new_date: date) -> list[Trace]:
+        """Traces of the tasks the paused or skipping templates do not make.
+
+        docs/adr/0012: a device that had not received the pause or the
+        skip injects that task from its older version of the template;
+        dated by this version, the trace removes it at the merge. A
+        template resumed or restored elsewhere, later, outlives it.
+        """
+        return [
+            Trace(
+                id=_derived_id(new_date, "recurring", template.id),
+                list=TraceList.DAY,
+                at=template.modified,
+            )
+            for template in held_back_on(new_date, self.recurring)
+        ]
+
+    def _inject_scheduled(self, new_date: date) -> None:
+        """Step 6 bis of the §2.5 rollover: the reserve items whose date came.
+
+        Each enters the day like a draw by hand, with an identifier and a
+        time that come from the data alone (docs/adr/0012): the same task
+        on every device that rolls over to ``new_date``. A date that
+        passed while Rature was closed is not lost.
+        """
+        due = [
+            item
+            for item in self.reserve
+            if item.scheduled is not None and item.scheduled <= new_date
+        ]
+        for item in due:
+            task_id = scheduled_task_id(new_date, item.id)
+            self.reserve.remove(item)
+            self._trace(item.id, TraceList.RESERVE, item.modified)
+            self.day.tasks.append(
+                Task(
+                    id=task_id,
+                    num=self.day.counter,
+                    text=item.text,
+                    origin=Origin.RESERVE,
+                    source=ReserveSource(id=item.id, created=item.created),
+                    priority=item.priority,
+                    modified=self._back_in_the_day(task_id, item.modified),
+                )
+            )
+            self.day.counter += 1
+
     def _trace_what_left_the_day(self, old: Day) -> None:
         """The derived reserve traces of docs/adr/0010 for the day ``old``.
 
@@ -783,6 +1033,12 @@ class Session:
         task is there, otherwise it was born in the day.
         """
         prepared = {task.id: task for task in self.tomorrow}
+        # docs/adr/0012: the traces of the templates held back that day
+        # name tasks of recurring origin, which become nothing here.
+        held_back = {
+            _derived_id(old.date, "recurring", template.id)
+            for template in self.recurring
+        }
         left: list[tuple[str | None, datetime]] = [
             (_reserve_id_of(task, old.date), task.modified)
             for task in old.tasks
@@ -800,6 +1056,7 @@ class Session:
                 trace.at,
             )
             for trace in old.removed
+            if trace.id not in held_back
         ]
         for item_id, at in left:
             if item_id is not None:
@@ -862,11 +1119,15 @@ class Session:
                         text=task.text,
                         created=task.source.created,
                         priority=task.priority,
-                        modified=_enter(
-                            self.removed,
-                            task.source.id,
-                            TraceList.RESERVE,
-                            task.modified,
+                        modified=_after_its_scheduled_task(
+                            _enter(
+                                self.removed,
+                                task.source.id,
+                                TraceList.RESERVE,
+                                task.modified,
+                            ),
+                            task,
+                            old.date,
                         ),
                     ),
                 )
@@ -900,6 +1161,28 @@ class Session:
                         ),
                     ),
                 )
+
+
+def _month_day_for(cadence: Cadence, month_day: int | None) -> int | None:
+    if cadence is not Cadence.MONTHLY:
+        return None
+    if month_day is None:
+        raise ValueError("a monthly template needs its day of the month")
+    return month_day
+
+
+def _after_its_scheduled_task(modified: datetime, task: Task, day: date) -> datetime:
+    """The time of an item a task gives back, never the task's own or less.
+
+    Only for a task the rollover of ``day`` made from a scheduled item
+    (docs/adr/0012): on a device that made its own from an older file,
+    that task gives way to an item strictly later than it. The trace of
+    the entry usually sees to it (_enter); an item scheduled long ago
+    leaves a trace old enough to be purged at the next write.
+    """
+    if task.source is None or task.id != scheduled_task_id(day, task.source.id):
+        return modified
+    return max(modified, task.modified + _ONE_MICROSECOND)
 
 
 def _keep_one[T: (Task, PreparedTask, ReserveItem)](items: list[T], item: T) -> T:

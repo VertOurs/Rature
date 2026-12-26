@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 VertOurs
 """The companion's state: the data it shows, or why it shows none.
 
-SPECIFICATION.md §2.10 and §3.18. No Flet here: the view reads this state
+SPECIFICATION.md §2.10 and §3.19. No Flet here: the view reads this state
 and calls these methods, as ``ui/`` does with ``core`` on the desktop
 (docs/adr/0002, docs/adr/0011-android-companion.md).
 
@@ -68,14 +68,14 @@ def device_clock() -> datetime:
 
 @dataclass(frozen=True)
 class Blocked:
-    """A message that takes the place of the views (§3.18, screen 3)."""
+    """A message that takes the place of the views (§3.19, screen 3)."""
 
     title: str
     detail: str
 
 
 class Screen(enum.Enum):
-    """What the companion shows, one screen at a time (§3.18)."""
+    """What the companion shows, one screen at a time (§3.19)."""
 
     PERMISSION = enum.auto()
     FOLDER = enum.auto()
@@ -108,7 +108,7 @@ class Companion:
         self._folder = settings.read_folder(private)
         # The folder screen was asked for, with a folder already chosen.
         self._choosing = False
-        # Why the folder screen refused the path of its field (§3.18).
+        # Why the folder screen refused the path of its field (§3.19).
         self.folder_error: str | None = None
         self._app: App | None = None
         self.blocked: Blocked | None = None
@@ -122,7 +122,7 @@ class Companion:
 
     @property
     def screen(self) -> Screen:
-        """The screen to show, in the order of priority of §3.18."""
+        """The screen to show, in the order of priority of §3.19."""
         if not self._access:
             return Screen.PERMISSION
         if self._folder is None or self._choosing:
@@ -155,12 +155,12 @@ class Companion:
         return self._app is not None and self._app.write_failed
 
     def take_notice(self) -> str | None:
-        """The brief message waiting to be shown, once (§3.18)."""
+        """The brief message waiting to be shown, once (§3.19)."""
         notice, self._notice = self._notice, None
         return notice
 
     def set_access(self, *, granted: bool) -> None:
-        """Take what Android says of "All files access" (§2.10, §3.18).
+        """Take what Android says of "All files access" (§2.10, §3.19).
 
         The view reads it at launch and at every return to the foreground.
         Without it the companion does nothing; once granted, the folder
@@ -175,11 +175,11 @@ class Companion:
             self.load()
 
     def choose_folder(self) -> None:
-        """Go to the folder screen, which carries the current path (§3.18)."""
+        """Go to the folder screen, which carries the current path (§3.19)."""
         self._choosing = True
 
     def picked(self, text: str) -> None:
-        """Take what the system's picker gave for the field (§3.18).
+        """Take what the system's picker gave for the field (§3.19).
 
         Android's picker does not always give a real path: on some phones
         it gives an identifier of its own. The field takes it all the
@@ -203,7 +203,7 @@ class Companion:
         kept even when its data does not open: the blocking message offers
         to try again, once the sync tool has brought the data.
 
-        What a failed write left in memory is never abandoned (§3.18): the
+        What a failed write left in memory is never abandoned (§3.19): the
         open folder stays, whatever the path says, until it is written.
         """
         path = text.strip()
@@ -336,7 +336,7 @@ class Companion:
         """Whether the data or the day moved since the views last drew them.
 
         A day that moves on while the companion is open says so, briefly
-        (§3.18): at 04:00, or with the file of a device that passed it.
+        (§3.19): at 04:00, or with the file of a device that passed it.
         """
         app = self.app
         today = app.session.day.date
