@@ -759,16 +759,30 @@ def test_an_add_that_meets_a_read_failure_asks_no_focus_of_the_removed_entry(
     view: CompanionView,
     page: _Page,
     companion: Companion,
-    folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
     focused: list[ft.TextField],
 ) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> bytes:
+        raise PermissionError("no access")
+
     companion.perform(lambda app: app.add("call the plumber"))
-    (folder / "data.json").write_text("{ half written")
+    monkeypatch.setattr(storage, "read_main", refuse)
     _submit(view, "buy bread")
 
-    assert _shown(page)[1] == "The data file cannot be read."
+    assert _shown(page)[1] == "Rature cannot reach its data folder."
     assert view._day_entry.value == "buy bread"
     assert focused == []
+
+
+def test_an_add_on_a_file_still_arriving_keeps_the_text_in_the_entry(
+    view: CompanionView, folder: Path, focused: list[ft.TextField]
+) -> None:
+    (folder / "data.json").write_text("{ half written")
+
+    _submit(view, "buy bread")
+
+    assert view._day_entry.value == "buy bread"
+    assert focused == [view._day_entry]
 
 
 def test_a_frozen_list_disables_the_entry_and_says_so(

@@ -26,6 +26,7 @@ from rature.core import storage
 from rature.core.app import (
     App,
     DataFileMissingError,
+    DataFileNotReadyError,
     DataFileUnreadableError,
     DataFolderUnreachableError,
     GestureRefusedError,
@@ -283,6 +284,10 @@ class Companion:
             )
         except _READ_FAILURES as error:
             self.blocked = self._read_failure(error)
+        except DataFileNotReadyError:
+            # Try Again gives the file 30 seconds more (§3.6): the views come
+            # back with what memory holds, and poll() blocks again after them.
+            self.blocked = None
         else:
             self.blocked = None
             self._changed_under_the_views()
@@ -366,6 +371,11 @@ class Companion:
             done = True
         except _READ_FAILURES as error:
             self.blocked = self._read_failure(error)
+        except DataFileNotReadyError:
+            # The file may still be arriving (docs/adr/0010, "Automatic
+            # re-read"): the gesture is not written, and the entry keeps
+            # its text.
+            self._notice = _("The data file is not ready yet. Try again in a moment.")
         except GestureRefusedError:
             self._notice = _("This task changed on another device.")
         except (LockedError, KeyError, ValueError):

@@ -500,14 +500,20 @@ def test_the_same_folder_behind_a_blocking_message_keeps_an_unwritten_change(
     assert _texts(companion) == ["call the plumber"]
 
 
-def test_the_same_folder_still_unreadable_blocks_again(
-    companion: Companion, folder: Path
+def test_the_same_folder_still_unreadable_blocks_again_after_30_seconds(
+    private: Path, folder: Path
 ) -> None:
+    clock = Clock()
+    companion = _started(private, folder, clock)
     (folder / "data.json").write_text("{ half written")
     companion.resume()
     companion.choose_folder()
 
     companion.use_folder(str(folder))
+
+    assert companion.screen is Screen.VIEWS, "Try Again waits for the file"
+    clock.wait(seconds=31)
+    companion.poll()
 
     assert companion.screen is Screen.BLOCKED
     assert companion.blocked is not None
@@ -808,12 +814,32 @@ def test_a_gesture_on_a_task_gone_elsewhere_leaves_a_brief_message(
     assert not companion.write_failed
 
 
-def test_a_file_that_stops_loading_blocks_until_try_again_reads_it(
+def test_a_gesture_on_a_file_that_may_still_be_arriving_is_said_not_written(
     companion: Companion, folder: Path
 ) -> None:
     companion.perform(lambda app: app.add("call the plumber"))
+    (folder / "data.json").write_text("{ half written")
+
+    assert not companion.perform(lambda app: app.add("buy bread"))
+
+    assert companion.screen is Screen.VIEWS
+    assert companion.take_notice() == (
+        "The data file is not ready yet. Try again in a moment."
+    )
+    assert _texts(companion) == ["call the plumber"]
+    assert (folder / "data.json").read_text() == "{ half written"
+
+
+def test_a_file_that_stops_loading_blocks_until_try_again_reads_it(
+    private: Path, folder: Path
+) -> None:
+    clock = Clock()
+    companion = _started(private, folder, clock)
+    companion.perform(lambda app: app.add("call the plumber"))
     written = (folder / "data.json").read_bytes()
     (folder / "data.json").write_text("{ half written")
+    companion.poll()
+    clock.wait(seconds=31)
 
     assert not companion.perform(lambda app: app.add("buy bread"))
 
@@ -824,6 +850,9 @@ def test_a_file_that_stops_loading_blocks_until_try_again_reads_it(
 
     companion.load()
 
+    assert companion.screen is Screen.VIEWS, "30 seconds more for the file"
+    clock.wait(seconds=31)
+    companion.poll()
     assert companion.blocked is not None, "still half written"
 
     (folder / "data.json").write_bytes(written)

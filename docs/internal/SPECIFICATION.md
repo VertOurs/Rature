@@ -1095,7 +1095,10 @@ l'application, jamais dans le dossier synchronisé.
 **Relecture.** Toutes les 5 secondes tant que l'application est au premier
 plan, et à chaque retour au premier plan. Rien en arrière-plan. Un fichier
 illisible ou disparu a les mêmes 30 secondes de patience que sur le bureau
-(§3.1) ; un geste et le retour au premier plan n'attendent pas.
+(§3.1, §3.6). Un geste fait pendant cette attente n'est ni écrit ni rejoué,
+et le compagnon le dit ; « Réessayer » relance les 30 secondes, comme sur
+le bureau. Deux lectures n'attendent pas : l'ouverture du dossier et le
+retour au premier plan.
 
 **Passage du jour.** Comme sur le bureau : en mémoire à 04:00 ou à la
 première relecture qui suit, écrit avec l'écriture suivante, le premier
@@ -2816,6 +2819,10 @@ icône ; la zone de saisie reste utilisable.
   disk.`, un bandeau affiché tant que la dernière écriture a échoué
 - geste refusé sur des données changées ailleurs (§2.9) : `This task
   changed on another device.`, un message bref
+- geste fait pendant qu'un fichier illisible ou disparu est attendu
+  (§3.6) : `The data file is not ready yet. Try again in a moment.`, un
+  message bref ; le geste n'est pas écrit, et le texte en cours de saisie
+  reste dans la zone
 - nouveau jour passé pendant que l'application est ouverte : `A new day
   has started.`, un message bref, là où le bureau a une bannière à fermer
 - autre dossier refusé tant qu'un changement n'est pas écrit (écran 2) :
