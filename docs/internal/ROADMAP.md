@@ -885,6 +885,13 @@ l'ouverture de session, posé par le script et par le module.
 - Suivre les fins de vie de runtime, une migration par an environ
 - Publier les correctifs avec un tag et une entrée de CHANGELOG
 - Traiter les issues, ou les fermer honnêtement si hors périmètre
+- Relevés sur les premières captures automatiques (26 décembre 2026) :
+  - [ ] Formulaire d'une récurrente dans une fenêtre de 360 de large : il
+    dépasse à droite, le bouton « Enregistrer » et les derniers jours sont
+    hors de vue
+  - [ ] Statistiques : les titres de colonnes ne sont pas alignés sur les
+    chiffres
+  - [ ] Idée : tirer les captures du README des captures automatiques
 
 ---
 

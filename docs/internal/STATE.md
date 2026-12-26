@@ -6,6 +6,13 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **26 décembre 2026 : captures automatiques des écrans**, demandées par
+  VertOurs. Le job `ui` de la CI photographie chaque écran
+  (`tests/ui/screenshots.py`) en anglais et en français, clair et sombre,
+  large et étroit, et joint une page unique, `contact-sheet.html`. Aucune
+  comparaison de pixels : VertOurs regarde la page. Les écrans propres à
+  la PR #266 (programmer, mensuelle, pause, saut) s'ajoutent sur sa
+  branche. Aucun changement de l'application, aucun incrément de version.
 - **16 décembre 2026 : journal détaillé par session (U5).** Session autonome
   cadrée par VertOurs le même jour (cinq améliorations issues de l'usage, U1 à
   U5). U5 a sa propre branche, `feat/detailed-session-log`, PR #265 : fenêtre
