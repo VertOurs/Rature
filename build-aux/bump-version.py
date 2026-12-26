@@ -5,11 +5,12 @@
 """Write a new version number in every file that carries it.
 
 The files are those test_versions.py holds in agreement: pyproject.toml,
-meson.build, src/rature/__init__.py, the metainfo, the AUR PKGBUILD and
-.SRCINFO, the COPR and Mageia specs. The metainfo gains a <release> for
-the new version, dated today and without a description: the release
-note, like the CHANGELOG entry, is written by hand. Nothing is written
-unless every file has the expected shape and the same current version.
+android/pyproject.toml, meson.build, src/rature/__init__.py, the
+metainfo, the AUR PKGBUILD and .SRCINFO, the COPR and Mageia specs. The
+metainfo gains a <release> for the new version, dated today and without a
+description: the release note, like the CHANGELOG entry, is written by
+hand. Nothing is written unless every file has the expected shape and the
+same current version.
 
 Usage: bump-version.py VERSION
 """
@@ -30,6 +31,7 @@ SRCINFO = "build-aux/aur/.SRCINFO"
 # and 3 what surrounds it on the line.
 VERSION_LINES = {
     "pyproject.toml": re.compile(r'(?m)^(version = ")([^"]+)(")$'),
+    "android/pyproject.toml": re.compile(r'(?m)^(version = ")([^"]+)(")$'),
     "meson.build": re.compile(r"(?m)^(  version: ')([^']+)(',)$"),
     "src/rature/__init__.py": re.compile(r'(?m)^(__version__ = ")([^"]+)(")$'),
     "build-aux/aur/PKGBUILD": re.compile(r"(?m)^(pkgver=)(\S+)()$"),
