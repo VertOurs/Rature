@@ -115,3 +115,14 @@ The automatic carry-over setting, rejected "for now" above, is abandoned:
 VertOurs's decision on 29 October 2026, without waiting for the planned
 two weeks of use. Moving to Tomorrow remains an explicit gesture, and an
 unstruck task still follows §2.5.
+
+## Addendum (2026-12-16)
+
+"Dated tasks in the reserve, which would move over at the day rollover",
+rejected above, are reopened by VertOurs's decision of 16 December 2026,
+in a limited form: a reserve item can carry the date it enters the day,
+and nothing else. The weekly or monthly calendar stays rejected: no view
+lists items by date, and nothing marks an item as late.
+[ADR 0012](0012-schedule-and-recurring-options.md) gives the rules. The
+Tomorrow view also lists the scheduled items of the next day, read-only,
+and lets a recurring item be skipped for that day.

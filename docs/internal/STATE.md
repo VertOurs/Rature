@@ -6,6 +6,34 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **17 décembre 2026 : programmer un item de réserve, récurrentes
+  mensuelles, saut et pause (U1 à U4), en attente de relecture.** Session
+  autonome cadrée par VertOurs le 16 décembre 2026. Branche
+  `feat/schedule-and-pause`, PR brouillon #266. **Format de données
+  version 6** (ADR 0012) : `scheduled` sur un item de réserve ;
+  `month_day`, `skipped` et `paused` sur une récurrente ; migration 5 → 6
+  testée sur le jeu `tests/data/formats/`. Fusion : les nouveaux champs
+  suivent l'item entier (ADR 0010), et une règle nouvelle entre listes,
+  la tâche née d'un item programmé cède à une version plus récente de son
+  item (ADR 0012, décision B3 de la PR). Interface : menu `Schedule…`,
+  `Change date…`, `Remove date` et date sur la ligne de réserve ;
+  formulaire des récurrentes à deux cadences avec l'interrupteur
+  `Paused` ; bouton `Skip Tomorrow` / `Restore` dans Demain.
+  Spécification : §2.4, §2.5, §2.7, §2.9, §3.3, §3.4, §3.8, §3.16.
+  **Ne pas tester sur les vraies données** : les autres PC (`2.5.0` ou
+  avant) et le compagnon Android (core au format 5) ne lisent pas le format
+  6.
+  Version : des `feat` et un changement de format, donc une mineure
+  (`2.6.0`), à publier le même jour sur tous les PC et avec un APK du
+  compagnon reconstruit sur le nouveau core.
+  **Reste à la charge de VertOurs** : les décisions à valider (B1 à B11, C1
+  à C4, D1 à D3, E1, E2, F1 à F3) et la checklist à l'écran, toutes deux
+  dans la PR #266 ; la relecture du catalogue français (quinze chaînes
+  traduites par machine, comme dans les cinq autres langues).
+  Le 26 décembre 2026, `main` (#265 et `2.5.0`) est fusionnée dans la
+  branche, et les nouveaux gestes passent par le journal détaillé sous leur
+  nom. Le journal de la session autonome est retiré : ses décisions sont
+  dans la PR #266 et l'ADR 0012, ses idées dans la ROADMAP.
 - **16 décembre 2026 : journal détaillé par session (U5).** Session autonome
   cadrée par VertOurs le même jour (cinq améliorations issues de l'usage, U1 à
   U5). U5 a sa propre branche, `feat/detailed-session-log`, PR #265 : fenêtre

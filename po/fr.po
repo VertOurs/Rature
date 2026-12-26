@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rature\n"
 "Report-Msgid-Bugs-To: https://github.com/VertOurs/Rature/issues\n"
-"POT-Creation-Date: 2026-12-26 20:00+0100\n"
+"POT-Creation-Date: 2026-12-26 19:13+0000\n"
 "PO-Revision-Date: 2026-09-02 23:40+0200\n"
 "Last-Translator: VertOurs <vertours.dev@gmail.com>\n"
 "Language-Team: French\n"
@@ -16,17 +16,17 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: data/io.github.vertours.Rature.desktop.in:2
+#: data/io.github.vertours.Rature.desktop.in:3
 #: data/io.github.vertours.Rature.metainfo.xml.in:9
 msgid "Rature"
 msgstr "Rature"
 
-#: data/io.github.vertours.Rature.desktop.in:3
+#: data/io.github.vertours.Rature.desktop.in:4
 #: data/io.github.vertours.Rature.metainfo.xml.in:10
 msgid "Your day, one line at a time"
 msgstr "Votre journée, une ligne à la fois"
 
-#: data/io.github.vertours.Rature.desktop.in:9
+#: data/io.github.vertours.Rature.desktop.in:10
 msgid "todo;list;tasks;daily;"
 msgstr "à faire;liste;tâches;quotidien;jour;todo;"
 
@@ -508,28 +508,28 @@ msgid "Send back to the reserve"
 msgstr "Renvoyer dans la réserve"
 
 #: data/ui/task_row.ui:63 data/ui/task_row.ui:65 data/ui/prepared_row.ui:47
-#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:46
-#: data/ui/reserve_row.ui:48
+#: data/ui/prepared_row.ui:49 data/ui/reserve_row.ui:65
+#: data/ui/reserve_row.ui:67
 msgid "Priority"
 msgstr "Prioritaire"
 
 #: data/ui/task_row.ui:75 data/ui/task_row.ui:77 data/ui/prepared_row.ui:59
-#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:58
-#: data/ui/reserve_row.ui:60 data/ui/recurring_row.ui:16
+#: data/ui/prepared_row.ui:61 data/ui/reserve_row.ui:77
+#: data/ui/reserve_row.ui:79 data/ui/recurring_row.ui:16
 #: data/ui/recurring_row.ui:18
 msgid "More options"
 msgstr "Plus d'options"
 
-#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:77
+#: data/ui/task_row.ui:94 data/ui/prepared_row.ui:78 data/ui/reserve_row.ui:96
 msgid "Rename"
 msgstr "Renommer"
 
-#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:94
+#: data/ui/task_row.ui:111 data/ui/reserve_row.ui:113
 msgid "Move to tomorrow"
 msgstr "Déplacer à demain"
 
 #: data/ui/task_row.ui:120 data/ui/prepared_row.ui:104
-#: data/ui/reserve_row.ui:103 data/ui/recurring_row.ui:44
+#: data/ui/reserve_row.ui:141 data/ui/recurring_row.ui:44
 msgid "Delete"
 msgstr "Supprimer"
 
@@ -562,9 +562,22 @@ msgstr "Ajouter une tâche pour demain…"
 msgid "Nothing is prepared."
 msgstr "Rien n'est préparé."
 
-#: data/ui/reserve_row.ui:32 data/ui/reserve_row.ui:34
+#: data/ui/schedule_dialog.ui:10 data/ui/schedule_dialog.ui:25
+msgid "Schedule"
+msgstr "Programmer"
+
+#: data/ui/schedule_dialog.ui:20 data/ui/recurring_form.ui:22
+#: src/rature/ui/application.py:393 src/rature/ui/data_folder.py:206
+msgid "Cancel"
+msgstr "Annuler"
+
+#: data/ui/reserve_row.ui:51 data/ui/reserve_row.ui:53
 msgid "Send to the day"
 msgstr "Envoyer au jour"
+
+#: data/ui/reserve_row.ui:132
+msgid "Remove date"
+msgstr "Retirer la date"
 
 #: data/ui/reserve_view.ui:15
 msgid "Add to the reserve…"
@@ -582,11 +595,6 @@ msgstr "Modifier"
 msgid "Recurring task"
 msgstr "Tâche récurrente"
 
-#: data/ui/recurring_form.ui:22 src/rature/ui/application.py:393
-#: src/rature/ui/data_folder.py:206
-msgid "Cancel"
-msgstr "Annuler"
-
 #: data/ui/recurring_form.ui:27
 msgid "Save"
 msgstr "Enregistrer"
@@ -595,21 +603,41 @@ msgstr "Enregistrer"
 msgid "Task text"
 msgstr "Texte de la tâche"
 
-#: data/ui/recurring_form.ui:51
+#: data/ui/recurring_form.ui:59
+msgid "Days of the week"
+msgstr "Jours de la semaine"
+
+#: data/ui/recurring_form.ui:65
+msgid "Every month"
+msgstr "Chaque mois"
+
+#: data/ui/recurring_form.ui:78
 msgid "Days"
 msgstr "Jours"
 
-#: data/ui/recurring_form.ui:71
+#: data/ui/recurring_form.ui:98
 msgid "Every two weeks"
 msgstr "Une semaine sur deux"
 
-#: data/ui/recurring_form.ui:82
+#: data/ui/recurring_form.ui:109
 msgid "This week"
 msgstr "Cette semaine"
 
-#: data/ui/recurring_form.ui:88
+#: data/ui/recurring_form.ui:115
 msgid "Next week"
 msgstr "La semaine prochaine"
+
+#: data/ui/recurring_form.ui:134
+msgid "Day of the month"
+msgstr "Jour du mois"
+
+#: data/ui/recurring_form.ui:163
+msgid "In a shorter month, the last day."
+msgstr "Dans un mois plus court, le dernier jour."
+
+#: data/ui/recurring_form.ui:181
+msgid "Paused"
+msgstr "En pause"
 
 #: data/ui/recurring_view.ui:15 data/ui/recurring_view.ui:17
 msgid "Add a recurring task"
@@ -734,7 +762,7 @@ msgstr "Ouvrir le dossier des journaux"
 #. month without a leading zero, %B the month; the names come out in
 #. your language. Reorder them and add words as your language needs.
 #. Do not translate the codes themselves.
-#: src/rature/core/dates.py:47
+#: src/rature/core/dates.py:48
 msgid "%A %-d %B"
 msgstr "%A %-d %B"
 
@@ -743,9 +771,25 @@ msgstr "%A %-d %B"
 #. month without a leading zero, %B the month, %Y the year. Reorder
 #. them and add words as your language needs. Do not translate the
 #. codes themselves.
-#: src/rature/core/dates.py:57
+#: src/rature/core/dates.py:58
 msgid "%-d %B %Y"
 msgstr "%-d %B %Y"
+
+#. Translators: a strftime format for a short date without its
+#. year, e.g. "Dec 23", next to a reserve item scheduled for that
+#. day. %b is the abbreviated month, %-d the day of the month
+#. without a leading zero. Reorder them and add words as your
+#. language needs. Do not translate the codes themselves.
+#: src/rature/core/dates.py:73
+msgid "%b %-d"
+msgstr "%-d %b"
+
+#. Translators: the same short date with its year, e.g. "Jan 5, 2028",
+#. for a reserve item scheduled in another year. %Y is the year. Do not
+#. translate the codes themselves.
+#: src/rature/core/dates.py:77
+msgid "%b %-d, %Y"
+msgstr "%-d %b %Y"
 
 #: src/rature/ui/application.py:188
 msgid "This file was saved by a newer version of Rature."
@@ -939,17 +983,36 @@ msgstr "Retirer la priorité"
 msgid "Mark as priority"
 msgstr "Marquer comme prioritaire"
 
-#: src/rature/ui/recurring_row.py:71
+#: src/rature/ui/recurring_row.py:70
+msgid "paused"
+msgstr "en pause"
+
+#. No ordinal ("the 5th"): its rules differ in every language,
+#. and gettext has none for them.
+#: src/rature/ui/recurring_row.py:78
+#, python-format
+msgid "Every month on day %d"
+msgstr "Chaque mois, le %d"
+
+#: src/rature/ui/recurring_row.py:85
 msgid "this week"
 msgstr "cette semaine"
 
-#: src/rature/ui/recurring_row.py:73
+#: src/rature/ui/recurring_row.py:87
 msgid "next week"
 msgstr "la semaine prochaine"
 
-#: src/rature/ui/recurring_row.py:74
+#: src/rature/ui/recurring_row.py:88
 msgid "every two weeks"
 msgstr "une semaine sur deux"
+
+#: src/rature/ui/reserve_row.py:94
+msgid "Change date…"
+msgstr "Changer la date…"
+
+#: src/rature/ui/reserve_row.py:94
+msgid "Schedule…"
+msgstr "Programmer…"
 
 #: src/rature/ui/task_row.py:70
 msgid "Undo the strike"
@@ -958,6 +1021,14 @@ msgstr "Annuler la rature"
 #: src/rature/ui/task_row.py:73
 msgid "Strike through"
 msgstr "Rayer"
+
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Restore"
+msgstr "Rétablir"
+
+#: src/rature/ui/tomorrow_recurring_row.py:55
+msgid "Skip Tomorrow"
+msgstr "Sauter demain"
 
 #: src/rature/ui/window.py:507
 msgid "The data file is not ready yet. Try again in a moment."
