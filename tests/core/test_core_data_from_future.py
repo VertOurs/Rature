@@ -203,7 +203,7 @@ def test_setting_the_file_aside_keeps_this_devices_data(
     with pytest.raises(DataFromFutureError):
         laptop.poll()
 
-    laptop.save_device_data()
+    laptop.save_device_data(from_future=True)
 
     written = load(data_dir=data_dir)
     assert written.day.date == TODAY
@@ -218,7 +218,7 @@ def test_starting_without_the_file_brings_back_the_private_copy(
 ) -> None:
     deliver(AHEAD, _add)
 
-    app = App.start_empty(data_dir, clock=_at(START))
+    app = App.start_empty(data_dir, clock=_at(START), from_future=True)
 
     assert app.session.day.date == TODAY
     assert _texts(app) == ["on the laptop"]
@@ -271,6 +271,7 @@ def test_a_file_that_vanished_before_the_answer_is_missing(
 def test_opening_the_file_anyway_asks_again_at_the_next_start(
     laptop: App, data_dir: Path, deliver: Callable[..., None]
 ) -> None:
+    # The laptop's own task is in the file: the other device rolled it over.
     deliver(AHEAD, _add)
     with pytest.raises(DataFromFutureError) as refused:
         App.open(data_dir, clock=_at(START))
@@ -324,8 +325,18 @@ def test_a_private_copy_that_cannot_be_set_aside_stays(
     app = App.open(data_dir, clock=_at(START))
 
     assert _texts(app) == ["before the clock went wrong"]
-    assert (state_dir / "private-copy.json").exists()
+    ahead = (state_dir / "private-copy.json").read_bytes()
     assert "could not set aside a private copy" in caplog.text
+
+    app.add("while it stays")
+    assert (state_dir / "private-copy.json").read_bytes() == ahead
+
+    monkeypatch.undo()
+    monkeypatch.setenv("XDG_STATE_HOME", str(state_dir.parent))
+    app.add("once it can be renamed")
+    (aside,) = state_dir.glob("private-copy.json.*.bak")
+    assert aside.read_bytes() == ahead
+    assert "once it can be renamed" in (state_dir / "private-copy.json").read_text()
 
 
 @pytest.fixture
@@ -372,3 +383,186 @@ def test_the_day_named_follows_this_devices_time_zone(
         laptop.poll()
 
     assert refused.value.latest_day == date(2026, 12, 19)
+
+
+def test_a_change_not_synced_yet_is_there_when_the_file_is_used_anyway(
+    laptop: App, data_dir: Path, deliver: Callable[..., None]
+) -> None:
+    # The private copy is of today: the file's date must not make it too old.
+    deliver(AHEAD, _add)
+    delivered = (data_dir / "data.json").read_bytes()
+    laptop.save_device_data(from_future=True)
+    laptop.add_to_reserve("only on the laptop")
+    (data_dir / "data.json").write_bytes(delivered)
+    with pytest.raises(DataFromFutureError) as refused:
+        App.open(data_dir, clock=_at(START))
+
+    app = App.open(data_dir, clock=_at(START), accepted=refused.value.reach)
+
+    assert "only on the laptop" in [item.text for item in app.session.reserve]
+
+
+def test_the_other_device_keeps_working_once_its_date_is_accepted(
+    laptop: App, deliver: Callable[..., None]
+) -> None:
+    deliver(AHEAD, _add)
+    with pytest.raises(DataFromFutureError) as refused:
+        laptop.poll()
+    laptop.use_data_from_future(refused.value.reach)
+
+    for minutes in (1, 2, 3):
+        deliver(AHEAD + timedelta(minutes=minutes), _add)
+        laptop.poll()
+
+    assert _texts(laptop).count("from the future") == 4
+
+
+@pytest.mark.parametrize("way_out", ["start_empty", "save_device_data"])
+def test_a_file_that_turns_out_to_be_from_the_future_is_not_set_aside(
+    laptop: App, data_dir: Path, deliver: Callable[..., None], way_out: str
+) -> None:
+    # The user confirmed the message of a missing file, then this one came.
+    deliver(AHEAD, _add)
+    delivered = (data_dir / "data.json").read_bytes()
+
+    with pytest.raises(DataFromFutureError):
+        if way_out == "start_empty":
+            App.start_empty(data_dir, clock=_at(START))
+        else:
+            laptop.save_device_data()
+
+    assert (data_dir / "data.json").read_bytes() == delivered
+    assert list(data_dir.glob("data.json.*.bak")) == []
+
+
+# This device's own clock was the wrong one, and is set right.
+
+
+class _Clock:
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def test_a_day_rolled_over_by_a_wrong_clock_alone_is_forgotten(
+    laptop: App, data_dir: Path
+) -> None:
+    clock = _Clock(AHEAD)
+    app = App.open(data_dir, clock=clock)
+    assert app.session.day.date == AHEAD.date()
+
+    clock.now = START
+    app.poll()
+
+    assert app.session.day.date == TODAY
+    assert _texts(app) == ["on the laptop"]
+    assert app.take_reloaded()
+    app.add("next")
+    assert load(data_dir=data_dir).day.date == TODAY
+    assert app.archives() == []
+
+
+def test_a_first_launch_with_a_wrong_clock_writes_the_right_day(data_dir: Path) -> None:
+    clock = _Clock(AHEAD)
+    app = App.open(data_dir, clock=clock)
+
+    clock.now = START
+    app.add("first")
+
+    assert load(data_dir=data_dir).day.date == TODAY
+
+
+def test_memory_from_the_future_does_not_come_back_over_a_good_file(
+    laptop: App, data_dir: Path, state_dir: Path
+) -> None:
+    good = (data_dir / "data.json").read_bytes()
+    clock = _Clock(AHEAD)
+    app = App.open(data_dir, clock=clock)
+    app.add("dated ahead")
+    # The laptop set that file aside, and its own arrives.
+    (data_dir / "data.json").write_bytes(good)
+
+    clock.now = START
+    app.poll()
+
+    assert _texts(app) == ["on the laptop"]
+    assert (data_dir / "data.json").read_bytes() == good
+    (aside,) = state_dir.glob("private-copy.json.*.bak")
+    assert "dated ahead" in aside.read_text()
+
+
+def test_a_change_not_written_stays_in_the_copy_kept_aside(
+    data_dir: Path, state_dir: Path, laptop: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = _Clock(AHEAD)
+    app = App.open(data_dir, clock=clock)
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", refuse)
+        with pytest.raises(OSError, match="disk full"):
+            app.add("never written")
+
+    clock.now = START
+    app.poll()
+
+    assert not app.write_failed
+    assert app.session.day.date == TODAY
+    (aside,) = state_dir.glob("private-copy.json.*.bak")
+    assert "never written" in aside.read_text()
+
+
+def test_alone_with_data_from_the_future_the_user_is_told(data_dir: Path) -> None:
+    # Memory and the file are both ahead: nothing healthy to go back to.
+    clock = _Clock(AHEAD)
+    app = App.open(data_dir, clock=clock)
+    app.add("dated ahead")
+    clock.now = START
+
+    with pytest.raises(DataFromFutureError) as running:
+        app.poll()
+    with pytest.raises(DataFromFutureError) as at_startup:
+        App.open(data_dir, clock=clock)
+
+    assert not running.value.has_other_data
+    assert not at_startup.value.has_other_data
+
+    app.save_device_data(from_future=True)
+
+    assert app.session.day.date == TODAY
+    assert _texts(app) == []
+    (aside,) = data_dir.glob("data.json.*.bak")
+    assert "dated ahead" in aside.read_text()
+    app.add("next")
+    assert load(data_dir=data_dir).day.date == TODAY
+
+
+def test_a_device_with_its_own_data_says_so(
+    laptop: App, data_dir: Path, deliver: Callable[..., None]
+) -> None:
+    deliver(AHEAD, _add)
+
+    with pytest.raises(DataFromFutureError) as running:
+        laptop.poll()
+    with pytest.raises(DataFromFutureError) as at_startup:
+        App.open(data_dir, clock=_at(START))
+
+    assert running.value.has_other_data
+    assert at_startup.value.has_other_data
+
+
+def test_the_last_day_there_is_does_not_overflow(laptop: App, data_dir: Path) -> None:
+    last = datetime(9999, 12, 31, 23, 30, tzinfo=timezone(timedelta()))
+    _date_a_task(data_dir, last, "very far ahead")
+    with pytest.raises(DataFromFutureError) as refused:
+        laptop.poll()
+    assert refused.value.latest_day == date(9999, 12, 31)
+
+    laptop.use_data_from_future(refused.value.reach)
+    laptop.poll()
+
+    assert _texts(laptop) == ["very far ahead"]
