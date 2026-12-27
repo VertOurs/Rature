@@ -6,6 +6,7 @@ The dialogs stay real for everything they are told, only their answers are
 played here, the portal's folder picker included.
 """
 
+import os
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -74,6 +75,22 @@ def test_the_menu_entry_shows_the_data_folder(window: RatureWindow, app: App) ->
     assert dialog.get_body() == f"Rature keeps its data in: {app.data_dir}"
     assert dialog.labels() == ["Close", "Open Folder", "Choose a Folder…"]
     assert dialog.parent is window
+
+
+def test_the_menu_entry_shows_the_folder_behind_the_portal(
+    window: RatureWindow, app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Under Flatpak: the portal's own path says nothing to the user.
+    monkeypatch.setattr(app, "data_dir", Path("/run/user/1000/doc/1a2b3c4d/rature"))
+    monkeypatch.setattr(
+        os, "getxattr", lambda _path, _name: b"/home/someone/Sync/rature\0"
+    )
+
+    window.activate_action("win.data-folder", None)
+
+    assert _dialog().get_body() == (
+        "Rature keeps its data in: /home/someone/Sync/rature"
+    )
 
 
 def test_open_folder_opens_the_data_folder(
