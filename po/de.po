@@ -928,7 +928,7 @@ msgid ""
 "This device holds no other data. The day, the reserve and the recurring "
 "tasks will be empty. The file set aside keeps them."
 msgstr ""
-"Dieses Gerät hat keine anderen Daten. Der Tag, der Vorrat und die "
+"Dieses Gerät hat keine anderen Daten. Der Tag, die Reserve und die "
 "wiederkehrenden Aufgaben werden leer sein. Die beiseitegelegte Datei behält "
 "sie."
 

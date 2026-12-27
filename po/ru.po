@@ -913,7 +913,7 @@ msgid ""
 "This device holds no other data. The day, the reserve and the recurring "
 "tasks will be empty. The file set aside keeps them."
 msgstr ""
-"На этом устройстве нет других данных. День, запас и повторяющиеся задачи "
+"На этом устройстве нет других данных. День, резерв и повторяющиеся задачи "
 "будут пустыми. Они сохранены в отложенном файле."
 
 #: src/rature/ui/application.py:472
