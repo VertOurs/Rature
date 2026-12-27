@@ -1819,6 +1819,9 @@ Contraintes qui restent vraies en étroit :
 - le texte d'une tâche s'enroule sur plusieurs lignes, il n'est jamais
   tronqué par des points de suspension
 - le numéro et les boutons de ligne restent visibles
+- le formulaire d'une récurrente (§3.4) tient dans 360 de large : Save et
+  les sept jours, sur une seule ligne, restent visibles. Son titre peut
+  être abrégé
 
 Le glisser-déposer de la réserve vers l'entrée Day n'est pas disponible en
 mode replié, l'entrée n'étant pas à l'écran. Le bouton d'envoi couvre ce cas,
@@ -2152,7 +2155,8 @@ et c'est tout. La période, c'est l'ensemble des archives ; la répartition
 dans le temps, ce sont les lignes ; le « par période » de §2.6, c'est la
 ligne de total.
 
-**Le tableau.** Une ligne par journée archivée, du plus récent au plus
+**Le tableau.** Titres, chiffres et totaux d'une colonne sont alignés à
+droite sur la même ligne, quelle que soit la langue. Une ligne par journée archivée, du plus récent au plus
 ancien, exactement l'ordre d'`App.archives()`. Cinq colonnes, en-têtes en
 §3.8 :
 
@@ -2352,7 +2356,9 @@ fusion dans l'ADR 0010.
 
 **Choisir le dossier.** L'entrée Data Folder… du menu principal ouvre un
 `AdwAlertDialog` qui donne le chemin du dossier courant, avec `Choose a
-Folder…`, `Open Folder` et `Close`. `Choose a Folder…` ouvre le sélecteur
+Folder…`, `Open Folder` et `Close`. Sous Flatpak, c'est le chemin réel sur
+la machine quand le portail le donne, sinon celui du portail
+(`/run/user/…/doc/…`). `Choose a Folder…` ouvre le sélecteur
 du portail (`Gtk.FileDialog.select_folder`) : aucune permission de système
 de fichiers n'est ajoutée au manifeste. Le chemin rendu par le portail est
 gardé dans la clé GSettings `data-folder` ; vide, c'est le dossier par

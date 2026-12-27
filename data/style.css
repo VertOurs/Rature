@@ -32,5 +32,6 @@
 /* SPECIFICATION.md §3.14: the headings and the totals are outside the list,
    whose rows would otherwise sit a few pixels further in. */
 .rature-statistics row {
-  padding: 0;
+  padding-left: 0;
+  padding-right: 0;
 }

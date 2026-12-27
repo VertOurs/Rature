@@ -943,11 +943,15 @@ l'ouverture de session, posé par le script et par le module.
 - Publier les correctifs avec un tag et une entrée de CHANGELOG
 - Traiter les issues, ou les fermer honnêtement si hors périmètre
 - Relevés sur les premières captures automatiques (26 décembre 2026) :
-  - [ ] Formulaire d'une récurrente dans une fenêtre de 360 de large : il
+  - [x] Formulaire d'une récurrente dans une fenêtre de 360 de large : il
     dépasse à droite, le bouton « Enregistrer » et les derniers jours sont
-    hors de vue
-  - [ ] Statistiques : les titres de colonnes ne sont pas alignés sur les
-    chiffres
+    hors de vue (`2.6.1`)
+  - [x] Statistiques : les titres de colonnes ne sont pas alignés sur les
+    chiffres (`2.6.1`)
+  - [ ] La fenêtre Statistiques ne descend pas à 360 de large (environ 480
+    en français)
+  - [ ] Sous Flatpak, les messages de §3.6 et les dialogues pour rejoindre
+    un dossier donnent encore le chemin du portail, pas le chemin réel
   - [ ] Idée : tirer les captures du README des captures automatiques
 
 ---
