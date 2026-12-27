@@ -12,6 +12,13 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- Quitting tries once more to write a change that could not be saved, on a
+  full disk for example. If it still cannot be written, Rature asks before
+  losing it.
+- Ctrl+Q keeps the size of the window, as its close button does.
+
 ## [2.6.0] - 2026-12-26
 
 A reserve item can be scheduled for a date, and a recurring task can run

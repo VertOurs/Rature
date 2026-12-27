@@ -366,7 +366,9 @@ Settled at step E5:
   that could not be written is written at the next read whatever the
   file. A gesture's own failed write is retried by the next gesture's
   write, as before, and not also by the read before it. A merge equal to
-  the file is never written, even after a failure.
+  the file is never written, even after a failure. *Completed on 27
+  December 2026: quitting tries that write once more too, and asks before
+  losing the change if it fails (`SPECIFICATION.md` §3.6).*
 - A merge equal to the file, with no archive left to write, ends the
   failed state in `App`: nothing lives only in memory any more. The
   banner still lifts only with a gesture's write that reached disk
