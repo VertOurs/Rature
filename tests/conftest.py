@@ -8,14 +8,29 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def home_dir(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """A throwaway home: no test can reach the data of whoever runs it.
+
+    HOME as well as the XDG variables, which a test may unset to check the
+    fallback. Outside tmp_path, which some tests use as their data folder
+    and list.
+    """
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_DATA_HOME", str(home / ".local" / "share"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(home / ".config"))
+    return home
+
+
+@pytest.fixture(autouse=True)
 def state_dir(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> Path:
     """This device's state folder, where the private copy lives (ADR 0010).
 
-    For every test: a test that writes data must never touch the real
-    ~/.local/state of whoever runs it. Outside tmp_path, which some tests
-    use as their data folder and list.
+    For every test, and outside tmp_path, as home_dir above.
     """
     state = tmp_path_factory.mktemp("state")
     monkeypatch.setenv("XDG_STATE_HOME", str(state))
