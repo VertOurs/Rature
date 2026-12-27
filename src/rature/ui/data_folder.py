@@ -4,7 +4,7 @@
 """The dialogs that lead to joining a data folder (SPECIFICATION.md §3.17).
 
 The same steps from the main menu, where an App and a window exist, and
-from the message of a folder out of reach, where neither may exist: pick a
+from the message of a folder out of reach, where no window may exist: pick a
 folder through the portal, examine it, say what joining will do, join. What
 examining and joining mean is handed in, the dialogs are the same.
 """
@@ -151,13 +151,20 @@ class FolderJoiner:
         destructive = None
         if preview.has_data:
             heading = _("Use the data in this folder?")
-            if preview.set_aside_as is not None:
+            aside = preview.set_aside_as
+            if aside is not None and aside.parent == preview.folder:
+                # The previous folder is lost (§3.17).
+                lines.append(
+                    _("This device's data will be kept as %s, in this folder.")
+                    % aside.name
+                )
+            elif aside is not None:
                 lines.append(
                     _(
                         "Your current data will be set aside as %s, "
                         "in the previous folder."
                     )
-                    % preview.set_aside_as.name
+                    % aside.name
                 )
             confirm = _("Use This Folder")
         elif self._has_local_data:

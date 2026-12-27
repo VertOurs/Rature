@@ -411,3 +411,40 @@ file over it. Between the two calls, a file the sync tool delivers under
 that name would be replaced. Rejected too: an error code or a platform
 singled out for the fallback, since the code depends on the kernel and on
 the file system.
+
+## Addendum (2026-12-27): joining from a lost folder
+
+"Choose a Folder…" in the message of an unreachable data folder joined the
+new folder with nothing from this device: `App.join` reads the previous
+folder again first, which is what has just failed. The day, the reserve and
+the templates were dropped, and the private copy with them (code review of
+December 2026, UI2).
+
+### Decision
+
+- Joining from that message never reads the previous folder. While running,
+  memory goes to the chosen folder. At startup, the private copy does (ADR
+  0010), if it belongs to the lost folder and is 30 days old at most.
+  Without one, the join stays as it was, down to the confirmed empty day.
+- A folder with no `data.json` receives this device's data. A folder that
+  has one is taken as is, by the rule above, and this device's data is kept
+  beside it as `data.json.<stamp>.bak`, since the previous folder can no
+  longer hold the copy. The dialog names it first. In a synced folder, that
+  file reaches the other devices, which ignore it.
+- Days rolled over in memory and not archived yet are archived in the chosen
+  folder, merged with an archive of the same day. The other archives stay in
+  the lost folder, and the dialog always says so: whether there are any can
+  no longer be known.
+- A `data.json` the sync tool delivers while the join writes is never
+  replaced: the file is created exclusively, and the dialog opens again on
+  what the folder holds now.
+- Copied into a folder with no `data.json`, this device's data gets a new
+  private copy at once. After an ordinary join the previous folder still
+  holds the data. Here nothing would, if the folder's first sync wrote over
+  the copy before the first gesture.
+- Memory changes only once everything is written: a failure leads back to
+  the message, with nothing lost, to choose another folder.
+
+Rejected: merging this device's data with the `data.json` of the chosen
+folder. It may be a stranger to this one, and "joining does not merge" (ADR
+0010) would then depend on where the user came from.

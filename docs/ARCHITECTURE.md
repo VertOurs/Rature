@@ -297,9 +297,9 @@ interface shows the startup messages on the main window, with one difference:
 memory holds the last successful read, so the way out is
 `App.save_device_data`, which writes it, rather than an empty day. The same
 `App` stays in place, since every view holds it (`SPECIFICATION.md` §3.6).
-The one exception is a folder out of reach, whose way out is another folder:
-there the window is left behind as Quit would leave it, and the chosen folder
-opens through a new `App`, as at startup.
+A folder out of reach has another folder as its way out: there
+`App.join_from_memory` takes memory along without reading the lost folder. At
+startup, where no memory exists, `App.from_private_copy` stands in for it.
 
 After every successful write, `App` keeps a private copy of what it wrote
 (`storage.keep_private_copy`, in `$XDG_STATE_HOME/rature/`, never synced). At

@@ -244,11 +244,15 @@ def _open_private(path: str, flags: int) -> int:
     return os.open(path, flags, 0o600)
 
 
+def _encode(obj: dict[str, Any]) -> bytes:
+    return (json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
 def _atomic_write_json(path: Path, obj: dict[str, Any]) -> bytes:
     """Write obj to path atomically and return the bytes written."""
     # docs/adr/0003-single-json-file.md: temp file in the same directory,
     # flush, fsync the file, replace, then fsync the directory.
-    content = (json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    content = _encode(obj)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         with open(tmp, "wb", opener=_open_private) as handle:
@@ -458,6 +462,19 @@ def save(
     return fingerprint(_atomic_write_json(target / _MAIN_FILE, store.to_dict()))
 
 
+def create(store: Store, *, data_dir: Path) -> str | None:
+    """As save, for a folder with no main file yet: None if it has one now.
+
+    A sync tool may deliver the file at any moment (SPECIFICATION.md
+    §3.17), and save would replace it.
+    """
+    content = _encode(store.to_dict())
+    if not _write_new(main_file_path(data_dir=data_dir), content):
+        return None
+    _fsync_dir(data_dir)
+    return fingerprint(content)
+
+
 def data_dir_exists(*, data_dir: Path | None = None) -> bool:
     """Whether the data folder exists: its absence means a first launch.
 
@@ -624,6 +641,19 @@ def copy_aside(now: datetime, *, data_dir: Path | None = None) -> Path:
     copy never overwrites a file, like the backup before migration.
     """
     content = _read(main_file_path(data_dir=data_dir))
+    return _write_aside(content, now, data_dir=data_dir)
+
+
+def keep_aside(store: Store, now: datetime, *, data_dir: Path) -> Path:
+    """Write store beside data_dir's main file, under set_aside_path's name.
+
+    Joining a folder that has data once the previous one is out of reach
+    (SPECIFICATION.md §3.17): there is no local file left to copy.
+    """
+    return _write_aside(_encode(store.to_dict()), now, data_dir=data_dir)
+
+
+def _write_aside(content: bytes, now: datetime, *, data_dir: Path | None) -> Path:
     dest = set_aside_path(now, data_dir=data_dir)
     # A file that took the name since set_aside_path looked: the next free
     # name, so that the name returned is always the copy's.

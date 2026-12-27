@@ -935,7 +935,10 @@ repartir de zéro. Les archives n'ont pas de copie privée.
   qu'écrit « Start Empty » (§3.6), aux mêmes conditions : même dossier,
   30 jours au plus avant la date de cette journée. Ce que l'appareil a
   écrit en dernier revient donc tout de suite, au lieu d'être remplacé
-  par la journée vide (décision du 11 décembre 2026, ADR 0010). Rien ne
+  par la journée vide (décision du 11 décembre 2026, ADR 0010). Elle sert
+  aussi à rejoindre un autre dossier quand celui-ci est inaccessible au
+  démarrage (§3.17) ; les 30 jours se comptent alors jusqu'à la date du
+  jour. Rien ne
   s'ouvre depuis la copie seule, sans confirmation : un fichier disparu
   ou illisible reste un message bloquant. « Save This Device's Data »
   écrit la mémoire, qui contient déjà ce que contient la copie
@@ -1033,7 +1036,8 @@ lisible, rien n'est mis de côté ni copié. Détail du dialogue en §3.17.
 Rejoindre écrit, donc rejoindre relit d'abord, comme un geste : l'ancien
 dossier, puis le dossier choisi, réexaminé à la confirmation. Si la
 relecture de l'ancien dossier échoue, rien n'est écrit et l'erreur est
-celle d'un geste (§3.6). Les journées passées en mémoire et pas encore
+celle d'un geste (§3.6). Seule exception : depuis le message d'un dossier
+inaccessible, l'ancien dossier n'est pas relu (§3.17). Les journées passées en mémoire et pas encore
 archivées (§2.5) sont des archives locales comme les autres : elles
 s'écrivent d'abord dans l'ancien dossier, puis suivent la règle des
 archives locales. Le dossier courant ne se rejoint pas : il est refusé,
@@ -1709,7 +1713,9 @@ sans rien écrire, et une porte de sortie explicite :
   `data.json`, l'ancien `data.json` y est resté et y revenir ferait
   repartir sur les données d'avant la synchronisation. Il en va de même
   après avoir rejoint un dossier qui avait déjà un `data.json` : le
-  fichier local n'a été que copié (issue #235)
+  fichier local n'a été que copié (issue #235). Les données de cet
+  appareil suivent dans le dossier choisi (§3.17, décision du 27 décembre
+  2026)
 
 Repartir d'une journée vide demande une confirmation, qui dit que les
 changements des autres appareils synchronisés reviendront à leur prochaine
@@ -1892,6 +1898,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Confirmation d'écriture des données de l'appareil | `Save this device's data?`, `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Save This Device's Data` |
 | Dialogue du dossier de données | `Data Folder`, `Rature keeps its data in: %s`, `Choose a Folder…`, `Open Folder`, `Close` |
 | Dialogue pour rejoindre, dossier avec données | `Use the data in this folder?`, `Your current data will be set aside as %s, in the previous folder.`, `Use This Folder` |
+| Le même, ancien dossier inaccessible | `This device's data will be kept as %s, in this folder.` |
 | Dialogue pour rejoindre, dossier sans `data.json` | `Copy your data to this folder?`, `If this folder is synced, wait until its first sync has finished before copying.`, `Copy Data Here` |
 | Dialogue pour rejoindre, lignes communes | `This folder also contains other files.`, `Archives stay in the previous folder: %s` (dossier avec `data.json`, ou dossier qui contient déjà `archive/`), `Cancel` |
 | Dialogue pour rejoindre, refus | `This folder cannot be used.`, `Its data file cannot be read: %s`, `Its data file was saved by a newer version of Rature: %s`, `This is already the data folder: %s`, `This folder cannot be read: %s`, `Close` |
@@ -2416,8 +2423,32 @@ données est pris tel quel, la fusion en rejoignant est hors périmètre
 Statistiques ouvertes se ferment : elles montraient les archives de l'ancien
 dossier, on les rouvre depuis le menu. `Cancel` ne change rien.
 
-**Sans donnée locale lisible.** Deux parcours : `Choose a Folder…` depuis
-le message d'un dossier inaccessible (§3.6, situation 2), et le premier
+**Depuis un dossier inaccessible.** `Choose a Folder…` dans le message de
+§3.6, situation 2, emporte les données de cet appareil sans relire l'ancien
+dossier (décision du 27 décembre 2026, ADR 0009). Pendant l'exécution, ce
+sont celles en mémoire, et la fenêtre reste ouverte. Au démarrage, ce sont
+celles de la copie privée (§2.9), si elle concerne ce dossier et a 30 jours
+au plus. Mêmes dialogues, avec ces différences :
+
+- dossier sans `data.json` : les données de l'appareil y sont écrites
+- dossier avec un `data.json` lisible : il est pris tel quel, et les données
+  de l'appareil sont gardées à côté de lui, sous le nom daté
+  `data.json.<AAAAMMJJ-HHMMSS>.bak` que donne le dialogue. L'ancien dossier
+  ne peut plus recevoir cette copie
+- les journées terminées mais pas encore archivées s'archivent dans le
+  dossier choisi, fusionnées avec une archive de la même date
+- la ligne `Archives stay in the previous folder: %s` s'affiche toujours :
+  on ne peut plus savoir si l'ancien dossier en contient
+- un `data.json` arrivé pendant l'écriture n'est jamais remplacé : le
+  dialogue se rouvre sur le dossier tel qu'il est devenu
+- après une copie dans un dossier sans `data.json`, la copie privée est
+  refaite aussitôt : si la première synchronisation écrase le fichier avant
+  le premier geste, les données de cet appareil reviennent au démarrage
+- un échec d'écriture ramène au message, données intactes, pour réessayer
+  ou choisir un autre dossier
+
+**Sans donnée locale lisible.** Deux parcours : le précédent, au démarrage
+et sans copie privée utilisable, et le premier
 lancement avant tout geste, où le dossier de données n'existe pas encore.
 Le second est le parcours principal de `docs/SYNCING.md` : une deuxième
 machine neuve rejoint le dossier synchronisé. Même examen du dossier, mais

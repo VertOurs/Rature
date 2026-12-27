@@ -9,6 +9,7 @@ other way around.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import enum
 import logging
@@ -138,9 +139,11 @@ class FolderPreview:
     has_data: bool
     has_archive: bool
     other_files: bool
-    # Where the local data.json will be copied, None when nothing is set aside.
+    # Where this device's data will be kept, None when nothing is set aside:
+    # in the previous folder, or in this one when the previous one is lost.
     set_aside_as: Path | None
-    # The previous folder, when local archives will stay there.
+    # The previous folder, when local archives will stay there. Always given
+    # for a lost folder: whether it holds archives can no longer be known.
     archives_stay_in: Path | None
 
 
@@ -213,8 +216,9 @@ def examine_folder(
     """Look at a folder before joining it with no local data (§3.17).
 
     For when no App could open current, the data folder from the settings,
-    out of reach: nothing will be set aside or copied. Writes nothing.
-    Raises JoinRefusedError for a folder that cannot be joined.
+    out of reach, and App.from_private_copy has nothing to give: nothing
+    will be set aside or copied. Writes nothing. Raises JoinRefusedError
+    for a folder that cannot be joined.
     """
     contents = _examine(folder, current)
     return FolderPreview(
@@ -258,6 +262,37 @@ def _parse(content: bytes, data_dir: Path) -> Store:
         raise DataFileUnreadableError(path) from error
 
 
+def _read_private_copy() -> storage.PrivateCopy | None:
+    """The private copy, or None without one that loads (docs/adr/0010)."""
+    try:
+        return storage.read_private_copy()
+    except FileNotFoundError:
+        return None
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        FutureVersionError,
+    ) as error:
+        path = storage.private_copy_path()
+        _logger.warning(
+            "ignored a private copy that does not load: %s (%s)",
+            path,
+            type(error).__name__,
+        )
+        return None
+
+
+def _too_old(copy: storage.PrivateCopy, day: date) -> bool:
+    # docs/adr/0010, "Private copy": the traces of what was removed since
+    # are kept as long, not longer.
+    if copy.written_at.date() >= day - timedelta(days=TRACE_DAYS):
+        return False
+    _logger.info("ignored a private copy older than %d days", TRACE_DAYS)
+    return True
+
+
 def _write_archive(day: Day, data_dir: Path, *, create_data_dir: bool) -> None:
     """Write day's archive, merged with the one already there (docs/adr/0010).
 
@@ -276,6 +311,14 @@ def _write_archive(day: Day, data_dir: Path, *, create_data_dir: bool) -> None:
     if earlier is not None:
         day = merge_days(earlier, day)
     storage.archive(day, data_dir=data_dir, create_data_dir=create_data_dir)
+
+
+def _check_archives(days: list[Day], data_dir: Path) -> None:
+    """Raise FutureVersionError before writing any of ``days`` if one must."""
+    for day in days:
+        # One that does not load is _write_archive's to set aside.
+        with contextlib.suppress(ValueError, KeyError, TypeError):
+            storage.archived_day(day.date, data_dir=data_dir)
 
 
 def _check_reachable(data_dir: Path) -> None:
@@ -458,6 +501,36 @@ class App:
         app.log_context()
         return app
 
+    @classmethod
+    def from_private_copy(
+        cls, data_dir: Path, *, clock: Callable[[], datetime] = _default_clock
+    ) -> App | None:
+        """What this device last wrote to data_dir, a chosen folder now lost.
+
+        For join_from_memory alone, at startup, when the data folder is out
+        of reach (§3.17): the copy is this device's only version of its data.
+        Writes nothing. None without a copy of that folder that loads and is
+        30 days old at most (docs/adr/0010, "Private copy").
+        """
+        copy = _read_private_copy()
+        if copy is None:
+            return None
+        # By text: a folder out of reach has no identity to compare.
+        if copy.data_dir != data_dir:
+            _logger.info("ignored the private copy of another data folder")
+            return None
+        if _too_old(copy, reference_date(clock())):
+            return None
+        app = cls(
+            data_dir=data_dir,
+            session=copy.store.into_session(),
+            clock=clock,
+            startup=StartupOutcome.LOADED,
+            chosen=True,
+        )
+        app.ensure_day()
+        return app
+
     def save_device_data(self) -> None:
         """The user's confirmed way out of a failed re-read while running (§3.6).
 
@@ -569,29 +642,13 @@ class App:
         # startup, or with the empty day of start_empty. Only a copy of
         # this folder, recent enough that the file still holds the traces
         # of what was removed since.
-        try:
-            copy = storage.read_private_copy()
-        except FileNotFoundError:
-            return
-        except (
-            OSError,
-            ValueError,
-            KeyError,
-            TypeError,
-            FutureVersionError,
-        ) as error:
-            path = storage.private_copy_path()
-            _logger.warning(
-                "ignored a private copy that does not load: %s (%s)",
-                path,
-                type(error).__name__,
-            )
+        copy = _read_private_copy()
+        if copy is None:
             return
         if not _same_folder(copy.data_dir, self.data_dir):
             _logger.info("ignored the private copy of another data folder")
             return
-        if copy.written_at.date() < file.day.date - timedelta(days=TRACE_DAYS):
-            _logger.info("ignored a private copy older than %d days", TRACE_DAYS)
+        if _too_old(copy, file.day.date):
             return
         self._merge(copy.store, file)
 
@@ -1012,10 +1069,16 @@ class App:
                 "could not join the data folder %s: %s", folder, storage.cause(error)
             )
             raise
+        self._settle_in(folder)
+        return outcome
+
+    def _settle_in(self, folder: Path) -> None:
+        """Leave the previous folder behind, once folder holds the data."""
         self.data_dir = folder
         self._chosen = True
         self._write_failed = False
         self._merge_unsaved = False
+        self._patience.start_again()
         # docs/adr/0010, "Private copy": joining starts it again from zero.
         self._forget_private_copy()
         self._undo_stack.clear()
@@ -1024,7 +1087,104 @@ class App:
         self.ensure_day()
         _logger.info("joined the data folder %s", folder)
         self.log_context()
-        return outcome
+
+    def examine_from_memory(self, folder: Path) -> FolderPreview:
+        """What joining folder would do once the previous one is lost (§3.17).
+
+        As examine, without a look at the previous folder. Raises
+        JoinRefusedError for a folder that cannot be joined.
+        """
+        preview, _ = self._preview_from_memory(folder, self.clock())
+        return preview
+
+    def _preview_from_memory(
+        self, folder: Path, now: datetime
+    ) -> tuple[FolderPreview, storage.FolderContents]:
+        contents = _examine(folder, self.data_dir)
+        has_data = contents.main is not None
+        preview = FolderPreview(
+            folder=folder,
+            examined_at=now,
+            has_data=has_data,
+            has_archive=contents.has_archive,
+            other_files=contents.other_files,
+            set_aside_as=(
+                storage.set_aside_path(now, data_dir=folder) if has_data else None
+            ),
+            archives_stay_in=self.data_dir,
+        )
+        return preview, contents
+
+    def _changed_since(self, shown: FolderPreview) -> FolderChangedError:
+        try:
+            preview, _ = self._preview_from_memory(shown.folder, shown.examined_at)
+        except JoinRefusedError as refused:
+            return FolderChangedError(preview=None, refusal=refused.reason)
+        return FolderChangedError(preview=preview, refusal=None)
+
+    def join_from_memory(self, shown: FolderPreview) -> JoinOutcome:
+        """Make shown.folder the data folder without reading the lost one.
+
+        SPECIFICATION.md §3.17: the previous folder is out of reach, and
+        memory is this device's only version of its data. So it goes into
+        shown.folder: as its data.json if it has none, beside the one it has
+        otherwise, under the name the dialog gave. Days rolled over in
+        memory are archived there too, merged with an archive of the same
+        day. The archives of the lost folder stay in it.
+
+        The folder is examined again as in join, and FolderChangedError
+        means nothing was written, archives excepted if data.json arrived
+        while they were. Memory changes only once everything is on disk: an OSError
+        goes up and leaves this App as it was, to join another folder.
+        """
+        try:
+            preview, contents = self._preview_from_memory(
+                shown.folder, shown.examined_at
+            )
+        except JoinRefusedError as refused:
+            raise FolderChangedError(preview=None, refusal=refused.reason) from refused
+        if preview != shown:
+            raise FolderChangedError(preview=preview, refusal=None)
+        folder = shown.folder
+        memory = Store.from_session(self.session)
+        aside = None
+        try:
+            _check_archives(self._pending_archives, folder)
+            for day in self._pending_archives:
+                _write_archive(day, folder, create_data_dir=False)
+            if contents.main is None:
+                joined = memory
+                created = storage.create(memory, data_dir=folder)
+                if created is None:
+                    # Delivered since the folder was examined, a moment ago.
+                    raise self._changed_since(shown)
+                written = created
+            else:
+                # Parsed first: it makes the backup before a migration.
+                joined = _parse(contents.main, folder)
+                written = storage.fingerprint(contents.main)
+                aside = storage.keep_aside(memory, shown.examined_at, data_dir=folder)
+                _logger.info("kept this device's data beside the file: %s", aside)
+        except FutureVersionError as error:
+            _logger.warning("an archive of %s is from a newer version", folder)
+            raise FolderChangedError(
+                preview=None, refusal=JoinRefusal.NEWER_VERSION
+            ) from error
+        except OSError as error:
+            _logger.warning(
+                "could not join the data folder %s: %s", folder, storage.cause(error)
+            )
+            raise
+        self._pending_archives.clear()
+        self.session = joined.into_session()
+        self._fingerprint = written
+        self._settle_in(folder)
+        if contents.main is None:
+            # No data file stays behind, as one does after join: until the
+            # next gesture, this copy is the only other version, should the
+            # first sync of the folder write over the one just made there.
+            self._keep_private_copy(memory)
+        return JoinOutcome(set_aside=aside)
 
     def _forget_private_copy(self) -> None:
         try:

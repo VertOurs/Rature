@@ -5,6 +5,7 @@
 
 import logging
 from collections.abc import Callable
+from functools import partial
 from gettext import gettext as _
 from pathlib import Path
 
@@ -42,6 +43,17 @@ _logger = logging.getLogger(__name__)
 # docs/adr/0010, "Automatic re-read": how often startup reads again a data
 # file that is missing or does not load, for the 30 seconds of Opening.
 _OPEN_AGAIN_INTERVAL_SECONDS = 1
+
+
+def _folder_failure(folder: Path) -> tuple[str, str]:
+    return (
+        _("Rature could not use its data folder."),
+        _(
+            "Check that this folder can be read and written, "
+            "and that the disk is not full: %s"
+        )
+        % folder,
+    )
 
 
 class RatureApplication(Adw.Application):
@@ -275,16 +287,51 @@ class RatureApplication(Adw.Application):
         )
 
     def _choose_folder(self) -> None:
-        # SPECIFICATION.md §3.17, without readable local data: nothing is set
-        # aside or copied, and a refused folder leads back to the message.
+        # SPECIFICATION.md §3.17: what this device holds goes to the chosen
+        # folder, from memory or, at startup, from the private copy. A
+        # refused folder leads back to the message.
+        window = self._failing_window
         current = self._data_folder()
+        app = App.from_private_copy(current) if window is None else window.app
+        if app is None:
+            examine = partial(examine_folder, current=current)
+            join = partial(self._join_without_local_data, current=current)
+        else:
+            examine = app.examine_from_memory
+            join = partial(self._join_from_memory, app)
         FolderJoiner(
-            parent=self._failing_window,
-            examine=lambda folder: examine_folder(folder, current=current),
-            join=lambda preview: self._join_without_local_data(preview, current),
-            has_local_data=False,
+            parent=window,
+            examine=examine,
+            join=join,
+            has_local_data=app is not None,
             back=self._show_unreachable_folder_message,
         ).choose()
+
+    def _join_from_memory(
+        self, app: App, preview: FolderPreview
+    ) -> FolderChangedError | None:
+        try:
+            app.join_from_memory(preview)
+        except FolderChangedError as changed:
+            return changed
+        except OSError:
+            # Memory is whole, and the lost folder still lost: back to the
+            # message, to try again or to choose another folder.
+            _logger.exception("cannot join the data folder %s", preview.folder)
+            self._show_folder_failure(
+                preview.folder, self._show_unreachable_folder_message
+            )
+            return None
+        # Kept on this device, never in the data folder (§2.9).
+        self._settings.set_string("data-folder", str(preview.folder))
+        # They showed the previous folder's archives (§3.17).
+        self.close_archive_windows()
+
+        def attempt() -> None:
+            self._app = app
+
+        self._settle(attempt)
+        return None
 
     def _join_without_local_data(
         self, preview: FolderPreview, current: Path
@@ -294,15 +341,7 @@ class RatureApplication(Adw.Application):
         except FolderChangedError as changed:
             return changed
         # Kept on this device, never in the data folder (§2.9).
-        Gio.Settings.new(APP_ID).set_string("data-folder", str(preview.folder))
-        # While running, what this window held is left behind, as Quit would
-        # leave it: its folder is out of reach. The windows go, held so the
-        # process outlives them, and the chosen folder opens as at startup.
-        self._hold_without_window()
-        self._failing_window = None
-        self._app = None
-        for window in list(self.get_windows()):
-            window.close()
+        self._settings.set_string("data-folder", str(preview.folder))
         # §3.6: a folder without data.json starts from the confirmed empty
         # day, written at once.
         if preview.has_data:
@@ -398,26 +437,21 @@ class RatureApplication(Adw.Application):
 
     def _show_folder_error(self, data_dir: Path) -> None:
         # SPECIFICATION.md §3.6 situation 4.
-        message = _("Rature could not use its data folder.")
-        detail = (
-            _(
-                "Check that this folder can be read and written, "
-                "and that the disk is not full: %s"
-            )
-            % data_dir
-        )
         if self._failing_window is None:
-            self._show_error_and_quit(message, detail)
-            return
-        # Quitting here would discard the copy in memory without a choice:
-        # back to the message of situation 2, or to the data if it recovered.
+            self._show_error_and_quit(*_folder_failure(data_dir))
+        else:
+            # Quitting here would discard the copy in memory without a
+            # choice: back to the message of situation 2, or to the data if
+            # it recovered.
+            self._show_folder_failure(data_dir, self._try_again)
+
+    def _show_folder_failure(self, folder: Path, then: Callable[[], None]) -> None:
         self._ask(
-            message,
-            detail,
+            *_folder_failure(folder),
             [_("Close")],
             cancel_button=0,
             default_button=0,
-            on_choice=lambda _choice: self._try_again(),
+            on_choice=lambda _choice: then(),
         )
 
     def _show_error_and_quit(self, message: str, detail: str) -> None:
@@ -478,6 +512,12 @@ class RatureApplication(Adw.Application):
         if self._held_for_dialogs:
             self._held_for_dialogs = False
             self.release()
+
+    def close_archive_windows(self) -> None:
+        """Close Archives and Statistics: they read the previous folder (§3.17)."""
+        for window in self.get_windows():
+            if isinstance(window, (ArchivesWindow, StatisticsWindow)):
+                window.close()
 
     def _on_archives(self, _action, _param) -> None:
         window = ArchivesWindow(
