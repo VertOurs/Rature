@@ -164,7 +164,7 @@ days before the day's date. The rules are in
 idempotence and convergence on random gestures from fixed seeds. For
 `App`'s technical log, `changes` counts what a merge changed, item by item,
 and `latest_time` gives the latest time a version holds, to note a device
-clock set in the future.
+clock set in the future, or to refuse the file past a day (`Reach`).
 
 One rule reads two lists (`_given_way_to_reserve_items`, ADR 0012): a task
 the rollover made from a scheduled reserve item, not struck, gives way
@@ -241,7 +241,8 @@ receive `now`/`today` as arguments and never read the time themselves.
 that does not exist is a first launch, an empty day in memory: the folder and
 `data.json` are born together with the first gesture. A folder without
 `data.json` raises `DataFileMissingError`, a file that does not load raises
-`DataFileUnreadableError`, and the interface blocks on a message: only the
+`DataFileUnreadableError`, one dated more than a day after `clock` raises
+`DataFromFutureError`, and the interface blocks on a message: only the
 user's confirmation, through `App.start_empty`, sets a file aside
 (`storage.set_aside`) and writes an empty day, this folder's private copy
 merged into it. The interface opens through `Opening`, which gives such a

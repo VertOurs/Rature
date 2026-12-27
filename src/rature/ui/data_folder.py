@@ -11,6 +11,7 @@ examining and joining mean is handed in, the dialogs are the same.
 
 import logging
 from collections.abc import Callable
+from datetime import date
 from gettext import gettext as _
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from rature.core.app import (  # noqa: E402
     JoinRefusal,
     JoinRefusedError,
 )
+from rature.core.dates import date_with_year  # noqa: E402
 
 _logger = logging.getLogger(__name__)
 
@@ -45,8 +47,12 @@ def alert(
     close_response: str,
     suggested: str | None = None,
     destructive: str | None = None,
+    default: str | None = None,
 ) -> None:
-    """An AdwAlertDialog, on parent's window or as a window of its own."""
+    """An AdwAlertDialog, on parent's window or as a window of its own.
+
+    Escape, and Enter unless default says otherwise, give close_response.
+    """
     dialog = Adw.AlertDialog()
     dialog.set_heading(heading)
     dialog.set_body("\n\n".join(lines))
@@ -56,9 +62,9 @@ def alert(
         dialog.set_response_appearance(suggested, Adw.ResponseAppearance.SUGGESTED)
     if destructive is not None:
         dialog.set_response_appearance(destructive, Adw.ResponseAppearance.DESTRUCTIVE)
-    # Escape, and the default for Enter: never a write by accident.
+    # Neither may write by accident.
     dialog.set_close_response(close_response)
-    dialog.set_default_response(close_response)
+    dialog.set_default_response(default or close_response)
 
     def on_chosen(source: Adw.AlertDialog, result: Gio.AsyncResult) -> None:
         on_response(source.choose_finish(result))
@@ -120,11 +126,11 @@ class FolderJoiner:
         try:
             preview = self._examine(Path(path))
         except JoinRefusedError as refused:
-            self._refuse(refused.folder, refused.reason)
+            self._refuse(refused.folder, refused.reason, refused.dated)
         else:
             self._offer(preview)
 
-    def _refuse(self, folder: Path, reason: JoinRefusal) -> None:
+    def _refuse(self, folder: Path, reason: JoinRefusal, dated: date | None) -> None:
         data_file = storage.main_file_path(data_dir=folder)
         if reason is JoinRefusal.UNREADABLE:
             detail = _("Its data file cannot be read: %s") % data_file
@@ -133,6 +139,11 @@ class FolderJoiner:
                 _("Its data file was saved by a newer version of Rature: %s")
                 % data_file
             )
+        elif reason is JoinRefusal.FROM_FUTURE:
+            detail = _("Its data file is dated in the future, %(date)s: %(path)s") % {
+                "date": date_with_year(dated),
+                "path": data_file,
+            }
         elif reason is JoinRefusal.CURRENT_FOLDER:
             detail = _("This is already the data folder: %s") % folder
         else:
@@ -197,7 +208,7 @@ class FolderJoiner:
             if changed.preview is not None:
                 self._offer(changed.preview)
             else:
-                self._refuse(preview.folder, changed.refusal)
+                self._refuse(preview.folder, changed.refusal, changed.dated)
 
         alert(
             self._parent,

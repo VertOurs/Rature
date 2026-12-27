@@ -15,7 +15,7 @@ import logging
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from rature.core import dates, export, recurrence, search, stats, storage
@@ -44,6 +44,11 @@ _logger = logging.getLogger(__name__)
 # docs/adr/0010, "A modification time per item": how far in this device's
 # future a time can be before the technical log notes it.
 _CLOCK_TOLERANCE = timedelta(minutes=5)
+
+# docs/adr/0010, "Data from the future": how far ahead of this device's
+# clock data can be and still merge. A day, for time zones and a clock that
+# is off by hours.
+_FUTURE_TOLERANCE = timedelta(days=1)
 
 # docs/adr/0010, "Automatic re-read": how long every read waits for a file
 # that is missing or does not load, the time for the sync tool to finish
@@ -75,6 +80,72 @@ class DataFileMissingError(Exception):
 
 class DataFileUnreadableError(Exception):
     """data.json exists but does not load: it may still be arriving (§3.6)."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Reach:
+    """How far in time data goes: its day, and the latest change it holds."""
+
+    day: date
+    changed: datetime
+
+    @classmethod
+    def of(cls, store: Store) -> Reach:
+        return cls(day=store.day.date, changed=latest_time(store))
+
+    @classmethod
+    def allowed(cls, now: datetime) -> Reach:
+        """The furthest that still merges, by a clock that reads ``now``."""
+        return cls(
+            day=reference_date(now) + _FUTURE_TOLERANCE,
+            changed=now + _FUTURE_TOLERANCE,
+        )
+
+    def ahead_of(self, now: datetime) -> timedelta:
+        """How far ahead of ``now`` the data goes, zero within the tolerance."""
+        if not self.exceeds(Reach.allowed(now)):
+            return timedelta()
+        return max(self.changed - now, self.day - reference_date(now))
+
+    def exceeds(self, *limits: Reach) -> bool:
+        """Whether the data goes further than every one of ``limits``."""
+        return self.day > max(limit.day for limit in limits) or self.changed > max(
+            limit.changed for limit in limits
+        )
+
+    def latest_day(self, now: datetime) -> date:
+        """The day to name to the user, in the time zone of ``now``."""
+        try:
+            changed = reference_date(self.changed.astimezone(now.tzinfo))
+        except OverflowError:
+            # The last hours of the year 9999, in another time zone.
+            changed = self.changed.date()
+        return max(self.day, changed)
+
+
+class DataFromFutureError(Exception):
+    """data.json is dated more than a day after this device's clock (§2.9).
+
+    One of the two clocks is wrong, and merging would close the day on this
+    device (docs/adr/0010, "Data from the future"): nothing was merged nor
+    written. The user decides: App.save_device_data or App.start_empty set
+    the file aside, App.use_data_from_future or ``accepted`` in App.open
+    take it as it is.
+
+    ``has_other_data`` is whether this device holds data of its own to go
+    back to, memory or the private copy: without any, setting the file
+    aside starts from an empty day.
+    """
+
+    def __init__(
+        self, path: Path, reach: Reach, now: datetime, *, has_other_data: bool
+    ) -> None:
+        super().__init__(path, reach)
+        self.has_other_data = has_other_data
+        self.reach = reach
+        # What the message names: the date of the file, and this device's.
+        self.latest_day = reach.latest_day(now)
+        self.today = reference_date(now)
 
 
 class DataFileNotReadyError(Exception):
@@ -113,15 +184,22 @@ class JoinRefusal(enum.Enum):
     UNREACHABLE = enum.auto()
     UNREADABLE = enum.auto()
     NEWER_VERSION = enum.auto()
+    FROM_FUTURE = enum.auto()
 
 
 class JoinRefusedError(Exception):
-    """A folder that cannot be joined: nothing was written (§3.17)."""
+    """A folder that cannot be joined: nothing was written (§3.17).
 
-    def __init__(self, folder: Path, reason: JoinRefusal) -> None:
+    ``dated`` is the date of the data, for the reason FROM_FUTURE only.
+    """
+
+    def __init__(
+        self, folder: Path, reason: JoinRefusal, *, dated: date | None = None
+    ) -> None:
         super().__init__(folder, reason)
         self.folder = folder
         self.reason = reason
+        self.dated = dated
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -148,15 +226,21 @@ class FolderChangedError(Exception):
     """The folder changed since the dialog showed it: nothing was written.
 
     Either preview is what joining would now do, or refusal says why it
-    can no longer be joined. The interface shows the new state (§3.17).
+    can no longer be joined, with JoinRefusedError's dated. The interface
+    shows the new state (§3.17).
     """
 
     def __init__(
-        self, *, preview: FolderPreview | None, refusal: JoinRefusal | None
+        self,
+        *,
+        preview: FolderPreview | None,
+        refusal: JoinRefusal | None,
+        dated: date | None = None,
     ) -> None:
         super().__init__(preview, refusal)
         self.preview = preview
         self.refusal = refusal
+        self.dated = dated
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -185,11 +269,11 @@ def _same_folder(folder: Path, current: Path) -> bool:
         return False
 
 
-def _examine(folder: Path, current: Path) -> storage.FolderContents:
+def _examine(folder: Path, current: Path, now: datetime) -> storage.FolderContents:
     if _same_folder(folder, current):
         raise JoinRefusedError(folder, JoinRefusal.CURRENT_FOLDER)
     try:
-        return storage.examine_folder(folder)
+        contents = storage.examine_folder(folder)
     except FutureVersionError as error:
         raise JoinRefusedError(folder, JoinRefusal.NEWER_VERSION) from error
     except OSError as error:
@@ -202,6 +286,13 @@ def _examine(folder: Path, current: Path) -> storage.FolderContents:
             "the data file of %s cannot be read (%s)", folder, type(error).__name__
         )
         raise JoinRefusedError(folder, JoinRefusal.UNREADABLE) from error
+    if contents.store is not None:
+        reach = Reach.of(contents.store)
+        if reach.exceeds(Reach.allowed(now)):
+            dated = reach.latest_day(now)
+            _logger.warning("the data file of %s is dated %s", folder, dated)
+            raise JoinRefusedError(folder, JoinRefusal.FROM_FUTURE, dated=dated)
+    return contents
 
 
 def examine_folder(
@@ -216,10 +307,11 @@ def examine_folder(
     out of reach: nothing will be set aside or copied. Writes nothing.
     Raises JoinRefusedError for a folder that cannot be joined.
     """
-    contents = _examine(folder, current)
+    now = clock()
+    contents = _examine(folder, current, now)
     return FolderPreview(
         folder=folder,
-        examined_at=clock(),
+        examined_at=now,
         has_data=contents.main is not None,
         has_archive=contents.has_archive,
         other_files=contents.other_files,
@@ -240,7 +332,9 @@ def confirm_folder(shown: FolderPreview, *, current: Path) -> None:
             shown.folder, current=current, clock=lambda: shown.examined_at
         )
     except JoinRefusedError as refused:
-        raise FolderChangedError(preview=None, refusal=refused.reason) from refused
+        raise FolderChangedError(
+            preview=None, refusal=refused.reason, dated=refused.dated
+        ) from refused
     if again != shown:
         raise FolderChangedError(preview=again, refusal=None)
 
@@ -256,6 +350,65 @@ def _parse(content: bytes, data_dir: Path) -> Store:
             "the data file cannot be read: %s (%s)", path, type(error).__name__
         )
         raise DataFileUnreadableError(path) from error
+
+
+def _read_private_copy() -> storage.PrivateCopy | None:
+    """The private copy, or None without one that loads (docs/adr/0010)."""
+    try:
+        return storage.read_private_copy()
+    except FileNotFoundError:
+        return None
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        FutureVersionError,
+    ) as error:
+        path = storage.private_copy_path()
+        _logger.warning(
+            "ignored a private copy that does not load: %s (%s)",
+            path,
+            type(error).__name__,
+        )
+        return None
+
+
+def _too_old(copy: storage.PrivateCopy, day: date) -> bool:
+    # docs/adr/0010, "Private copy": the traces of what was removed since
+    # are kept as long, not longer.
+    if copy.written_at.date() >= day - timedelta(days=TRACE_DAYS):
+        return False
+    _logger.info("ignored a private copy older than %d days", TRACE_DAYS)
+    return True
+
+
+def _private_copy_can_replace(data_dir: Path, now: datetime) -> bool:
+    """Whether App.start_empty would bring data back from the private copy."""
+    copy = _read_private_copy()
+    return (
+        copy is not None
+        and _same_folder(copy.data_dir, data_dir)
+        and not _too_old(copy, reference_date(now))
+        and not Reach.of(copy.store).exceeds(Reach.allowed(now))
+    )
+
+
+def _data_from_future(
+    reach: Reach, data_dir: Path, now: datetime, *, has_other_data: bool
+) -> DataFromFutureError:
+    error = DataFromFutureError(
+        storage.main_file_path(data_dir=data_dir),
+        reach,
+        now,
+        has_other_data=has_other_data,
+    )
+    _logger.warning(
+        "the data file is dated %s, this device's date is %s: not merged",
+        error.latest_day,
+        error.today,
+    )
+    return error
 
 
 def _write_archive(day: Day, data_dir: Path, *, create_data_dir: bool) -> None:
@@ -290,13 +443,13 @@ def _check_reachable(data_dir: Path) -> None:
         raise DataFolderUnreachableError(data_dir) from error
 
 
-def _set_unreadable_file_aside(now: datetime, data_dir: Path) -> None:
+def _set_file_aside(now: datetime, data_dir: Path) -> None:
     # Called once the reading error is handled, never from inside its
     # except block: an OSError raised here would carry that error as its
     # context, and the interface logs the whole chain. The message of a
     # reading error can quote the file, which holds the texts (§3.18).
     aside = storage.set_aside(now, data_dir=data_dir)
-    _logger.warning("set an unreadable data file aside: %s", aside)
+    _logger.warning("set the data file aside: %s", aside)
 
 
 def _made(result: object) -> str:
@@ -376,6 +529,11 @@ class App:
         # last (SPECIFICATION.md §3.2, ADR 0009). Here rather than in Session
         # because it outlives the data it points into.
         self._undo_stack: list[str] = []
+        # How far ahead of the clock the data the user chose to use anyway
+        # goes (docs/adr/0010, "Data from the future"): for this session.
+        self._accepted_ahead = timedelta()
+        # A private copy from the future that could not be renamed.
+        self._private_copy_stays = False
         self._conflict_copies = False
         self._look_for_conflict_copies()
 
@@ -391,6 +549,7 @@ class App:
         *,
         chosen: bool = False,
         clock: Callable[[], datetime] = _default_clock,
+        accepted: Reach | None = None,
     ) -> App:
         """Load the data file, then catch up on any due rollover.
 
@@ -403,6 +562,8 @@ class App:
         DataFileMissingError or DataFileUnreadableError for start_empty to
         settle once the user has decided, FutureVersionError for a newer
         file, and OSError for a folder or file it cannot reach (§3.6).
+        DataFromFutureError for a file dated after tomorrow, unless it goes
+        no further than ``accepted``, the reach the user was shown.
 
         chosen is for a folder the user chose (§2.9, §3.17): absent or
         refusing access, it raises DataFolderUnreachableError, never a first
@@ -414,7 +575,7 @@ class App:
             _check_reachable(resolved_dir)
         storage.remove_stale_temp_files(data_dir=resolved_dir)
         if storage.data_dir_exists(data_dir=resolved_dir):
-            app = cls._load(resolved_dir, clock, chosen=chosen)
+            app = cls._load(resolved_dir, clock, chosen=chosen, accepted=accepted)
         else:
             app = cls._empty(resolved_dir, clock, StartupOutcome.FIRST_LAUNCH)
         app.ensure_day()
@@ -428,27 +589,34 @@ class App:
         *,
         chosen: bool = False,
         clock: Callable[[], datetime] = _default_clock,
+        from_future: bool = False,
     ) -> App:
-        """The user's confirmed way out of a missing or unreadable file (§3.6).
+        """The user's confirmed way out of a file that does not open (§3.6).
 
-        Reads again first: a file delivered while the confirmation was open
-        is opened as at startup, never replaced. Otherwise an unreadable file
-        is set aside and the empty day is written at once: the confirmation is the
-        gesture. This folder's private copy is merged into that day first, as
-        into a file that loads (docs/adr/0010, "Private copy"): what this
-        device wrote last is written back, never replaced by the empty day.
-        A failed write leaves write_failed set, for the banner of §3.6
-        situation 3. A failed set-aside raises OSError, situation 4.
+        Reads again first: a file delivered while the confirmation was open is
+        opened as at startup, never replaced. Otherwise a file that is
+        unreadable is set aside, or one from the future if ``from_future`` says
+        that the user was told, and the empty day is written at once: the
+        confirmation is the gesture. This folder's private copy is
+        merged into that day first, as into a file that loads (docs/adr/0010,
+        "Private copy"): what this device wrote last is written back, never
+        replaced by the empty day. A failed write leaves write_failed set, for
+        the banner of §3.6 situation 3. A failed set-aside raises OSError,
+        situation 4.
         """
-        unreadable = False
+        in_the_way = False
         try:
             return cls.open(data_dir, chosen=chosen, clock=clock)
         except DataFileMissingError:
             pass
         except DataFileUnreadableError:
-            unreadable = True
-        if unreadable:
-            _set_unreadable_file_aside(clock(), data_dir)
+            in_the_way = True
+        except DataFromFutureError:
+            if not from_future:
+                raise
+            in_the_way = True
+        if in_the_way:
+            _set_file_aside(clock(), data_dir)
         app = cls._empty(data_dir, clock, StartupOutcome.STARTED_EMPTY, chosen=chosen)
         app._take_private_copy(Store.from_session(app.session))
         if app._fingerprint is None and not app._write_failed:
@@ -458,30 +626,48 @@ class App:
         app.log_context()
         return app
 
-    def save_device_data(self) -> None:
+    def save_device_data(self, *, from_future: bool = False) -> None:
         """The user's confirmed way out of a failed re-read while running (§3.6).
 
         Memory holds the last successful read, reserve and recurring tasks
-        included, so that is what gets written, never an empty day. Reads
-        again first: a file delivered while the confirmation was open is
-        merged, never replaced. Otherwise an unreadable file is set aside and
-        memory is written at once. After a failed write, the next gesture
-        writes without asking: the user has already chosen. A failed set-aside
-        raises OSError, situation 4.
+        included, so that is what gets written, never an empty day. Reads again
+        first: a file delivered while the confirmation was open is merged, never
+        replaced. Otherwise a file that is unreadable is set aside, or one from
+        the future if ``from_future`` says that the user was told, and memory is
+        written at once: an empty day if memory is from the future as well.
+        After a failed write, the next gesture writes without asking: the user
+        has already chosen. A failed set-aside raises OSError, situation 4.
         """
-        unreadable = False
+        in_the_way = False
         try:
             self.reread()
         except DataFileMissingError:
             pass
         except DataFileUnreadableError:
-            unreadable = True
+            in_the_way = True
+        except DataFromFutureError:
+            if not from_future:
+                raise
+            in_the_way = True
         else:
             return
-        if unreadable:
-            _set_unreadable_file_aside(self.clock(), self.data_dir)
+        if in_the_way:
+            _set_file_aside(self.clock(), self.data_dir)
+        if from_future and self._memory_from_future():
+            self._leave_memory(Store(day=Day(date=reference_date(self.clock()))))
         self._fingerprint = None
         self._save_confirmed()
+
+    def use_data_from_future(self, accepted: Reach) -> None:
+        """The other way out of DataFromFutureError: merge the file as it is.
+
+        ``accepted`` is the reach the user was shown: a file that goes
+        further since raises again. Data as far ahead of the clock then merges
+        for the rest of the session: the other device keeps moving.
+        """
+        _logger.info("the user accepted data dated %s", accepted.day)
+        self._read_again(accepted=accepted)
+        self._patience.start_again()
 
     def _save_confirmed(self) -> None:
         # The confirmation is the gesture. A failed write leaves write_failed
@@ -530,7 +716,12 @@ class App:
 
     @classmethod
     def _load(
-        cls, data_dir: Path, clock: Callable[[], datetime], *, chosen: bool
+        cls,
+        data_dir: Path,
+        clock: Callable[[], datetime],
+        *,
+        chosen: bool,
+        accepted: Reach | None = None,
     ) -> App:
         path = storage.main_file_path(data_dir=data_dir)
         try:
@@ -539,6 +730,16 @@ class App:
             _logger.warning("the data file is missing: %s", path)
             raise DataFileMissingError(path) from error
         store = _parse(content, data_dir)
+        now = clock()
+        reach = Reach.of(store)
+        limits = [Reach.allowed(now)] + ([accepted] if accepted is not None else [])
+        if reach.exceeds(*limits):
+            raise _data_from_future(
+                reach,
+                data_dir,
+                now,
+                has_other_data=_private_copy_can_replace(data_dir, now),
+            )
         if not chosen:
             # Never on a chosen folder (§2.9): its rights belong to the user.
             try:
@@ -560,6 +761,7 @@ class App:
             chosen=chosen,
         )
         app._fingerprint = storage.fingerprint(content)
+        app._accepted_ahead = reach.ahead_of(now)
         app._take_private_copy(store)
         return app
 
@@ -569,31 +771,68 @@ class App:
         # startup, or with the empty day of start_empty. Only a copy of
         # this folder, recent enough that the file still holds the traces
         # of what was removed since.
-        try:
-            copy = storage.read_private_copy()
-        except FileNotFoundError:
-            return
-        except (
-            OSError,
-            ValueError,
-            KeyError,
-            TypeError,
-            FutureVersionError,
-        ) as error:
-            path = storage.private_copy_path()
-            _logger.warning(
-                "ignored a private copy that does not load: %s (%s)",
-                path,
-                type(error).__name__,
-            )
+        copy = _read_private_copy()
+        if copy is None:
             return
         if not _same_folder(copy.data_dir, self.data_dir):
             _logger.info("ignored the private copy of another data folder")
             return
-        if copy.written_at.date() < file.day.date - timedelta(days=TRACE_DAYS):
-            _logger.info("ignored a private copy older than %d days", TRACE_DAYS)
+        now = self.clock()
+        # A file from the future, used anyway, would make any copy too old.
+        if _too_old(copy, min(file.day.date, reference_date(now))):
+            return
+        if Reach.of(copy.store).exceeds(self._furthest(now)):
+            # docs/adr/0010, "Data from the future": kept under another
+            # name, since the next write replaces the copy.
+            self._set_private_copy_aside(now)
             return
         self._merge(copy.store, file)
+
+    def _set_private_copy_aside(self, now: datetime) -> None:
+        try:
+            aside = storage.set_private_copy_aside(now)
+        except OSError as error:
+            _logger.warning(
+                "could not set aside a private copy from the future: %s",
+                storage.cause(error),
+            )
+            self._private_copy_stays = True
+        else:
+            _logger.warning("set aside a private copy from the future: %s", aside)
+            self._private_copy_stays = False
+
+    def _furthest(self, now: datetime) -> Reach:
+        """How far data may go: a day ahead, or what the user accepted."""
+        try:
+            return Reach.allowed(now + self._accepted_ahead)
+        except OverflowError:
+            # Accepted up to the year 9999: nothing goes further.
+            return Reach(day=date.max, changed=datetime.max.replace(tzinfo=UTC))
+
+    def _memory_from_future(self) -> bool:
+        # docs/adr/0010, "Data from the future": this device's own clock was
+        # ahead, and was set right while Rature was running.
+        reach = Reach.of(Store.from_session(self.session))
+        return reach.exceeds(self._furthest(self.clock()))
+
+    def _leave_memory(self, store: Store) -> None:
+        """Take ``store`` in place of a memory from the future, kept aside.
+
+        What memory holds was dated by a clock since set right: merged, it
+        would take every device to that date.
+        """
+        self._keep_private_copy(Store.from_session(self.session))
+        self._set_private_copy_aside(self.clock())
+        if not self._write_failed:
+            # Rolled over by the wrong clock alone. After a failed write they
+            # may hold the only version of a change: archived, then merged.
+            self._pending_archives.clear()
+        self.session = store.into_session()
+        self._write_failed = False
+        self._merge_unsaved = False
+        self._filter_undo_stack()
+        self._reloaded = True
+        self.ensure_day()
 
     @classmethod
     def _empty(
@@ -768,6 +1007,10 @@ class App:
         # docs/adr/0010, "Private copy": after every successful write. The
         # data file is written: a copy that fails costs only the next
         # startup's safety net, never the gesture.
+        if self._private_copy_stays:
+            self._set_private_copy_aside(self.clock())
+            if self._private_copy_stays:
+                return
         try:
             storage.keep_private_copy(
                 store, data_dir=self.data_dir, written_at=self.clock()
@@ -808,7 +1051,8 @@ class App:
         Returns whether the file changed. An unchanged file leaves memory
         alone, a due rollover included: the gesture applies to the day on
         screen, and the timer rolls over within the minute. Raises what
-        open() raises for a file that vanished or no longer loads, and
+        open() raises for a file that vanished, no longer loads or is dated
+        in the future, and
         DataFolderUnreachableError for a chosen folder that is gone. A folder
         that refuses access raises OSError as is: what it means depends on
         the caller (§3.1, §3.6).
@@ -820,7 +1064,7 @@ class App:
         self._patience.start_again()
         return changed
 
-    def _read_again(self) -> bool:
+    def _read_again(self, *, accepted: Reach | None = None) -> bool:
         self._look_for_conflict_copies()
         try:
             content = storage.read_main(data_dir=self.data_dir)
@@ -828,24 +1072,41 @@ class App:
             if self._chosen:
                 _check_reachable(self.data_dir)
             if self._fingerprint is None:
-                return False  # not written yet: a first launch, or a failed write
+                # Not written yet: a first launch, or a failed write.
+                if self._memory_from_future() and not self._write_failed:
+                    self._leave_memory(
+                        Store(day=Day(date=reference_date(self.clock())))
+                    )
+                return False
             path = storage.main_file_path(data_dir=self.data_dir)
             _logger.warning("the data file is missing: %s", path)
             raise DataFileMissingError(path) from error
         digest = storage.fingerprint(content)
-        if digest == self._fingerprint:
+        memory_from_future = self._memory_from_future()
+        if digest == self._fingerprint and not memory_from_future:
             if self._merge_unsaved:
                 self._write_merge()
             return False
         # Parsed before the fingerprint is taken: a file that does not load
         # must stay "changed", so that every read raises again (§3.6).
         fresh = _parse(content, self.data_dir)
+        now = self.clock()
+        reach = Reach.of(fresh)
+        limits = [self._furthest(now)] + ([accepted] if accepted is not None else [])
+        if reach.exceeds(*limits):
+            raise _data_from_future(
+                reach, self.data_dir, now, has_other_data=not memory_from_future
+            )
+        self._accepted_ahead = max(self._accepted_ahead, reach.ahead_of(now))
         _logger.debug(
             "the data file changed: fingerprint %s, was %s",
             _short(digest),
             _short(self._fingerprint),
         )
         self._fingerprint = digest
+        if self._memory_from_future():
+            self._leave_memory(fresh)
+            return True
         self._merge(Store.from_session(self.session), fresh)
         self._reloaded = True
         return True
@@ -939,7 +1200,7 @@ class App:
     def _preview(
         self, folder: Path, now: datetime
     ) -> tuple[FolderPreview, storage.FolderContents]:
-        contents = _examine(folder, self.data_dir)
+        contents = _examine(folder, self.data_dir, now)
         has_data = contents.main is not None
         aside = None
         if has_data and self._fingerprint is not None:
@@ -990,7 +1251,9 @@ class App:
         try:
             preview, contents = self._preview(shown.folder, shown.examined_at)
         except JoinRefusedError as refused:
-            raise FolderChangedError(preview=None, refusal=refused.reason) from refused
+            raise FolderChangedError(
+                preview=None, refusal=refused.reason, dated=refused.dated
+            ) from refused
         if preview != shown:
             raise FolderChangedError(preview=preview, refusal=None)
         folder = shown.folder
@@ -1565,16 +1828,23 @@ class Opening:
         *,
         chosen: bool = False,
         clock: Callable[[], datetime] = _default_clock,
+        accepted: Reach | None = None,
     ) -> None:
         self._data_dir = data_dir
         self._chosen = chosen
         self._clock = clock
+        self._accepted = accepted
         self._patience = _Patience()
 
     def attempt(self) -> App:
         """App.open, a missing or unreadable file waited for. Writes nothing."""
         try:
-            return App.open(self._data_dir, chosen=self._chosen, clock=self._clock)
+            return App.open(
+                self._data_dir,
+                chosen=self._chosen,
+                clock=self._clock,
+                accepted=self._accepted,
+            )
         except (DataFileUnreadableError, DataFileMissingError) as error:
             if self._patience.lasts(self._clock()):
                 raise DataFileNotReadyError(*error.args) from error

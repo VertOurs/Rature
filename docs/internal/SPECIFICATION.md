@@ -977,7 +977,8 @@ journées (§2.7.5).
 - une tâche peut changer de numéro, une fois, juste après une fusion
 - tout repose sur l'horloge des appareils, réglée automatiquement
   d'habitude. Rature note dans son journal une date venue du futur de plus
-  de 5 minutes
+  de 5 minutes, et ne fusionne pas celle de plus d'un jour (« Données
+  venues du futur », ci-dessous)
 - deux appareils qui archivent la même journée avant d'avoir reçu
   l'archive de l'autre : l'outil de synchronisation n'en garde qu'une, et
   ce que seul l'autre appareil avait rayé ou ajouté ce jour-là manque
@@ -992,6 +993,23 @@ journées (§2.7.5).
   situation 3). Une relecture qui trouve ensuite un fichier changé le
   fusionne avec les données fraîches au lieu de le perdre. La bannière
   d'échec disparaît à l'écriture réussie suivante
+
+**Données venues du futur.** Ajouté le 27 décembre 2026 (ADR 0010, « Data
+from the future »). Un fichier dont la journée dépasse de plus d'un jour la
+date de référence de l'appareil, ou qui contient un changement (élément,
+trace, suppression, ordre, figeage) daté de plus de 24 heures après son
+horloge, n'est pas fusionné : une des deux horloges est fausse. Rien n'est
+écrit, et l'utilisateur décide (§3.6). La date d'un item programmé et les
+jours sautés d'une récurrente sont normaux dans le futur : ils ne comptent
+pas. Une fois le fichier utilisé quand même, des données aussi en avance sur
+l'horloge se fusionnent sans question jusqu'à la fermeture. Si c'est
+l'horloge de cet appareil qui était en avance et qu'on la règle sans fermer
+Rature, la mémoire vient du futur elle aussi : à la relecture suivante, un
+fichier normal la remplace, et elle est gardée dans une copie mise de côté
+dans le dossier d'état ; un fichier en avance affiche le message. Une copie privée venue du futur, face à un fichier qui n'en
+vient pas, est renommée à côté dans le dossier d'état, jamais fusionnée ni
+effacée. Un dossier dont les données viennent du futur ne se rejoint pas
+(§3.17).
 
 **Fichier illisible ou absent.** Rature n'écrit jamais d'office une
 journée vide et ne renomme jamais un fichier qu'elle ne peut pas lire :
@@ -1670,6 +1688,19 @@ cas, un seul message bloquant, sans rien écrire :
   reste en situation 4 ; au retour du focus, elle ne va qu'au journal
   (§3.1)
 
+S'y ajoute, le 27 décembre 2026, un fichier **venu du futur** (§2.9), avec
+son propre message : il nomme la date du fichier et celle de l'appareil, et
+propose quatre sorties. « Réessayer », après avoir réglé l'horloge. Mettre
+de côté, avec la même confirmation et la même suite que pour un fichier
+illisible, au démarrage comme en cours d'exécution ; si l'appareil n'a pas
+d'autres données à remettre, la confirmation dit que la journée, la réserve
+et les récurrentes seront vides. « Utiliser quand
+même », après une confirmation : il est fusionné tel quel, la journée
+en cours peut se terminer, et la question revient à chaque démarrage
+jusqu'à cette date. « Quitter ». Sans attente de 30 secondes : un fichier
+qui se charge n'est pas en cours de livraison. C'est un `AdwAlertDialog`,
+qui empile ses boutons.
+
 **Attente de 30 secondes.** Pour les deux premiers cas (fichier illisible
 ou disparu), le message ne sort qu'après 30 secondes : le fichier est
 peut-être en cours de livraison par l'outil de synchronisation. La même
@@ -1886,6 +1917,9 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Message bloquant, fichier illisible | `The data file cannot be read.`, `It may still be syncing, or it may be damaged: %s`, `Try Again`, `Set Aside and Start Empty`, `Quit` |
 | Message bloquant, fichier disparu | `The data file is missing.`, `No data file was found in this folder: %s`, `Try Again`, `Start Empty`, `Quit` |
 | Message bloquant, dossier inaccessible | `Rature cannot reach its data folder.`, `It may have been moved or deleted, or access to it removed: %s`, `Try Again`, `Choose a Folder…`, `Quit` |
+| Message bloquant, fichier venu du futur | `The data file is dated in the future.`, `It is dated %(file_date)s, but this device says %(today)s. The clock of one of your devices may be wrong: set it, then try again.`, `Nothing was taken from this file: %s`, `Try Again`, `Set Aside`, `Use Anyway`, `Quit` |
+| Confirmation de mise de côté, sans autre donnée | `Start from an empty day?`, `This device holds no other data. The day, the reserve and the recurring tasks will be empty. The file set aside keeps them.`, `Cancel`, `Start Empty` |
+| Confirmation d'un fichier venu du futur | `Use this file anyway?`, `The current day may end now, and Rature will ask again at each start until %s.`, `Cancel`, `Use Anyway` |
 | Confirmation de journée vide | `Start from an empty day?`, `Rature brings back what this device last saved, if it still holds a copy.` (au démarrage seulement, avant la phrase suivante), `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Start Empty`. En rejoignant un dossier sans donnée locale (§3.17), plus la ligne d'attente de la première synchronisation du dialogue pour rejoindre |
 | Message bloquant en cours d'exécution, fichier illisible | mêmes titre et détail qu'au démarrage, `Try Again`, `Set Aside and Save This Device's Data`, `Quit` |
 | Message bloquant en cours d'exécution, fichier disparu | mêmes titre et détail qu'au démarrage, `Try Again`, `Save This Device's Data`, `Quit` |
@@ -1894,12 +1928,12 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Dialogue pour rejoindre, dossier avec données | `Use the data in this folder?`, `Your current data will be set aside as %s, in the previous folder.`, `Use This Folder` |
 | Dialogue pour rejoindre, dossier sans `data.json` | `Copy your data to this folder?`, `If this folder is synced, wait until its first sync has finished before copying.`, `Copy Data Here` |
 | Dialogue pour rejoindre, lignes communes | `This folder also contains other files.`, `Archives stay in the previous folder: %s` (dossier avec `data.json`, ou dossier qui contient déjà `archive/`), `Cancel` |
-| Dialogue pour rejoindre, refus | `This folder cannot be used.`, `Its data file cannot be read: %s`, `Its data file was saved by a newer version of Rature: %s`, `This is already the data folder: %s`, `This folder cannot be read: %s`, `Close` |
+| Dialogue pour rejoindre, refus | `This folder cannot be used.`, `Its data file cannot be read: %s`, `Its data file was saved by a newer version of Rature: %s`, `Its data file is dated in the future, %(date)s: %(path)s`, `This is already the data folder: %s`, `This folder cannot be read: %s`, `Close` |
 | Bouton de fermeture de bannière | `Dismiss` |
 | Alerte version future | `This file was saved by a newer version of Rature.`, `Opening it could overwrite data. Update Rature to open this file: %s`, `Quit` |
 | Alerte dossier de données inutilisable | `Rature could not use its data folder.`, `Check that this folder can be read and written, and that the disk is not full: %s`, `Quit` au démarrage, `Close` en cours d'exécution |
 | Format de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `%A %-d %B` |
-| Format de la date avec année (barre latérale de la fenêtre d'archives) | `%-d %B %Y` |
+| Format de la date avec année (barre latérale de la fenêtre d'archives, messages sur un fichier venu du futur) | `%-d %B %Y` |
 | Format de la date courte (date d'un item de réserve, §3.3) | `%b %-d`, et `%b %-d, %Y` hors de l'année de la date de référence |
 
 Aucun de ces textes ne félicite, n'encourage, ne compte ni ne compare, §2.3.
@@ -2392,8 +2426,9 @@ ignorant les entrées propres à Syncthing (`.stfolder`, `.stignore`,
   %s`
 - **Dans tous les cas** : si le dossier contient d'autres fichiers visibles,
   le dialogue le dit
-- **Le `data.json` du dossier est illisible ou écrit par une version plus
-  récente** : le dossier est refusé, avec le motif, et rien ne change
+- **Le `data.json` du dossier est illisible, écrit par une version plus
+  récente ou venu du futur (§2.9)** : le dossier est refusé, avec le motif,
+  et rien ne change
 - **Le dossier est le dossier de données courant**, quel que soit le
   chemin rendu par le portail : refusé, avec le motif, et rien ne change.
   Le rejoindre ne changerait rien : on prendrait le fichier même qu'on

@@ -12,6 +12,15 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- A device whose clock is set ahead no longer drags the others to its
+  date. A data file dated more than a day after this device's clock, or
+  holding a change dated that far ahead, is not merged: a message names
+  both dates and offers to try again, to set the file aside and keep this
+  device's data, or to use it anyway. The date of a scheduled reserve item
+  does not count.
+
 ## [2.6.0] - 2026-12-26
 
 A reserve item can be scheduled for a date, and a recurring task can run
