@@ -9,7 +9,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rature\n"
 "Report-Msgid-Bugs-To: https://github.com/VertOurs/Rature/issues\n"
-"POT-Creation-Date: 2026-12-27 08:45+0000\n"
+"POT-Creation-Date: 2026-12-27 09:10+0000\n"
 "PO-Revision-Date: 2026-10-29 19:00+0100\n"
 "Last-Translator: Machine translation\n"
 "Language-Team: Russian\n"
@@ -571,7 +571,7 @@ msgid "Schedule"
 msgstr "Запланировать"
 
 #: data/ui/schedule_dialog.ui:20 data/ui/recurring_form.ui:22
-#: src/rature/ui/application.py:355 src/rature/ui/application.py:477
+#: src/rature/ui/application.py:355 src/rature/ui/application.py:492
 #: src/rature/ui/data_folder.py:217
 msgid "Cancel"
 msgstr "Отмена"
@@ -699,7 +699,7 @@ msgid "General"
 msgstr "Общие"
 
 #: data/ui/shortcuts.ui:15 src/rature/ui/application.py:323
-#: src/rature/ui/application.py:405 src/rature/ui/application.py:516
+#: src/rature/ui/application.py:405 src/rature/ui/application.py:531
 msgid "Quit"
 msgstr "Выйти"
 
@@ -833,12 +833,12 @@ msgstr "Файл данных отсутствует."
 msgid "No data file was found in this folder: %s"
 msgstr "В этой папке не найден файл данных: %s"
 
-#: src/rature/ui/application.py:265 src/rature/ui/application.py:466
-#: src/rature/ui/data_folder.py:191
+#: src/rature/ui/application.py:265 src/rature/ui/application.py:464
+#: src/rature/ui/application.py:481 src/rature/ui/data_folder.py:191
 msgid "Start Empty"
 msgstr "Начать с пустого"
 
-#: src/rature/ui/application.py:267 src/rature/ui/application.py:473
+#: src/rature/ui/application.py:267 src/rature/ui/application.py:488
 msgid "Save This Device's Data"
 msgstr "Сохранить данные этого устройства"
 
@@ -903,18 +903,27 @@ msgstr ""
 #. into the folder as soon as it is confirmed. On a second
 #. computer, an empty folder has most often not finished its
 #. first sync: the empty day would go to the other device.
-#: src/rature/ui/application.py:451 src/rature/ui/data_folder.py:183
+#: src/rature/ui/application.py:458 src/rature/ui/application.py:466
+#: src/rature/ui/data_folder.py:183
 msgid "Start from an empty day?"
 msgstr "Начать с пустого дня?"
 
-#: src/rature/ui/application.py:457
+#: src/rature/ui/application.py:460
+msgid ""
+"This device holds no other data. The day, the reserve and the recurring "
+"tasks will be empty. The file set aside keeps them."
+msgstr ""
+"На этом устройстве нет других данных. День, запас и повторяющиеся задачи "
+"будут пустыми. Они сохранены в отложенном файле."
+
+#: src/rature/ui/application.py:472
 msgid ""
 "Rature brings back what this device last saved, if it still holds a copy."
 msgstr ""
 "Rature вернёт то, что это устройство сохранило последним, если у него ещё "
 "есть копия."
 
-#: src/rature/ui/application.py:461 src/rature/ui/application.py:470
+#: src/rature/ui/application.py:476 src/rature/ui/application.py:485
 #: src/rature/ui/data_folder.py:186
 msgid ""
 "Changes made on your other synced devices will come back at their next sync."
@@ -922,16 +931,16 @@ msgstr ""
 "Изменения, сделанные на других ваших синхронизируемых устройствах, вернутся "
 "при их следующей синхронизации."
 
-#: src/rature/ui/application.py:468
+#: src/rature/ui/application.py:483
 msgid "Save this device's data?"
 msgstr "Сохранить данные этого устройства?"
 
 #. SPECIFICATION.md §3.6 situation 4.
-#: src/rature/ui/application.py:485
+#: src/rature/ui/application.py:500
 msgid "Rature could not use its data folder."
 msgstr "Rature не удалось использовать папку данных."
 
-#: src/rature/ui/application.py:488
+#: src/rature/ui/application.py:503
 #, python-format
 msgid ""
 "Check that this folder can be read and written, and that the disk is not "
@@ -940,7 +949,7 @@ msgstr ""
 "Проверьте, что эта папка доступна для чтения и записи и что диск не "
 "заполнен: %s"
 
-#: src/rature/ui/application.py:501 src/rature/ui/data_folder.py:155
+#: src/rature/ui/application.py:516 src/rature/ui/data_folder.py:155
 #: src/rature/ui/window.py:641
 msgid "Close"
 msgstr "Закрыть"

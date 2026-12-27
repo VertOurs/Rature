@@ -142,6 +142,31 @@ def test_setting_aside_keeps_this_devices_data(
     assert _shown(window) == ["buy bread"]
 
 
+def test_setting_aside_with_nothing_else_says_it_starts_empty(
+    window: RatureWindow, app: App, now: list[datetime]
+) -> None:
+    # This device's own clock was ahead, and has just been set right.
+    right = now[0]
+    now[0] += AHEAD
+    app.ensure_day()
+    type_into(window.day_view.entry, "dated ahead")
+    now[0] = right
+    window._on_reread_tick()
+
+    _dialog().press("Set Aside")
+    confirmation = FakeAlertDialog.shown[-1]
+
+    assert confirmation.get_message() == "Start from an empty day?"
+    assert confirmation.get_detail() == (
+        "This device holds no other data. The day, the reserve and the "
+        "recurring tasks will be empty. The file set aside keeps them."
+    )
+    confirmation.press("Start Empty")
+    process_events()
+    assert _shown(window) == []
+    assert app.session.day.date == right.date()
+
+
 def test_using_the_file_anyway_asks_first(
     window: RatureWindow, app: App, now: list[datetime], deliver: Callable[[], bytes]
 ) -> None:

@@ -171,10 +171,10 @@ class RatureApplication(Adw.Application):
 
         self._settle(attempt)
 
-    def _start_empty(self) -> None:
+    def _start_empty(self, *, from_future: bool = False) -> None:
         def attempt() -> None:
             folder, chosen = self._setting_folder()
-            self._app = App.start_empty(folder, chosen=chosen)
+            self._app = App.start_empty(folder, chosen=chosen, from_future=from_future)
 
         self._settle(attempt)
 
@@ -295,7 +295,7 @@ class RatureApplication(Adw.Application):
             if response == try_again:
                 self._try_again()
             elif response == aside:
-                self._confirm_way_out(show_again)
+                self._confirm_way_out(show_again, future=error)
             elif response == anyway:
                 self._confirm_use_anyway(error, show_again)
             else:
@@ -431,7 +431,12 @@ class RatureApplication(Adw.Application):
             on_choice=on_choice,
         )
 
-    def _confirm_way_out(self, show_again: Callable[[], None]) -> None:
+    def _confirm_way_out(
+        self,
+        show_again: Callable[[], None],
+        *,
+        future: DataFromFutureError | None = None,
+    ) -> None:
         cancel, confirm = 0, 1
         window = self._failing_window
 
@@ -443,11 +448,21 @@ class RatureApplication(Adw.Application):
             if choice != confirm:
                 show_again()
             elif window is None:
-                self._start_empty()
+                self._start_empty(from_future=future is not None)
             else:
-                self._settle(window.app.save_device_data)
+                self._settle(
+                    lambda: window.app.save_device_data(from_future=future is not None)
+                )
 
-        if window is None:
+        if future is not None and not future.has_other_data:
+            message = _("Start from an empty day?")
+            detail = _(
+                "This device holds no other data. The day, the reserve and "
+                "the recurring tasks will be empty. "
+                "The file set aside keeps them."
+            )
+            confirm_label = _("Start Empty")
+        elif window is None:
             message = _("Start from an empty day?")
             detail = "\n\n".join(
                 [
