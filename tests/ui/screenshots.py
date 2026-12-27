@@ -283,7 +283,9 @@ def test_data_from_the_future(
     application: RatureApplication, window: RatureWindow, app: App, shoot: Shoot
 ) -> None:
     reach = Reach(day=date(2026, 10, 3), changed=app.clock())
-    error = DataFromFutureError(app.data_dir / "data.json", reach, app.clock())
+    error = DataFromFutureError(
+        app.data_dir / "data.json", reach, app.clock(), has_other_data=True
+    )
     application.report_read_failure(window, error)
     process_events()
     shoot("10-data-from-the-future", window)
