@@ -25,6 +25,10 @@ _PKGDATADIR = Path(os.environ["RATURE_UI_PREFIX"]) / "share" / "rature"
 # and compiled resources included.
 sys.path.insert(0, str(_PKGDATADIR))
 
+# ui-tests.sh sets it too. Before gi, which reads it once: a run by hand must
+# not write the window's size or the data folder to the real settings.
+os.environ["GSETTINGS_BACKEND"] = "memory"
+
 import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")
