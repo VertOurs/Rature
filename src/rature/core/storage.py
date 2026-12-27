@@ -94,13 +94,25 @@ def describe_folder(folder: Path, *, chosen: bool) -> str:
     parts = ["chosen" if chosen else "default"]
     if _PORTAL_PATH.fullmatch(str(folder)):
         parts.append("through the document portal")
-        try:
-            host = os.getxattr(folder, _PORTAL_HOST_PATH)
-        except OSError:
-            pass
-        else:
-            parts.append("on the host: " + host.rstrip(b"\0").decode(errors="replace"))
+        host = host_path(folder)
+        if host is not None:
+            parts.append(f"on the host: {host}")
     return ", ".join(parts)
+
+
+def host_path(folder: Path) -> str | None:
+    """The folder on the host behind a path of the document portal, to show.
+
+    None for any other path, and when the portal does not say. Never a path
+    to open: the sandbox reaches the folder only through the portal's.
+    """
+    if not _PORTAL_PATH.fullmatch(str(folder)):
+        return None
+    try:
+        host = os.getxattr(folder, _PORTAL_HOST_PATH)
+    except OSError:
+        return None
+    return host.rstrip(b"\0").decode(errors="replace")
 
 
 def _read(path: Path) -> bytes:

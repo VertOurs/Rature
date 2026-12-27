@@ -6,8 +6,8 @@
   <template class="RatureStatisticsRow" parent="GtkBox">
     <!-- Every cell's text is set from Python: a locale-formatted date and
          locale-formatted integers, none of them catalogue strings. The
-         column geometry here matches the header and total rows of
-         statistics_window.ui so the columns line up. -->
+         margins match the header and total rows of statistics_window.ui, and
+         StatisticsWindow gives each count the width of its heading. -->
     <property name="spacing">12</property>
     <property name="margin-start">12</property>
     <property name="margin-end">12</property>
@@ -21,25 +21,21 @@
     </child>
     <child>
       <object class="GtkLabel" id="added_cell">
-        <property name="width-chars">8</property>
         <property name="xalign">1</property>
       </object>
     </child>
     <child>
       <object class="GtkLabel" id="struck_cell">
-        <property name="width-chars">8</property>
         <property name="xalign">1</property>
       </object>
     </child>
     <child>
       <object class="GtkLabel" id="deleted_cell">
-        <property name="width-chars">8</property>
         <property name="xalign">1</property>
       </object>
     </child>
     <child>
       <object class="GtkLabel" id="reserve_cell">
-        <property name="width-chars">10</property>
         <property name="xalign">1</property>
       </object>
     </child>

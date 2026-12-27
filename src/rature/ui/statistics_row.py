@@ -44,3 +44,9 @@ class StatisticsRow(Gtk.Box):
         self.struck_cell.set_text(str(struck))
         self.deleted_cell.set_text(str(deleted))
         self.reserve_cell.set_text(str(to_reserve))
+
+    def set_column_widths(self, widths: list[int]) -> None:
+        """Give each count the width of its column's heading."""
+        cells = (self.added_cell, self.struck_cell, self.deleted_cell)
+        for cell, width in zip((*cells, self.reserve_cell), widths, strict=True):
+            cell.set_size_request(width, -1)

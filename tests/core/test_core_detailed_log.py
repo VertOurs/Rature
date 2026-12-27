@@ -26,7 +26,7 @@ from rature.core.app import (
     GestureRefusedError,
     LockedError,
 )
-from rature.core.storage import Store, cause, describe_folder
+from rature.core.storage import Store, cause, describe_folder, host_path
 
 PARIS = timezone(timedelta(hours=2))
 _NOW = datetime(2026, 8, 24, 10, 0, tzinfo=PARIS)
@@ -78,17 +78,25 @@ def test_a_portal_path_gives_the_folder_on_the_host(
 ) -> None:
     asked: list[tuple[Path, str]] = []
 
-    def host_path(path: Path, attribute: str) -> bytes:
+    def attribute_of(path: Path, attribute: str) -> bytes:
         asked.append((path, attribute))
         return b"/home/someone/Sync/rature\0"
 
-    monkeypatch.setattr(os, "getxattr", host_path)
+    monkeypatch.setattr(os, "getxattr", attribute_of)
     folder = Path("/run/user/1000/doc/1a2b3c4d/rature")
 
     assert describe_folder(folder, chosen=True) == (
         "chosen, through the document portal, on the host: /home/someone/Sync/rature"
     )
-    assert asked == [(folder, "user.document-portal.host-path")]
+    assert host_path(folder) == "/home/someone/Sync/rature"
+    assert set(asked) == {(folder, "user.document-portal.host-path")}
+
+
+def test_a_path_that_is_not_the_portals_is_shown_as_it_is(
+    app: App, data_dir: Path
+) -> None:
+    assert host_path(data_dir) is None
+    assert app.shown_data_dir == str(data_dir)
 
 
 def test_a_portal_that_does_not_say_is_still_named(

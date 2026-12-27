@@ -6,6 +6,24 @@ condense en trois lignes. Ce qui est durable part dans un ADR ou dans
 
 ## Avancement
 
+- **27 décembre 2026 : correctifs de la 2.6.1.** Pertes de données connues
+  et deux défauts d'affichage, sans changement de format. Cinq PR
+  indépendantes en brouillon, à fusionner dans cet ordre, chacune remise à
+  jour avec `main` avant la suivante :
+  #270 (K2, tests isolés des vraies données), #271 (CH1, K3, données datées
+  du futur), #272 (CH2, K4, « Choose a Folder… » depuis un dossier
+  injoignable), #273 (CH5, K5, dernière écriture avant de quitter), puis la
+  PR d'affichage (formulaire à 360 de large, colonnes des Statistiques,
+  chemin réel du dossier).
+  Décisions de VertOurs du 27 décembre : quatre sorties au message « daté du
+  futur », même protection au démarrage avec la copie privée ; un dossier
+  choisi qui a des données est pris tel quel, celles de l'appareil gardées à
+  côté.
+  **Reste à la charge de VertOurs** : tester à l'écran, relire les textes
+  français, fusionner, publier. Version : des `fix` seulement, donc un
+  correctif, `2.6.1`.
+  Avant de reconstruire l'APK sur ce core, le compagnon doit traiter
+  `DataFromFutureError` (`_READ_FAILURES` de `companion.py`).
 - **26 décembre 2026 : captures automatiques des écrans**, demandées par
   VertOurs. Le job `ui` de la CI photographie chaque écran
   (`tests/ui/screenshots.py`) en anglais et en français, clair et sombre,

@@ -39,7 +39,7 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkLabel">
+                          <object class="GtkLabel" id="heading_added">
                             <property name="label" translatable="yes">Added</property>
                             <property name="width-chars">8</property>
                             <property name="xalign">1</property>
@@ -49,7 +49,7 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkLabel">
+                          <object class="GtkLabel" id="heading_struck">
                             <property name="label" translatable="yes">Struck</property>
                             <property name="width-chars">8</property>
                             <property name="xalign">1</property>
@@ -59,7 +59,7 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkLabel">
+                          <object class="GtkLabel" id="heading_deleted">
                             <property name="label" translatable="yes">Deleted</property>
                             <property name="width-chars">8</property>
                             <property name="xalign">1</property>
@@ -69,7 +69,7 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkLabel">
+                          <object class="GtkLabel" id="heading_reserve">
                             <property name="label" translatable="yes">To reserve</property>
                             <property name="width-chars">10</property>
                             <property name="xalign">1</property>
@@ -91,6 +91,9 @@
                           <object class="GtkListBox" id="rows">
                             <property name="selection-mode">none</property>
                             <property name="show-separators">true</property>
+                            <style>
+                              <class name="rature-statistics"/>
+                            </style>
                           </object>
                         </property>
                       </object>
@@ -172,4 +175,30 @@
       </object>
     </property>
   </template>
+  <!-- One group per column, for its heading and its total. The rows are not
+       in them, see StatisticsWindow. -->
+  <object class="GtkSizeGroup">
+    <widgets>
+      <widget name="heading_added"/>
+      <widget name="total_added"/>
+    </widgets>
+  </object>
+  <object class="GtkSizeGroup">
+    <widgets>
+      <widget name="heading_struck"/>
+      <widget name="total_struck"/>
+    </widgets>
+  </object>
+  <object class="GtkSizeGroup">
+    <widgets>
+      <widget name="heading_deleted"/>
+      <widget name="total_deleted"/>
+    </widgets>
+  </object>
+  <object class="GtkSizeGroup">
+    <widgets>
+      <widget name="heading_reserve"/>
+      <widget name="total_reserve"/>
+    </widgets>
+  </object>
 </interface>

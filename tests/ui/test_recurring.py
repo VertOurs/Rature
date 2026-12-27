@@ -7,6 +7,7 @@ tests is Monday 24 August 2026.
 """
 
 import pytest
+from gi.repository import Gtk
 from ui_helpers import process_events
 
 from rature.core.app import App, Cadence
@@ -246,3 +247,31 @@ def test_an_every_other_week_template_keeps_its_week_through_the_form(
 
     (template,) = app.session.recurring
     assert (template.weekdays, template.every_other_week_from) == ([1, 3], start)
+
+
+def _least_width(form: RecurringForm) -> int:
+    process_events()
+    minimum, _natural, _, _ = form.get_child().measure(Gtk.Orientation.HORIZONTAL, -1)
+    return minimum
+
+
+def test_the_form_fits_a_window_360_wide(window: RatureWindow) -> None:
+    # SPECIFICATION.md §3.7. With the French labels: longer than most, and
+    # the ones that pushed Save and Sunday out of the window.
+    form = _new_form(window)
+    form.weekly_toggle.set_label("Jours de la semaine")
+    form.monthly_toggle.set_label("Chaque mois")
+    form.this_week_toggle.set_label("Cette semaine")
+    form.next_week_toggle.set_label("Semaine prochaine")
+    form.save_button.set_label("Enregistrer")
+    form.cancel_button.set_label("Annuler")
+    names = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
+    for toggle, name in zip(form._day_toggles, names, strict=True):
+        toggle.set_label(name)
+    form.every_other_week_check.set_active(True)
+
+    assert _least_width(form) <= 360
+
+    form.monthly_toggle.set_active(True)
+
+    assert _least_width(form) <= 360

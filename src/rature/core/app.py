@@ -380,6 +380,15 @@ class App:
         self._look_for_conflict_copies()
 
     @property
+    def shown_data_dir(self) -> str:
+        """The data folder as the user knows it, never a path to open.
+
+        Under Flatpak, the portal's own path (/run/user/…/doc/…) says
+        nothing to the user: the folder on the host, when the portal tells.
+        """
+        return storage.host_path(self.data_dir) or str(self.data_dir)
+
+    @property
     def can_undo(self) -> bool:
         """A deletion made on this device today can still be undone."""
         return bool(self._undo_stack)

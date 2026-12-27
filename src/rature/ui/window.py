@@ -634,7 +634,7 @@ class RatureWindow(Adw.ApplicationWindow):
         alert(
             self,
             _("Data Folder"),
-            [_("Rature keeps its data in: %s") % self.app.data_dir],
+            [_("Rature keeps its data in: %s") % self.app.shown_data_dir],
             [
                 ("close", _("Close")),
                 ("open", _("Open Folder")),

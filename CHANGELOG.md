@@ -12,6 +12,14 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- The form of a recurring task fits a window 360 wide: Save and the seven
+  days are all visible.
+- The headings of the Statistics window line up with their figures.
+- Under Flatpak, the Data Folder dialog shows the real path of the folder
+  instead of the sandbox's own (`/run/user/…`).
+
 ## [2.6.0] - 2026-12-26
 
 A reserve item can be scheduled for a date, and a recurring task can run
