@@ -89,16 +89,20 @@ def changes(before: Store, after: Store) -> Changes:
 
 
 def latest_time(store: Store) -> datetime:
-    """The latest time ``store`` holds: items, traces, reorders, freezing.
+    """The latest time a merge can compare: when something was changed.
 
-    docs/adr/0010: Rature notes a time from more than 5 minutes in its
-    future, the sign of a device clock set wrong.
+    Items, traces, deletions, reorders, freezing. docs/adr/0010: Rature
+    notes a time from more than 5 minutes in its future, the sign of a
+    device clock set wrong, and refuses one from more than a day. The day
+    a reserve item is scheduled for and the days a template skips are
+    plans, not times of a change: they lie in the future by nature.
     """
     day = store.day
     items: list[Dated] = [*day.tasks, *store.reserve, *store.tomorrow]
     items += store.recurring
     times = [item.modified for item in items]
     times += [trace.at for trace in day.removed + store.removed]
+    times += [entry.deleted_at for entry in day.deletions]
     times += [day.order_modified, day.locked_modified]
     times += [store.reserve_order_modified, store.tomorrow_order_modified]
     return max(times)

@@ -314,8 +314,9 @@ def _decode_main(original: bytes) -> tuple[Store, int]:
 class FolderContents:
     """What a folder holds before Rature joins it, SPECIFICATION.md §3.17."""
 
-    # The bytes of a valid data.json, None when there is none.
+    # The bytes of a valid data.json and what they hold, None without one.
     main: bytes | None
+    store: Store | None
     has_archive: bool
     # A visible entry other than data.json and archive/.
     other_files: bool
@@ -334,11 +335,13 @@ def examine_folder(folder: Path) -> FolderContents:
     with os.scandir(folder) as entries:
         names = {entry.name for entry in entries}
     main: bytes | None = None
+    store: Store | None = None
     if _MAIN_FILE in names:
         main = read_main(data_dir=folder)
-        _decode_main(main)
+        store, _ = _decode_main(main)
     return FolderContents(
         main=main,
+        store=store,
         has_archive=_ARCHIVE_DIR in names,
         other_files=any(
             not name.startswith(".") and name not in {_MAIN_FILE, _ARCHIVE_DIR}
@@ -588,6 +591,17 @@ def forget_private_copy() -> None:
     private_copy_path().unlink(missing_ok=True)
 
 
+def set_private_copy_aside(now: datetime) -> Path:
+    """Rename the private copy out of the way; return its new name.
+
+    For a copy dated in the future (docs/adr/0010): not merged, and the
+    next write would replace it.
+    """
+    dest = _aside_name(private_copy_path(), now)
+    private_copy_path().rename(dest)
+    return dest
+
+
 def set_aside_path(now: datetime, *, data_dir: Path | None = None) -> Path:
     """The name a file set aside now gets: data.json.<stamp>.bak.
 
@@ -595,7 +609,10 @@ def set_aside_path(now: datetime, *, data_dir: Path | None = None) -> Path:
     reads it. On a name collision (two within the same second), a numeric
     suffix is added rather than overwriting the earlier file.
     """
-    path = (data_dir or xdg_data_dir()) / _MAIN_FILE
+    return _aside_name(main_file_path(data_dir=data_dir), now)
+
+
+def _aside_name(path: Path, now: datetime) -> Path:
     stamp = now.strftime("%Y%m%d-%H%M%S")
     dest = path.with_name(f"{path.name}.{stamp}.bak")
     suffix = 2

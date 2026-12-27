@@ -35,6 +35,8 @@ PARIS = timezone(timedelta(hours=2))
 MONDAY = date(2026, 8, 24)
 TUESDAY = date(2026, 8, 25)
 FORMATS = Path(__file__).parents[1] / "data" / "formats"
+# The day of formats/v1.0.0: before it, that file comes from the future.
+FORMAT_DAY = date(2026, 8, 27)
 
 
 def _on(day: date):
@@ -227,7 +229,7 @@ def test_an_older_format_is_backed_up_in_the_folder_on_joining(
     local: Path, folder: Path
 ) -> None:
     shutil.copy(FORMATS / "v1.0.0" / "data.json", folder / "data.json")
-    app = App.open(local, clock=_on(MONDAY))
+    app = App.open(local, clock=_on(FORMAT_DAY))
     app.examine(folder)
     assert _listing(folder) == {"data.json"}
 
@@ -269,7 +271,7 @@ def test_a_failed_load_leaves_the_previous_folder_alone(
 ) -> None:
     shutil.copy(FORMATS / "v1.0.0" / "data.json", folder / "data.json")
     app = App.open(local, clock=_on(MONDAY))
-    app.clock = _on(TUESDAY)
+    app.clock = _on(FORMAT_DAY)
     app.ensure_day()
     shown = app.examine(folder)
 
