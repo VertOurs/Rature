@@ -66,7 +66,7 @@ class ReserveView(Adw.Bin):
         # SPECIFICATION.md §3.2's "losing focus commits" applied to another
         # trigger: rebuilding the rows would otherwise discard whatever the
         # user was mid-typing.
-        self._commit_pending_renames()
+        self.commit_pending_renames()
         reserve = self.app.session.reserve
         with list_helpers.keeping_place(self.scrolled_window, self.item_list):
             list_helpers.clear(self.item_list)
@@ -94,6 +94,7 @@ class ReserveView(Adw.Bin):
             entry.grab_focus()
             list_helpers.scroll_to_bottom(self.scrolled_window)
 
-    def _commit_pending_renames(self) -> None:
+    def commit_pending_renames(self) -> None:
+        """Commit the names being typed, before their rows go."""
         for row in list_helpers.rows(self.item_list):
             row.commit_pending_rename()

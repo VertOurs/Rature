@@ -252,6 +252,11 @@ class RatureWindow(Adw.ApplicationWindow):
             )
         )
 
+    def commit_pending_renames(self) -> None:
+        """Commit the names being typed, as losing the focus does (§3.2)."""
+        for view in (self.day_view, self.tomorrow_view, self.reserve_view):
+            view.commit_pending_renames()
+
     def _on_is_active_changed(self, _window: Gtk.Window, _param: object) -> None:
         if self.is_active():
             self._catch_up_when_free()
@@ -261,6 +266,8 @@ class RatureWindow(Adw.ApplicationWindow):
         # never rebuild a row under an open menu or rename.
         if self._row_editor_open():
             self._catch_up_waiting = True
+            return
+        if self.get_application().quit_question_shown:
             return
         self._catch_up_waiting = False
         self._perform(self._catch_up, clear_banner_on_success=False)
@@ -313,7 +320,8 @@ class RatureWindow(Adw.ApplicationWindow):
         # docs/adr/0010, "Automatic re-read": as on return of focus, but
         # never under an open menu or rename, nor during a drag, which a
         # rebuild would cut short, nor behind a message of §3.6, which
-        # reads again on its own terms. The next tick reads.
+        # reads again on its own terms, nor behind the question asked before
+        # quitting, which a message would hide. The next tick reads.
         if self._left_application():
             self._reread_id = 0
             return GLib.SOURCE_REMOVE
@@ -325,6 +333,7 @@ class RatureWindow(Adw.ApplicationWindow):
             self._row_editor_open()
             or dragging
             or self.get_application().read_failure_shown
+            or self.get_application().quit_question_shown
         ):
             return GLib.SOURCE_CONTINUE
         self._perform(self._poll, clear_banner_on_success=False)
@@ -703,6 +712,12 @@ class RatureWindow(Adw.ApplicationWindow):
             self.maximize()
 
     def _on_close_request(self, _window: Gtk.Window) -> bool:
+        # The close button leaves as Ctrl+Q does, and may ask first (§3.1).
+        self.get_application().leave(self, self.destroy)
+        return Gdk.EVENT_STOP
+
+    def save_geometry(self) -> None:
+        """Keep the size of the window for the next launch."""
         # SPECIFICATION.md §3.1: no Gio.Settings.bind on width/height, they
         # would otherwise capture the maximized window's dimensions as if
         # they were the user's chosen size.
@@ -712,4 +727,3 @@ class RatureWindow(Adw.ApplicationWindow):
             width, height = self.get_default_size()
             self._settings.set_int("window-width", width)
             self._settings.set_int("window-height", height)
-        return False

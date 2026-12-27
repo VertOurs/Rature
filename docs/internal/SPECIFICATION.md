@@ -1100,6 +1100,14 @@ Shortcuts (§3.18).
 liaison `Gio.Settings.bind` sur la largeur et la hauteur : elle enregistre
 les dimensions transitoires de l'état maximisé.
 
+**Quitter.** Une seule sortie pour la croix, `Ctrl+Q` et le bouton `Quit`
+d'un message affiché en cours d'exécution (décision du 27 décembre 2026) :
+un nom en cours de frappe est validé, la taille est gardée, puis une écriture restée en échec est tentée une
+dernière fois (§3.6, situation 3). Fermer la fenêtre principale ne ferme pas
+les fenêtres Archives et Statistiques ouvertes, `Ctrl+Q` ferme tout. Un
+processus tué, ou une session du bureau qui se ferme, ne passe pas par
+là : limite connue.
+
 **Propriété d'`App`.** `RatureApplication.do_activate` construit l'`App` une
 fois, avant toute fenêtre, et la garde. Le traitement des échecs de démarrage
 est en §3.6. Aucun autre objet n'appelle `App.open`.
@@ -1747,7 +1755,9 @@ tout geste (archives en attente, puis `data.json`), et un échec relève de
 la situation 3 : le geste suivant retente l'écriture sans redemander,
 l'utilisateur a déjà choisi d'écrire. Échap vaut « Quitter » au démarrage,
 où rien n'est en mémoire, et « Réessayer » pendant l'exécution : quitter y
-jette la copie en mémoire, ce doit être un clic volontaire.
+jette la copie en mémoire, ce doit être un clic volontaire. Si elle contient
+un changement qui n'est pas sur le disque, `Quit` demande d'abord
+(situation 3).
 
 **3. Échec d'écriture pendant un geste** (`OSError`). `App` ne défait pas
 la mutation en mémoire, c'est documenté sur la classe. L'interface attrape
@@ -1769,6 +1779,16 @@ Depuis la fusion (§2.9, additif A6 de `CADRAGE-FUSION.md`), une écriture
 de fusion hors d'un geste qui échoue relève aussi de cette situation :
 bannière, données fusionnées en mémoire, nouvel essai à la relecture
 suivante. Au démarrage, l'application s'ouvre avec la bannière.
+
+Quitter après un échec tente l'écriture une dernière fois (décision du
+27 décembre 2026) : relecture, fusion si le fichier a changé, écriture. Si
+elle réussit, Rature quitte sans rien dire. Si elle échoue encore, ou si le
+fichier ne se lit pas, un `AdwAlertDialog` demande : `Quit without saving?`,
+avec `Cancel` par défaut (Échap et Entrée) et `Quit Without Saving`, marqué
+destructif. Rien n'est mis de côté et aucun fichier illisible n'est écrasé.
+`Cancel` ramène à la fenêtre, ou au message d'où l'on quittait. Rien ne se
+relit derrière cette question, et elle ne s'ouvre pas derrière un message. Sans échec
+d'écriture en cours, quitter ne demande jamais rien.
 
 **4. Dossier de données inutilisable au démarrage, ou mise de côté
 impossible** (`OSError`). Ajouté le 30 octobre 2026, au chantier 9. Couvre
@@ -1898,6 +1918,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Bouton de fermeture de bannière | `Dismiss` |
 | Alerte version future | `This file was saved by a newer version of Rature.`, `Opening it could overwrite data. Update Rature to open this file: %s`, `Quit` |
 | Alerte dossier de données inutilisable | `Rature could not use its data folder.`, `Check that this folder can be read and written, and that the disk is not full: %s`, `Quit` au démarrage, `Close` en cours d'exécution |
+| Question avant de quitter, dernière écriture en échec | `Quit without saving?`, `Your last changes could not be saved, and would be lost: %s`, `Cancel`, `Quit Without Saving` |
 | Format de la date longue (titres de la vue Jour et de la fenêtre d'archives, colonne Day des Statistiques, copie texte) | `%A %-d %B` |
 | Format de la date avec année (barre latérale de la fenêtre d'archives) | `%-d %B %Y` |
 | Format de la date courte (date d'un item de réserve, §3.3) | `%b %-d`, et `%b %-d, %Y` hors de l'année de la date de référence |

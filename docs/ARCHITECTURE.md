@@ -310,6 +310,11 @@ a change the sync tool overwrote while Rature was closed comes back.
 data file never costs what this device wrote last. Joining a folder removes
 the copy.
 
+The window has one way out, `RatureApplication.leave`, for its close button,
+Ctrl+Q and the Quit of a message. After a failed write, the change lives only
+in memory: `App.save_before_quitting` tries it once more, and the interface
+asks before losing it only when that fails too.
+
 When the window regains focus, and every 5 seconds, focused or not, the
 window calls `App.poll`: it reads the file again, merges it, and detects a
 due rollover, in memory, with 30 seconds of patience for a file the sync

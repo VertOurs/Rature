@@ -81,7 +81,7 @@ class DayView(Adw.Bin):
         # SPECIFICATION.md §3.2's "losing focus commits" applied to another
         # trigger: rebuilding the rows would otherwise discard whatever the
         # user was mid-typing, timer tick or not.
-        self._commit_pending_renames()
+        self.commit_pending_renames()
         session = self.app.session
         # SPECIFICATION.md §2.5: the reference date, never the calendar
         # date; between midnight and 04:00 they disagree. The widget lives
@@ -162,7 +162,8 @@ class DayView(Adw.Bin):
     def has_open_row_editor(self) -> bool:
         return list_helpers.editor_open(self.struck_list, self.active_list)
 
-    def _commit_pending_renames(self) -> None:
+    def commit_pending_renames(self) -> None:
+        """Commit the names being typed, before their rows go."""
         for list_box in (self.struck_list, self.active_list):
             for row in list_helpers.rows(list_box):
                 row.commit_pending_rename()

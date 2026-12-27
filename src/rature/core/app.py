@@ -1144,6 +1144,42 @@ class App:
         """
         return self._fingerprint is not None or self._write_failed
 
+    def save_before_quitting(self) -> bool:
+        """One last try at a write that failed, before memory goes (§3.6).
+
+        Reads again first, like a gesture. Returns whether everything is on
+        disk: False means quitting loses a change, for the user to decide.
+        Never sets a file aside, and never raises for a folder or a file
+        that cannot be used.
+        """
+        if not self._write_failed:
+            return True
+        try:
+            self.reread()
+            # The merge of a file changed elsewhere may have written it all.
+            if self._write_failed:
+                self._save()
+        except OSError as error:
+            _logger.warning(
+                "could not write the data in %s before quitting: %s",
+                self.data_dir,
+                storage.cause(error),
+            )
+            return False
+        except (
+            DataFileMissingError,
+            DataFileUnreadableError,
+            DataFolderUnreachableError,
+            FutureVersionError,
+        ) as error:
+            _logger.warning(
+                "could not read the data in %s before quitting: %s",
+                self.data_dir,
+                type(error).__name__,
+            )
+            return False
+        return True
+
     @property
     def write_failed(self) -> bool:
         """Whether a change lives only in memory after a failed write."""

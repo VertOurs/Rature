@@ -32,7 +32,7 @@ from rature.core.app import (  # noqa: E402
 from rature.core.migrations import FutureVersionError  # noqa: E402
 from rature.ui import APP_ID  # noqa: E402
 from rature.ui.archives_window import ArchivesWindow  # noqa: E402
-from rature.ui.data_folder import FolderJoiner  # noqa: E402
+from rature.ui.data_folder import FolderJoiner, alert  # noqa: E402
 from rature.ui.preferences_dialog import PreferencesDialog  # noqa: E402
 from rature.ui.statistics_window import StatisticsWindow  # noqa: E402
 from rature.ui.window import RatureWindow  # noqa: E402
@@ -56,6 +56,8 @@ class RatureApplication(Adw.Application):
         self._held_for_dialogs = False
         # The window a re-read failed on, while its message is open (§3.6).
         self._failing_window: RatureWindow | None = None
+        # The window asked about losing a change, while the question is open.
+        self._asked_to_quit: RatureWindow | None = None
         self._add_action("quit", self._on_quit, accels=["<primary>q"])
         self._add_action("about", self._on_about)
         self._add_action("archives", self._on_archives)
@@ -114,13 +116,16 @@ class RatureApplication(Adw.Application):
         elif not self._held_for_dialogs:
             self._open_data()
 
-    def _present_window(self) -> None:
+    def _main_window(self) -> RatureWindow | None:
         # Only a main window: a dialog shown without a parent (§3.17) has a
         # window of its own, which may still be closing.
-        window = next(
+        return next(
             (each for each in self.get_windows() if isinstance(each, RatureWindow)),
             None,
-        ) or RatureWindow(application=self, app=self._app)
+        )
+
+    def _present_window(self) -> None:
+        window = self._main_window() or RatureWindow(application=self, app=self._app)
         window.present()
         self._release_after_dialogs()
 
@@ -128,6 +133,11 @@ class RatureApplication(Adw.Application):
     def read_failure_shown(self) -> bool:
         """Whether a message of §3.6 about a failed read is open."""
         return self._failing_window is not None
+
+    @property
+    def quit_question_shown(self) -> bool:
+        """Whether the question before losing a change is open (§3.6)."""
+        return self._asked_to_quit is not None
 
     def report_read_failure(self, window: RatureWindow, error: Exception) -> None:
         """A re-read failed while running: the messages of §3.6, on the window.
@@ -302,7 +312,10 @@ class RatureApplication(Adw.Application):
         self._failing_window = None
         self._app = None
         for window in list(self.get_windows()):
-            window.close()
+            if isinstance(window, RatureWindow):
+                window.save_geometry()
+            # Not close(), which asks before leaving a failed write (§3.1).
+            window.destroy()
         # §3.6: a folder without data.json starts from the confirmed empty
         # day, written at once.
         if preview.has_data:
@@ -331,8 +344,7 @@ class RatureApplication(Adw.Application):
             if choice == try_again:
                 self._try_again()
             elif choice == leave:
-                self._release_after_dialogs()
-                self.quit()
+                self._quit_from_message(show_again=self._try_again)
             else:
                 on_way_out()
 
@@ -340,8 +352,8 @@ class RatureApplication(Adw.Application):
             message,
             detail,
             buttons,
-            # Quitting while running discards the copy in memory: a deliberate
-            # click, never Escape.
+            # Quitting while running may discard the copy in memory: a
+            # deliberate click, never Escape.
             cancel_button=leave if self._failing_window is None else try_again,
             default_button=try_again,
             on_choice=on_choice,
@@ -423,8 +435,9 @@ class RatureApplication(Adw.Application):
     def _show_error_and_quit(self, message: str, detail: str) -> None:
         # SPECIFICATION.md §3.6 situations 1 and 4.
         def on_choice(_choice: int) -> None:
-            self._release_after_dialogs()
-            self.quit()
+            self._quit_from_message(
+                show_again=lambda: self._show_error_and_quit(message, detail)
+            )
 
         self._ask(
             message,
@@ -517,4 +530,68 @@ class RatureApplication(Adw.Application):
         dialog.present(self.props.active_window)
 
     def _on_quit(self, _action, _param) -> None:
-        self.quit()
+        window = self._main_window()
+        if window is None:
+            self.quit()
+        else:
+            self.leave(window, self.quit)
+
+    def _quit_from_message(self, *, show_again: Callable[[], None]) -> None:
+        window = self._failing_window
+        if window is None:
+            self._release_after_dialogs()
+            self.quit()
+        else:
+            self.leave(window, self.quit, stay=show_again)
+
+    def leave(
+        self,
+        window: RatureWindow,
+        go: Callable[[], None],
+        *,
+        stay: Callable[[], None] | None = None,
+    ) -> None:
+        """The one way out of the main window (SPECIFICATION.md §3.1).
+
+        For its close button, Ctrl+Q and the Quit of a message: the size of
+        the window is kept, and a write that failed is tried once more. If
+        it fails again, only the user can decide to lose the change.
+        ``stay`` shows the message again that ``leave`` was called from.
+        """
+        if self._asked_to_quit is window:
+            return
+        message_shown = self._failing_window is not None
+        # Before the last write: it may be the change that fails.
+        window.commit_pending_renames()
+        if self._failing_window is not None and not message_shown:
+            # The name could not be written: the message offers to quit.
+            return
+        window.save_geometry()
+        if window.app.save_before_quitting():
+            go()
+            return
+        if message_shown and stay is None:
+            # Never two dialogs: the Quit of the message asks.
+            return
+
+        def on_response(response: str) -> None:
+            self._asked_to_quit = None
+            _logger.debug("answer to the quit confirmation: %s", response)
+            if response == "quit":
+                go()
+            elif stay is not None:
+                stay()
+
+        self._asked_to_quit = window
+        alert(
+            window,
+            _("Quit without saving?"),
+            [
+                _("Your last changes could not be saved, and would be lost: %s")
+                % window.app.data_dir
+            ],
+            [("cancel", _("Cancel")), ("quit", _("Quit Without Saving"))],
+            on_response,
+            close_response="cancel",
+            destructive="quit",
+        )
