@@ -415,45 +415,118 @@ def test_a_chosen_folder_moved_while_running_is_out_of_reach(
         process_events()
 
 
-def test_choosing_a_folder_while_running_leaves_the_window_behind(
+class _Lost:
+    """A running window whose chosen folder has just disappeared."""
+
+    def __init__(self, application: RatureApplication, tmp_path: Path) -> None:
+        self.application = application
+        self.settings = Gio.Settings.new(APP_ID)
+        self.folder = tmp_path / "Sync"
+        self.folder.mkdir()
+        self.other = tmp_path / "Other"
+        self.other.mkdir()
+        self.settings.set_string("data-folder", str(self.folder))
+        self.app = App.start_empty(self.folder, chosen=True)
+        application._app = self.app
+        self.window = RatureWindow(application=application, app=self.app)
+        self.window.present()
+        process_events()
+        type_into(self.window.day_view.entry, "buy bread")
+
+    def choose_other(self) -> FakeAdwAlertDialog:
+        """Lose the folder, then pick the other one from the message."""
+        self.folder.rename(self.folder.with_name("moved"))
+        type_into(self.window.day_view.entry, "never written")
+        FakeAlertDialog.shown[-1].press("Choose a Folder…")
+        assert FakeFileDialog.shown[-1].parent is self.window
+        FakeFileDialog.shown[-1].pick(self.other)
+        dialog = FakeAdwAlertDialog.shown[-1]
+        assert dialog.parent is self.window
+        return dialog
+
+    def shown(self) -> list[str]:
+        rows = list_helpers.rows(self.window.day_view.active_list)
+        return [row.text_label.get_label() for row in rows]
+
+
+@pytest.fixture
+def lost(
     application: RatureApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+) -> Iterator[_Lost]:
     FakeAlertDialog._real_class = Gtk.AlertDialog
     FakeAlertDialog.shown = []
     monkeypatch.setattr(Gtk, "AlertDialog", FakeAlertDialog)
     fake_folder_dialogs(monkeypatch)
-    settings = Gio.Settings.new(APP_ID)
-    folder = tmp_path / "Sync"
-    folder.mkdir()
-    settings.set_string("data-folder", str(folder))
-    application._app = App.start_empty(folder, chosen=True)
-    window = RatureWindow(application=application, app=application._app)
-    window.present()
+    state = _Lost(application, tmp_path)
+    yield state
+    for window in application.get_windows():
+        window.destroy()
     process_events()
-    other = tmp_path / "Other"
-    other.mkdir()
-    App.start_empty(other, chosen=True).add("other device")
-    try:
-        folder.rename(tmp_path / "moved")
-        type_into(window.day_view.entry, "never written")
-        FakeAlertDialog.shown[-1].press("Choose a Folder…")
-        assert FakeFileDialog.shown[-1].parent is window
-        FakeFileDialog.shown[-1].pick(other)
-        assert FakeAdwAlertDialog.shown[-1].parent is window
+    application._app = None
+    application._failing_window = None
+    state.settings.reset("data-folder")
 
-        FakeAdwAlertDialog.shown[-1].press("Use This Folder")
 
-        (fresh,) = application.get_windows()
-        assert fresh is not window
-        assert fresh.app.data_dir == other
-        assert application._app is fresh.app
-        assert application._failing_window is None
-        assert settings.get_string("data-folder") == str(other)
-    finally:
-        for each in application.get_windows():
-            each.destroy()
-        process_events()
-        application._app = None
-        application._failing_window = None
-        application._held_for_dialogs = False
-        settings.reset("data-folder")
+def test_choosing_an_empty_folder_while_running_keeps_the_data(lost: _Lost) -> None:
+    dialog = lost.choose_other()
+
+    assert dialog.get_heading() == "Copy your data to this folder?"
+    assert f"Archives stay in the previous folder: {lost.folder}" in dialog.get_body()
+    dialog.press("Copy Data Here")
+    process_events()
+
+    assert lost.application.get_windows() == [lost.window]
+    assert not lost.application.read_failure_shown
+    assert lost.app.data_dir == lost.other
+    assert lost.shown() == ["buy bread"]
+    assert lost.settings.get_string("data-folder") == str(lost.other)
+    # What was being typed is still there, to be sent again.
+    assert lost.window.day_view.entry.get_text() == "never written"
+    lost.window.day_view.entry.emit("activate")
+    assert [task.text for task in load(data_dir=lost.other).day.tasks] == [
+        "buy bread",
+        "never written",
+    ]
+
+
+def test_choosing_a_folder_with_data_while_running_keeps_this_devices_data_beside(
+    lost: _Lost,
+) -> None:
+    App.start_empty(lost.other, chosen=True).add("other device")
+    lost.application.activate_action("statistics")
+    process_events()
+
+    dialog = lost.choose_other()
+
+    assert dialog.get_heading() == "Use the data in this folder?"
+    dialog.press("Use This Folder")
+    process_events()
+
+    assert lost.application.get_windows() == [lost.window]
+    assert lost.shown() == ["other device"]
+    (kept,) = lost.other.glob("data.json.*.bak")
+    assert (
+        f"This device's data will be kept as {kept.name}, in this folder."
+        in dialog.get_body()
+    )
+    assert "buy bread" in kept.read_text(encoding="utf-8")
+
+
+def test_a_folder_that_refuses_the_write_leads_back_to_the_message(
+    lost: _Lost, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dialog = lost.choose_other()
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "save", _refuse)
+        dialog.press("Copy Data Here")
+
+    failure = FakeAlertDialog.shown[-1]
+    assert failure.get_message() == "Rature could not use its data folder."
+    assert str(lost.other) in failure.get_detail()
+    failure.press("Close")
+
+    message = FakeAlertDialog.shown[-1]
+    assert message.get_message() == "Rature cannot reach its data folder."
+    assert str(lost.folder) in message.get_detail()
+    assert lost.settings.get_string("data-folder") == str(lost.folder)
+    assert lost.shown() == ["buy bread"]

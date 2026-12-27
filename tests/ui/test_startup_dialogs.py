@@ -478,6 +478,79 @@ def test_a_folder_without_data_starts_empty_from_the_out_of_reach_message(
     assert (other_folder / "data.json").exists()
 
 
+def _saved_in_the_lost_folder(chosen_folder: Path) -> None:
+    """This device wrote to the chosen folder, which then disappeared."""
+    chosen_folder.mkdir(parents=True)
+    App.start_empty(chosen_folder, chosen=True).add("this device")
+    chosen_folder.rename(chosen_folder.with_name("moved"))
+
+
+def test_a_folder_without_data_receives_what_this_device_last_saved(
+    startup: _Startup,
+    chosen_folder: Path,
+    other_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _saved_in_the_lost_folder(chosen_folder)
+
+    dialog = _choose_from_the_message(startup, other_folder, monkeypatch)
+
+    assert dialog.get_heading() == "Copy your data to this folder?"
+    dialog.press("Copy Data Here")
+
+    (window,) = startup.windows()
+    assert [task.text for task in window.app.session.day.tasks] == ["this device"]
+    assert "this device" in (other_folder / "data.json").read_text(encoding="utf-8")
+    assert Gio.Settings.new(APP_ID).get_string("data-folder") == str(other_folder)
+    assert startup.holds == startup.releases == 1
+
+
+def test_a_folder_with_data_keeps_what_this_device_last_saved_beside(
+    startup: _Startup,
+    chosen_folder: Path,
+    other_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _saved_in_the_lost_folder(chosen_folder)
+    App.start_empty(other_folder, chosen=True).add("other device")
+    # The other device's own private copy is not this device's.
+    storage.keep_private_copy(
+        storage.load(data_dir=chosen_folder.with_name("moved")),
+        data_dir=chosen_folder,
+        written_at=startup.now,
+    )
+
+    _choose_from_the_message(startup, other_folder, monkeypatch).press(
+        "Use This Folder"
+    )
+
+    (window,) = startup.windows()
+    assert [task.text for task in window.app.session.day.tasks] == ["other device"]
+    (kept,) = other_folder.glob("data.json.*.bak")
+    assert "this device" in kept.read_text(encoding="utf-8")
+
+
+def test_a_join_refused_by_the_disk_leads_back_to_the_startup_message(
+    startup: _Startup,
+    chosen_folder: Path,
+    other_folder: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _saved_in_the_lost_folder(chosen_folder)
+    dialog = _choose_from_the_message(startup, other_folder, monkeypatch)
+
+    def refuse(*_args: Any, **_kwargs: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(storage, "save", refuse)
+    dialog.press("Copy Data Here")
+    assert startup.message() == "Rature could not use its data folder."
+    startup.dialog.press("Close")
+
+    assert startup.message() == "Rature cannot reach its data folder."
+    assert startup.quits == 0
+
+
 @pytest.mark.parametrize("leave", ["Close", "Cancel"])
 def test_leaving_the_join_leads_back_to_the_out_of_reach_message(
     startup: _Startup,

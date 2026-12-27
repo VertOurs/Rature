@@ -666,10 +666,7 @@ class RatureWindow(Adw.ApplicationWindow):
         if joined:
             # Kept on this device, never in the data folder (§2.9).
             self._settings.set_string("data-folder", str(preview.folder))
-            # They showed the previous folder's archives (§3.17).
-            for window in self.get_application().get_windows():
-                if isinstance(window, (ArchivesWindow, StatisticsWindow)):
-                    window.close()
+            self.get_application().close_archive_windows()
         return changed
 
     def _on_data_folder_opened(
