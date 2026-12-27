@@ -26,7 +26,6 @@ from rature.core.app import (  # noqa: E402
     LockedError,
 )
 from rature.core.migrations import FutureVersionError  # noqa: E402
-from rature.core.storage import host_path  # noqa: E402
 from rature.ui import APP_ID  # noqa: E402
 from rature.ui.archives_window import ArchivesWindow  # noqa: E402
 from rature.ui.data_folder import FolderJoiner, alert  # noqa: E402
@@ -632,12 +631,10 @@ class RatureWindow(Adw.ApplicationWindow):
                     back=lambda: None,
                 ).choose()
 
-        folder = self.app.data_dir
         alert(
             self,
             _("Data Folder"),
-            # Under Flatpak, the portal's own path says nothing to the user.
-            [_("Rature keeps its data in: %s") % (host_path(folder) or folder)],
+            [_("Rature keeps its data in: %s") % self.app.shown_data_dir],
             [
                 ("close", _("Close")),
                 ("open", _("Open Folder")),

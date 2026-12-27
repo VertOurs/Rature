@@ -92,8 +92,11 @@ def test_a_portal_path_gives_the_folder_on_the_host(
     assert set(asked) == {(folder, "user.document-portal.host-path")}
 
 
-def test_a_path_that_is_not_the_portals_has_no_other(tmp_path: Path) -> None:
-    assert host_path(tmp_path) is None
+def test_a_path_that_is_not_the_portals_is_shown_as_it_is(
+    app: App, data_dir: Path
+) -> None:
+    assert host_path(data_dir) is None
+    assert app.shown_data_dir == str(data_dir)
 
 
 def test_a_portal_that_does_not_say_is_still_named(
