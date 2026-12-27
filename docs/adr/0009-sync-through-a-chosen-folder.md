@@ -435,6 +435,13 @@ December 2026, UI2).
   folder, merged with an archive of the same day. The other archives stay in
   the lost folder, and the dialog always says so: whether there are any can
   no longer be known.
+- A `data.json` the sync tool delivers while the join writes is never
+  replaced: the file is created exclusively, and the dialog opens again on
+  what the folder holds now.
+- Copied into a folder with no `data.json`, this device's data gets a new
+  private copy at once. After an ordinary join the previous folder still
+  holds the data. Here nothing would, if the folder's first sync wrote over
+  the copy before the first gesture.
 - Memory changes only once everything is written: a failure leads back to
   the message, with nothing lost, to choose another folder.
 

@@ -1036,7 +1036,8 @@ lisible, rien n'est mis de côté ni copié. Détail du dialogue en §3.17.
 Rejoindre écrit, donc rejoindre relit d'abord, comme un geste : l'ancien
 dossier, puis le dossier choisi, réexaminé à la confirmation. Si la
 relecture de l'ancien dossier échoue, rien n'est écrit et l'erreur est
-celle d'un geste (§3.6). Les journées passées en mémoire et pas encore
+celle d'un geste (§3.6). Seule exception : depuis le message d'un dossier
+inaccessible, l'ancien dossier n'est pas relu (§3.17). Les journées passées en mémoire et pas encore
 archivées (§2.5) sont des archives locales comme les autres : elles
 s'écrivent d'abord dans l'ancien dossier, puis suivent la règle des
 archives locales. Le dossier courant ne se rejoint pas : il est refusé,
@@ -2438,6 +2439,11 @@ au plus. Mêmes dialogues, avec ces différences :
   dossier choisi, fusionnées avec une archive de la même date
 - la ligne `Archives stay in the previous folder: %s` s'affiche toujours :
   on ne peut plus savoir si l'ancien dossier en contient
+- un `data.json` arrivé pendant l'écriture n'est jamais remplacé : le
+  dialogue se rouvre sur le dossier tel qu'il est devenu
+- après une copie dans un dossier sans `data.json`, la copie privée est
+  refaite aussitôt : si la première synchronisation écrase le fichier avant
+  le premier geste, les données de cet appareil reviennent au démarrage
 - un échec d'écriture ramène au message, données intactes, pour réessayer
   ou choisir un autre dossier
 
