@@ -1102,7 +1102,7 @@ les dimensions transitoires de l'état maximisé.
 
 **Quitter.** Une seule sortie pour la croix, `Ctrl+Q` et le bouton `Quit`
 d'un message affiché en cours d'exécution (décision du 27 décembre 2026) :
-la taille est gardée, puis une écriture restée en échec est tentée une
+un nom en cours de frappe est validé, la taille est gardée, puis une écriture restée en échec est tentée une
 dernière fois (§3.6, situation 3). Fermer la fenêtre principale ne ferme pas
 les fenêtres Archives et Statistiques ouvertes, `Ctrl+Q` ferme tout. Un
 processus tué, ou une session du bureau qui se ferme, ne passe pas par
@@ -1755,7 +1755,9 @@ tout geste (archives en attente, puis `data.json`), et un échec relève de
 la situation 3 : le geste suivant retente l'écriture sans redemander,
 l'utilisateur a déjà choisi d'écrire. Échap vaut « Quitter » au démarrage,
 où rien n'est en mémoire, et « Réessayer » pendant l'exécution : quitter y
-jette la copie en mémoire, ce doit être un clic volontaire.
+jette la copie en mémoire, ce doit être un clic volontaire. Si elle contient
+un changement qui n'est pas sur le disque, `Quit` demande d'abord
+(situation 3).
 
 **3. Échec d'écriture pendant un geste** (`OSError`). `App` ne défait pas
 la mutation en mémoire, c'est documenté sur la classe. L'interface attrape
@@ -1784,7 +1786,8 @@ elle réussit, Rature quitte sans rien dire. Si elle échoue encore, ou si le
 fichier ne se lit pas, un `AdwAlertDialog` demande : `Quit without saving?`,
 avec `Cancel` par défaut (Échap et Entrée) et `Quit Without Saving`, marqué
 destructif. Rien n'est mis de côté et aucun fichier illisible n'est écrasé.
-`Cancel` ramène à la fenêtre, ou au message d'où l'on quittait. Sans échec
+`Cancel` ramène à la fenêtre, ou au message d'où l'on quittait. Rien ne se
+relit derrière cette question, et elle ne s'ouvre pas derrière un message. Sans échec
 d'écriture en cours, quitter ne demande jamais rien.
 
 **4. Dossier de données inutilisable au démarrage, ou mise de côté

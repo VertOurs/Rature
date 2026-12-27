@@ -75,11 +75,15 @@ class TomorrowView(Adw.Bin):
     def has_open_row_editor(self) -> bool:
         return list_helpers.editor_open(self.prepared_list)
 
+    def commit_pending_renames(self) -> None:
+        """Commit the names being typed, before their rows go."""
+        for row in list_helpers.rows(self.prepared_list):
+            row.commit_pending_rename()
+
     def refresh(self) -> None:
         # Commit a rename in progress before the rows are rebuilt, as the
         # Day and Reserve views do.
-        for row in list_helpers.rows(self.prepared_list):
-            row.commit_pending_rename()
+        self.commit_pending_renames()
         # The interface computes neither the weekday nor the parity:
         # App gives the templates due on the reference date plus one.
         recurring = self.app.recurring_due_tomorrow()

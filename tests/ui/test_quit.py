@@ -21,7 +21,7 @@ from ui_helpers import (
 
 from rature.core import storage
 from rature.core.storage import load
-from rature.ui import APP_ID
+from rature.ui import APP_ID, list_helpers
 from rature.ui.application import RatureApplication
 from rature.ui.window import RatureWindow
 
@@ -67,7 +67,7 @@ def leaving(
         state.quits += 1
 
     monkeypatch.setattr(application, "quit", count)
-    monkeypatch.setattr(application, "_asking_to_quit", False)
+    monkeypatch.setattr(application, "_asked_to_quit", None)
     type_into(window.day_view.entry, "saved")
     return state
 
@@ -151,6 +151,78 @@ def test_quitting_a_message_asks_when_a_change_is_only_in_memory(
     FakeAlertDialog.shown[-1].press("Quit")
     FakeAdwAlertDialog.shown[-1].press("Quit Without Saving")
     assert leaving.quits == 1
+
+
+def _start_rename(leaving: _Leaving, name: str) -> None:
+    row = next(iter(list_helpers.rows(leaving.window.day_view.active_list)))
+    row.rename_button.emit("clicked")
+    process_events()
+    row.rename_entry.set_text(name)
+
+
+@pytest.mark.parametrize("way", ["close", "quit"])
+def test_a_name_being_typed_is_kept(leaving: _Leaving, way: str) -> None:
+    _start_rename(leaving, "renamed")
+
+    leaving.by(way)
+
+    assert leaving.left
+    assert leaving.saved() == ["renamed"]
+
+
+@pytest.mark.parametrize("way", ["close", "quit"])
+def test_a_name_that_cannot_be_written_asks_first(
+    leaving: _Leaving, monkeypatch: pytest.MonkeyPatch, way: str
+) -> None:
+    _start_rename(leaving, "renamed")
+    monkeypatch.setattr(storage, "save", _refuse)
+
+    leaving.by(way)
+
+    assert not leaving.left
+    assert len(FakeAdwAlertDialog.shown) == 1
+
+
+def test_a_name_refused_by_a_failed_read_leaves_its_message(
+    leaving: _Leaving, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _start_rename(leaving, "renamed")
+    monkeypatch.setattr(storage, "read_main", _refuse)
+
+    leaving.by("quit")
+
+    assert not leaving.left
+    assert FakeAdwAlertDialog.shown == []
+    assert FakeAlertDialog.shown[-1].get_message() == (
+        "Rature cannot reach its data folder."
+    )
+
+
+def test_nothing_reads_behind_the_question(
+    leaving: _Leaving, full_disk: Callable[[], None]
+) -> None:
+    leaving.by("close")
+    (leaving.window.app.data_dir / "data.json").write_text("{half delivered")
+
+    leaving.window._on_reread_tick()
+    leaving.window._catch_up_when_free()
+
+    assert FakeAlertDialog.shown == []
+    assert leaving.window.app.session.day.tasks
+
+
+def test_the_close_button_does_not_ask_behind_a_message(
+    leaving: _Leaving, full_disk: Callable[[], None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "read_main", _refuse)
+        type_into(leaving.window.day_view.entry, "never written")
+    assert len(FakeAlertDialog.shown) == 1
+
+    leaving.by("close")
+
+    assert not leaving.left
+    assert FakeAdwAlertDialog.shown == []
 
 
 def test_quitting_without_a_main_window_leaves_at_once(leaving: _Leaving) -> None:

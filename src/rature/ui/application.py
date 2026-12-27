@@ -56,7 +56,8 @@ class RatureApplication(Adw.Application):
         self._held_for_dialogs = False
         # The window a re-read failed on, while its message is open (§3.6).
         self._failing_window: RatureWindow | None = None
-        self._asking_to_quit = False
+        # The window asked about losing a change, while the question is open.
+        self._asked_to_quit: RatureWindow | None = None
         self._add_action("quit", self._on_quit, accels=["<primary>q"])
         self._add_action("about", self._on_about)
         self._add_action("archives", self._on_archives)
@@ -132,6 +133,11 @@ class RatureApplication(Adw.Application):
     def read_failure_shown(self) -> bool:
         """Whether a message of §3.6 about a failed read is open."""
         return self._failing_window is not None
+
+    @property
+    def quit_question_shown(self) -> bool:
+        """Whether the question before losing a change is open (§3.6)."""
+        return self._asked_to_quit is not None
 
     def report_read_failure(self, window: RatureWindow, error: Exception) -> None:
         """A re-read failed while running: the messages of §3.6, on the window.
@@ -346,8 +352,8 @@ class RatureApplication(Adw.Application):
             message,
             detail,
             buttons,
-            # Quitting while running discards the copy in memory: a deliberate
-            # click, never Escape.
+            # Quitting while running may discard the copy in memory: a
+            # deliberate click, never Escape.
             cancel_button=leave if self._failing_window is None else try_again,
             default_button=try_again,
             on_choice=on_choice,
@@ -543,30 +549,40 @@ class RatureApplication(Adw.Application):
         window: RatureWindow,
         go: Callable[[], None],
         *,
-        stay: Callable[[], None] = lambda: None,
+        stay: Callable[[], None] | None = None,
     ) -> None:
         """The one way out of the main window (SPECIFICATION.md §3.1).
 
         For its close button, Ctrl+Q and the Quit of a message: the size of
         the window is kept, and a write that failed is tried once more. If
         it fails again, only the user can decide to lose the change.
+        ``stay`` shows the message again that ``leave`` was called from.
         """
-        if self._asking_to_quit:
+        if self._asked_to_quit is window:
+            return
+        message_shown = self._failing_window is not None
+        # Before the last write: it may be the change that fails.
+        window.commit_pending_renames()
+        if self._failing_window is not None and not message_shown:
+            # The name could not be written: the message offers to quit.
             return
         window.save_geometry()
         if window.app.save_before_quitting():
             go()
             return
+        if message_shown and stay is None:
+            # Never two dialogs: the Quit of the message asks.
+            return
 
         def on_response(response: str) -> None:
-            self._asking_to_quit = False
+            self._asked_to_quit = None
             _logger.debug("answer to the quit confirmation: %s", response)
             if response == "quit":
                 go()
-            else:
+            elif stay is not None:
                 stay()
 
-        self._asking_to_quit = True
+        self._asked_to_quit = window
         alert(
             window,
             _("Quit without saving?"),
