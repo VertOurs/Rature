@@ -12,6 +12,15 @@ versions cannot read therefore shipped as a minor release (`1.6.0` to
 
 ## [Unreleased]
 
+### Fixed
+
+- "Choose a Folder…", in the message of a data folder that cannot be
+  reached, no longer drops this device's data. The day, the reserve and
+  the recurring tasks are copied to the chosen folder, or kept beside the
+  data it already holds, in a dated file the dialog names. After a
+  restart, what this device last saved there is used, if it is 30 days old
+  at most. The archives of the unreachable folder stay in it.
+
 ## [2.6.0] - 2026-12-26
 
 A reserve item can be scheduled for a date, and a recurring task can run
