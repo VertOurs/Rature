@@ -9,6 +9,7 @@ other way around.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import enum
 import logging
@@ -310,6 +311,14 @@ def _write_archive(day: Day, data_dir: Path, *, create_data_dir: bool) -> None:
     if earlier is not None:
         day = merge_days(earlier, day)
     storage.archive(day, data_dir=data_dir, create_data_dir=create_data_dir)
+
+
+def _check_archives(days: list[Day], data_dir: Path) -> None:
+    """Raise FutureVersionError before writing any of ``days`` if one must."""
+    for day in days:
+        # One that does not load is _write_archive's to set aside.
+        with contextlib.suppress(ValueError, KeyError, TypeError):
+            storage.archived_day(day.date, data_dir=data_dir)
 
 
 def _check_reachable(data_dir: Path) -> None:
@@ -1069,6 +1078,7 @@ class App:
         self._chosen = True
         self._write_failed = False
         self._merge_unsaved = False
+        self._patience.start_again()
         # docs/adr/0010, "Private copy": joining starts it again from zero.
         self._forget_private_copy()
         self._undo_stack.clear()
@@ -1105,6 +1115,13 @@ class App:
         )
         return preview, contents
 
+    def _changed_since(self, shown: FolderPreview) -> FolderChangedError:
+        try:
+            preview, _ = self._preview_from_memory(shown.folder, shown.examined_at)
+        except JoinRefusedError as refused:
+            return FolderChangedError(preview=None, refusal=refused.reason)
+        return FolderChangedError(preview=preview, refusal=None)
+
     def join_from_memory(self, shown: FolderPreview) -> JoinOutcome:
         """Make shown.folder the data folder without reading the lost one.
 
@@ -1116,8 +1133,8 @@ class App:
         day. The archives of the lost folder stay in it.
 
         The folder is examined again as in join, and FolderChangedError
-        means nothing was written, a newer archive found on the way
-        excepted. Memory changes only once everything is on disk: an OSError
+        means nothing was written, archives excepted if data.json arrived
+        while they were. Memory changes only once everything is on disk: an OSError
         goes up and leaves this App as it was, to join another folder.
         """
         try:
@@ -1132,11 +1149,16 @@ class App:
         memory = Store.from_session(self.session)
         aside = None
         try:
+            _check_archives(self._pending_archives, folder)
             for day in self._pending_archives:
                 _write_archive(day, folder, create_data_dir=False)
             if contents.main is None:
                 joined = memory
-                written = storage.save(memory, data_dir=folder, create_data_dir=False)
+                created = storage.create(memory, data_dir=folder)
+                if created is None:
+                    # Delivered since the folder was examined, a moment ago.
+                    raise self._changed_since(shown)
+                written = created
             else:
                 # Parsed first: it makes the backup before a migration.
                 joined = _parse(contents.main, folder)
@@ -1157,6 +1179,11 @@ class App:
         self.session = joined.into_session()
         self._fingerprint = written
         self._settle_in(folder)
+        if contents.main is None:
+            # No data file stays behind, as one does after join: until the
+            # next gesture, this copy is the only other version, should the
+            # first sync of the folder write over the one just made there.
+            self._keep_private_copy(memory)
         return JoinOutcome(set_aside=aside)
 
     def _forget_private_copy(self) -> None:

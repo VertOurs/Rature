@@ -517,7 +517,7 @@ def test_a_folder_that_refuses_the_write_leads_back_to_the_message(
 ) -> None:
     dialog = lost.choose_other()
     with monkeypatch.context() as patch:
-        patch.setattr(storage, "save", _refuse)
+        patch.setattr(storage, "create", _refuse)
         dialog.press("Copy Data Here")
 
     failure = FakeAlertDialog.shown[-1]

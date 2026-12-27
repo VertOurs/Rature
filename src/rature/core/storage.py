@@ -462,6 +462,19 @@ def save(
     return fingerprint(_atomic_write_json(target / _MAIN_FILE, store.to_dict()))
 
 
+def create(store: Store, *, data_dir: Path) -> str | None:
+    """As save, for a folder with no main file yet: None if it has one now.
+
+    A sync tool may deliver the file at any moment (SPECIFICATION.md
+    §3.17), and save would replace it.
+    """
+    content = _encode(store.to_dict())
+    if not _write_new(main_file_path(data_dir=data_dir), content):
+        return None
+    _fsync_dir(data_dir)
+    return fingerprint(content)
+
+
 def data_dir_exists(*, data_dir: Path | None = None) -> bool:
     """Whether the data folder exists: its absence means a first launch.
 

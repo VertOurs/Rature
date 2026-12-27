@@ -542,7 +542,7 @@ def test_a_join_refused_by_the_disk_leads_back_to_the_startup_message(
     def refuse(*_args: Any, **_kwargs: Any) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr(storage, "save", refuse)
+    monkeypatch.setattr(storage, "create", refuse)
     dialog.press("Copy Data Here")
     assert startup.message() == "Rature could not use its data folder."
     startup.dialog.press("Close")

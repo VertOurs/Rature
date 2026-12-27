@@ -11,6 +11,7 @@ import json
 import shutil
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -122,6 +123,28 @@ def test_the_next_gesture_is_written_into_the_joined_folder(
     assert storage.read_private_copy().data_dir == folder
 
 
+def test_a_first_sync_over_the_copied_data_does_not_lose_it(
+    running: App, lost: Path, folder: Path, clock: _Clock, tmp_path: Path
+) -> None:
+    # Closed without a gesture, then the other device's file arrives.
+    private = storage.private_copy_path()
+    _lose(lost)
+    _join(running, folder)
+    copy = private.read_bytes()
+    other = tmp_path / "other device"
+    other.mkdir()
+    _with_data(other, clock)
+    shutil.copyfile(other / "data.json", folder / "data.json")
+    private.write_bytes(copy)
+
+    app = App.open(folder, chosen=True, clock=clock)
+
+    assert set(_texts(Store.from_session(app.session))) == {
+        "this device",
+        "other device",
+    }
+
+
 def test_a_change_that_could_not_be_written_goes_along(
     running: App, lost: Path, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -204,6 +227,36 @@ def test_a_day_already_archived_there_is_merged(
     assert {task.text for task in archived.tasks} == {"this device", "other device"}
 
 
+def test_an_archive_there_that_does_not_load_is_kept_aside(
+    running: App, lost: Path, folder: Path, clock: _Clock
+) -> None:
+    clock.now += timedelta(days=1)
+    running.ensure_day()
+    (folder / "archive").mkdir()
+    (folder / "archive" / "2026-08-24.json").write_text("{damaged")
+    _lose(lost)
+
+    _join(running, folder)
+
+    assert load_archive(MONDAY, data_dir=folder).date == MONDAY
+    (aside,) = (folder / "archive").glob("*.unreadable.bak")
+    assert aside.read_text() == "{damaged"
+
+
+def test_a_file_half_delivered_after_the_join_is_waited_for(
+    running: App, lost: Path, folder: Path, clock: _Clock
+) -> None:
+    (lost / "data.json").unlink()
+    running.poll()  # the lost file starts the 30 seconds
+    _lose(lost)
+    clock.now += timedelta(minutes=5)
+    _join(running, folder)
+
+    (folder / "data.json").write_text("{half delivered")
+
+    running.poll()
+
+
 # Refused, changed or failed: memory stays whole, for another folder.
 
 
@@ -235,6 +288,42 @@ def test_data_delivered_since_the_dialog_changes_the_preview(
     assert running.data_dir == lost
 
 
+@pytest.mark.parametrize("readable", [True, False])
+def test_data_delivered_during_the_join_is_not_replaced(
+    running: App,
+    lost: Path,
+    folder: Path,
+    clock: _Clock,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    readable: bool,
+) -> None:
+    clock.now += timedelta(days=1)
+    running.ensure_day()
+    _lose(lost)
+    write_archive = storage.archive
+
+    def deliver_meanwhile(*args: Any, **kwargs: Any) -> Path:
+        path = write_archive(*args, **kwargs)
+        if readable:
+            _with_data(folder, clock)
+        else:
+            (folder / "data.json").write_text("{half delivered")
+        return path
+
+    monkeypatch.setattr(storage, "archive", deliver_meanwhile)
+    with pytest.raises(FolderChangedError) as changed:
+        _join(running, folder)
+
+    if readable:
+        assert changed.value.preview is not None
+        assert changed.value.preview.has_data
+        assert _texts(load(data_dir=folder)) == ["other device"]
+    else:
+        assert changed.value.refusal is JoinRefusal.UNREADABLE
+    assert running.data_dir == lost
+
+
 def test_a_folder_that_broke_since_the_dialog_is_refused(
     running: App, lost: Path, folder: Path
 ) -> None:
@@ -253,7 +342,7 @@ def _refuse(*_args: object, **_kwargs: object) -> None:
 
 
 @pytest.mark.parametrize(
-    ("has_data", "failing"), [(False, "save"), (True, "keep_aside")]
+    ("has_data", "failing"), [(False, "create"), (True, "keep_aside")]
 )
 def test_a_failed_write_leaves_memory_ready_for_another_folder(
     running: App,
@@ -288,9 +377,10 @@ def test_a_failed_write_leaves_memory_ready_for_another_folder(
 def test_an_archive_from_a_newer_version_refuses_the_folder(
     running: App, lost: Path, folder: Path, clock: _Clock
 ) -> None:
-    clock.now += timedelta(days=1)
-    running.ensure_day()
-    path = storage.archive(Day(date=MONDAY), data_dir=folder)
+    for _ in range(2):
+        clock.now += timedelta(days=1)
+        running.ensure_day()
+    path = storage.archive(Day(date=TUESDAY), data_dir=folder)
     raw = json.loads(path.read_text())
     raw["version"] = CURRENT_VERSION + 1
     path.write_text(json.dumps(raw))
@@ -302,6 +392,8 @@ def test_an_archive_from_a_newer_version_refuses_the_folder(
 
     assert changed.value.refusal is JoinRefusal.NEWER_VERSION
     assert path.read_bytes() == before
+    # Found before writing the day that comes first.
+    assert list((folder / "archive").iterdir()) == [path]
     assert running.data_dir == lost
 
 
