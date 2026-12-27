@@ -59,7 +59,8 @@ started must not win over a real reorder made on the other device.
 
 **Known limit**: everything rests on the devices' clocks, usually set
 automatically. Rature writes a line in its technical log when it meets a
-time more than 5 minutes in its future.
+time more than 5 minutes in its future, and does not merge one more than a
+day ahead ("Data from the future", below).
 
 ### Removals leave a trace
 
@@ -465,6 +466,48 @@ read, and the message only once it is over.
 
 **Known limit**: at startup, a data file that is really gone shows nothing
 for 30 seconds, then the message. No waiting window was asked for.
+
+### Data from the future
+
+Added on 27 December 2026, after the code review of 11 December (finding
+SY3). A date in the future was followed with no more than a line in the
+log. One device with its clock 40 days ahead closed the day on all the
+others, purged their removal traces from that date, and stopped any
+rollover until it came. An item changed at such a time won over every
+later change. Setting the clock right repaired nothing.
+
+- A file is not merged when its day is later than this device's reference
+  date plus one day, or when it holds a change, a trace, a deletion, a
+  reorder or a freeze dated more than 24 hours after its clock. One day
+  leaves room for time zones and for a day that has rolled over there and
+  not here. The dates of ADR 0012 (`scheduled`, `skipped`) are plans, not
+  times of a change: they never count.
+- The guard lives in `App`, before the merge. The merge itself still reads
+  no clock (rule 2).
+- `App` raises `DataFromFutureError`, at startup, on every re-read and
+  before a gesture. Nothing is written, and the 30 seconds of "Automatic
+  re-read" do not apply: a valid file is not one still arriving. The
+  message names both dates, since either clock can be the wrong one.
+- The user decides. **Try Again**, once the clock is set. **Set aside**,
+  with the existing ways out: the file keeps a dated name, and this
+  device's data is written in its place, from memory while running, from
+  the private copy at startup. **Use anyway**: the file merges, up to
+  the dates the message showed and no further. Without this last one, data
+  already dragged into the future could only be set aside.
+- Data as far ahead as memory already is merges without a question. So the
+  user answers once per session, and again at the next start until the
+  date comes. Rejected: remembering the answer across starts, a setting
+  that would outlive its reason.
+- A private copy from the future is not merged into a file that is not.
+  It is renamed `private-copy.json.<date>-<time>.bak` in the state folder,
+  since the next write would replace it.
+- A folder whose data comes from the future cannot be joined.
+
+**Known limits.** A device cannot tell that its own clock is ahead when
+the file it reads is older: it rolls its day over, and the others refuse
+its file. While a file from the future is in use, a change made here to an
+item dated later than this device's clock still loses to that version on
+the next merge.
 
 ### Conflict copies
 
