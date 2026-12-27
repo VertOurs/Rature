@@ -36,6 +36,10 @@ class StatisticsWindow(Adw.Window):
     stack: Gtk.Stack = Gtk.Template.Child()
     scrolled_window: Gtk.ScrolledWindow = Gtk.Template.Child()
     rows: Gtk.ListBox = Gtk.Template.Child()
+    heading_added: Gtk.Label = Gtk.Template.Child()
+    heading_struck: Gtk.Label = Gtk.Template.Child()
+    heading_deleted: Gtk.Label = Gtk.Template.Child()
+    heading_reserve: Gtk.Label = Gtk.Template.Child()
     total_added: Gtk.Label = Gtk.Template.Child()
     total_struck: Gtk.Label = Gtk.Template.Child()
     total_deleted: Gtk.Label = Gtk.Template.Child()
@@ -71,17 +75,29 @@ class StatisticsWindow(Adw.Window):
 
     def _fill(self, stats) -> tuple[int, int, int, int]:
         list_helpers.clear(self.rows)
+        # The headings are translated, and wider than the figures in most
+        # languages. Measured rather than put in the size groups of the .ui
+        # with every row, which takes seconds on a few years of archives.
+        widths = [
+            heading.measure(Gtk.Orientation.HORIZONTAL, -1).natural
+            for heading in (
+                self.heading_added,
+                self.heading_struck,
+                self.heading_deleted,
+                self.heading_reserve,
+            )
+        ]
         added = struck = deleted = to_reserve = 0
         for day_date, counts in stats:
-            self.rows.append(
-                StatisticsRow(
-                    date_text=long_date(day_date),
-                    added=counts.added,
-                    struck=counts.struck,
-                    deleted=counts.deleted,
-                    to_reserve=counts.to_reserve,
-                )
+            row = StatisticsRow(
+                date_text=long_date(day_date),
+                added=counts.added,
+                struck=counts.struck,
+                deleted=counts.deleted,
+                to_reserve=counts.to_reserve,
             )
+            row.set_column_widths(widths)
+            self.rows.append(row)
             added += counts.added
             struck += counts.struck
             deleted += counts.deleted
