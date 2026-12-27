@@ -703,6 +703,12 @@ class RatureWindow(Adw.ApplicationWindow):
             self.maximize()
 
     def _on_close_request(self, _window: Gtk.Window) -> bool:
+        # The close button leaves as Ctrl+Q does, and may ask first (§3.1).
+        self.get_application().leave(self, self.destroy)
+        return Gdk.EVENT_STOP
+
+    def save_geometry(self) -> None:
+        """Keep the size of the window for the next launch."""
         # SPECIFICATION.md §3.1: no Gio.Settings.bind on width/height, they
         # would otherwise capture the maximized window's dimensions as if
         # they were the user's chosen size.
@@ -712,4 +718,3 @@ class RatureWindow(Adw.ApplicationWindow):
             width, height = self.get_default_size()
             self._settings.set_int("window-width", width)
             self._settings.set_int("window-height", height)
-        return False
