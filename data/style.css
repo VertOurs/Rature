@@ -21,3 +21,16 @@
 .rature-paused label.title {
   opacity: 0.55;
 }
+
+/* SPECIFICATION.md §3.4 and §3.7: seven day buttons on one line in a window
+   360 wide. */
+.rature-days button {
+  padding-left: 2px;
+  padding-right: 2px;
+}
+
+/* SPECIFICATION.md §3.14: the headings and the totals are outside the list,
+   whose rows would otherwise sit a few pixels further in. */
+.rature-statistics row {
+  padding: 0;
+}
