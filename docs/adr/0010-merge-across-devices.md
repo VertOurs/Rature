@@ -494,18 +494,31 @@ later change. Setting the clock right repaired nothing.
   the private copy at startup. **Use anyway**: the file merges, up to
   the dates the message showed and no further. Without this last one, data
   already dragged into the future could only be set aside.
-- Data as far ahead as memory already is merges without a question. So the
+- Once used anyway, data as far ahead of this device's clock merges for the
+  rest of the session, since the other device's clock keeps moving. So the
   user answers once per session, and again at the next start until the
   date comes. Rejected: remembering the answer across starts, a setting
   that would outlive its reason.
 - A private copy from the future is not merged into a file that is not.
   It is renamed `private-copy.json.<date>-<time>.bak` in the state folder,
   since the next write would replace it.
+  If it cannot be renamed, no new copy is written over it.
+- A private copy is not too old for being 30 days before the day of a file
+  from the future: its age then counts up to this device's date. It may
+  hold the only version of a change the sync tool overwrote.
+- Memory can come from the future too: this device's clock was ahead, and
+  was set right while Rature was running. On the next read, a file that is
+  not from the future replaces memory, which is kept aside as a private
+  copy. If the file is ahead as well, the message comes, as at startup.
+- A device that holds nothing else, neither memory nor private copy, starts
+  from an empty day when it sets the file aside. The confirmation says so.
+- Only a file the message was about is set aside. One from the future that
+  arrives behind the message of a missing file brings its own message.
 - A folder whose data comes from the future cannot be joined.
 
 **Known limits.** A device cannot tell that its own clock is ahead when
-the file it reads is older: it rolls its day over, and the others refuse
-its file. While a file from the future is in use, a change made here to an
+the file it reads is older: until the clock is set right, it rolls its day
+over, and the others refuse its file. While a file from the future is in use, a change made here to an
 item dated later than this device's clock still loses to that version on
 the next merge.
 

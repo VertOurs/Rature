@@ -1001,8 +1001,12 @@ trace, suppression, ordre, figeage) daté de plus de 24 heures après son
 horloge, n'est pas fusionné : une des deux horloges est fausse. Rien n'est
 écrit, et l'utilisateur décide (§3.6). La date d'un item programmé et les
 jours sautés d'une récurrente sont normaux dans le futur : ils ne comptent
-pas. Des données pas plus avancées que celles déjà en mémoire se fusionnent
-sans question. Une copie privée venue du futur, face à un fichier qui n'en
+pas. Une fois le fichier utilisé quand même, des données aussi en avance sur
+l'horloge se fusionnent sans question jusqu'à la fermeture. Si c'est
+l'horloge de cet appareil qui était en avance et qu'on la règle sans fermer
+Rature, la mémoire vient du futur elle aussi : à la relecture suivante, un
+fichier normal la remplace, et elle est gardée dans une copie mise de côté
+dans le dossier d'état ; un fichier en avance affiche le message. Une copie privée venue du futur, face à un fichier qui n'en
 vient pas, est renommée à côté dans le dossier d'état, jamais fusionnée ni
 effacée. Un dossier dont les données viennent du futur ne se rejoint pas
 (§3.17).
@@ -1688,7 +1692,9 @@ S'y ajoute, le 27 décembre 2026, un fichier **venu du futur** (§2.9), avec
 son propre message : il nomme la date du fichier et celle de l'appareil, et
 propose quatre sorties. « Réessayer », après avoir réglé l'horloge. Mettre
 de côté, avec la même confirmation et la même suite que pour un fichier
-illisible, au démarrage comme en cours d'exécution. « Utiliser quand
+illisible, au démarrage comme en cours d'exécution ; si l'appareil n'a pas
+d'autres données à remettre, la confirmation dit que la journée, la réserve
+et les récurrentes seront vides. « Utiliser quand
 même », après une confirmation : il est fusionné tel quel, la journée
 en cours peut se terminer, et la question revient à chaque démarrage
 jusqu'à cette date. « Quitter ». Sans attente de 30 secondes : un fichier
@@ -1912,6 +1918,7 @@ visible absente de cette liste est une chaîne à ajouter ici d'abord.
 | Message bloquant, fichier disparu | `The data file is missing.`, `No data file was found in this folder: %s`, `Try Again`, `Start Empty`, `Quit` |
 | Message bloquant, dossier inaccessible | `Rature cannot reach its data folder.`, `It may have been moved or deleted, or access to it removed: %s`, `Try Again`, `Choose a Folder…`, `Quit` |
 | Message bloquant, fichier venu du futur | `The data file is dated in the future.`, `It is dated %(file_date)s, but this device says %(today)s. The clock of one of your devices may be wrong: set it, then try again.`, `Nothing was taken from this file: %s`, `Try Again`, `Set Aside`, `Use Anyway`, `Quit` |
+| Confirmation de mise de côté, sans autre donnée | `Start from an empty day?`, `This device holds no other data. The day, the reserve and the recurring tasks will be empty. The file set aside keeps them.`, `Cancel`, `Start Empty` |
 | Confirmation d'un fichier venu du futur | `Use this file anyway?`, `The current day may end now, and Rature will ask again at each start until %s.`, `Cancel`, `Use Anyway` |
 | Confirmation de journée vide | `Start from an empty day?`, `Rature brings back what this device last saved, if it still holds a copy.` (au démarrage seulement, avant la phrase suivante), `Changes made on your other synced devices will come back at their next sync.`, `Cancel`, `Start Empty`. En rejoignant un dossier sans donnée locale (§3.17), plus la ligne d'attente de la première synchronisation du dialogue pour rejoindre |
 | Message bloquant en cours d'exécution, fichier illisible | mêmes titre et détail qu'au démarrage, `Try Again`, `Set Aside and Save This Device's Data`, `Quit` |
