@@ -21,7 +21,7 @@ from gi.repository import Adw, GLib, Graphene, Gsk, Gtk
 from rature.config import LOCALEDIR
 from ui_helpers import process_events
 
-from rature.core.app import App, Cadence
+from rature.core.app import App, Cadence, DataFromFutureError, Reach
 from rature.core.dates import use_catalogue_format
 from rature.i18n import align_time_locale, message_language
 from rature.ui import list_helpers
@@ -277,6 +277,16 @@ def test_preferences(window: RatureWindow, shoot: Shoot) -> None:
     dialog.present(window)
     process_events()
     shoot("7-preferences", window)
+
+
+def test_data_from_the_future(
+    application: RatureApplication, window: RatureWindow, app: App, shoot: Shoot
+) -> None:
+    reach = Reach(day=date(2026, 10, 3), changed=app.clock())
+    error = DataFromFutureError(app.data_dir / "data.json", reach, app.clock())
+    application.report_read_failure(window, error)
+    process_events()
+    shoot("10-data-from-the-future", window)
 
 
 @pytest.mark.parametrize(

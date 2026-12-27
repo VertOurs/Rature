@@ -1707,16 +1707,23 @@ class Opening:
         *,
         chosen: bool = False,
         clock: Callable[[], datetime] = _default_clock,
+        accepted: Reach | None = None,
     ) -> None:
         self._data_dir = data_dir
         self._chosen = chosen
         self._clock = clock
+        self._accepted = accepted
         self._patience = _Patience()
 
     def attempt(self) -> App:
         """App.open, a missing or unreadable file waited for. Writes nothing."""
         try:
-            return App.open(self._data_dir, chosen=self._chosen, clock=self._clock)
+            return App.open(
+                self._data_dir,
+                chosen=self._chosen,
+                clock=self._clock,
+                accepted=self._accepted,
+            )
         except (DataFileUnreadableError, DataFileMissingError) as error:
             if self._patience.lasts(self._clock()):
                 raise DataFileNotReadyError(*error.args) from error

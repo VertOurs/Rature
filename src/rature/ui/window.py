@@ -20,6 +20,7 @@ from rature.core.app import (  # noqa: E402
     DataFileNotReadyError,
     DataFileUnreadableError,
     DataFolderUnreachableError,
+    DataFromFutureError,
     FolderChangedError,
     FolderPreview,
     GestureRefusedError,
@@ -493,6 +494,7 @@ class RatureWindow(Adw.ApplicationWindow):
             DataFileMissingError,
             DataFileUnreadableError,
             DataFolderUnreachableError,
+            DataFromFutureError,
             FutureVersionError,
         ) as error:
             # SPECIFICATION.md §3.6: the gesture stays unwritten.

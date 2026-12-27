@@ -23,16 +23,19 @@ from rature.core.app import (  # noqa: E402
     DataFileNotReadyError,
     DataFileUnreadableError,
     DataFolderUnreachableError,
+    DataFromFutureError,
     FolderChangedError,
     FolderPreview,
     Opening,
+    Reach,
     confirm_folder,
     examine_folder,
 )
+from rature.core.dates import date_with_year  # noqa: E402
 from rature.core.migrations import FutureVersionError  # noqa: E402
 from rature.ui import APP_ID  # noqa: E402
 from rature.ui.archives_window import ArchivesWindow  # noqa: E402
-from rature.ui.data_folder import FolderJoiner  # noqa: E402
+from rature.ui.data_folder import FolderJoiner, alert  # noqa: E402
 from rature.ui.preferences_dialog import PreferencesDialog  # noqa: E402
 from rature.ui.statistics_window import StatisticsWindow  # noqa: E402
 from rature.ui.window import RatureWindow  # noqa: E402
@@ -157,11 +160,11 @@ class RatureApplication(Adw.Application):
             return Path(chosen), True
         return storage.xdg_data_dir(), False
 
-    def _open_data(self) -> None:
+    def _open_data(self, *, accepted: Reach | None = None) -> None:
         # A new Opening each time: at startup, on Try Again and after
         # another folder was chosen, its 30 seconds start again.
         folder, chosen = self._setting_folder()
-        opening = Opening(folder, chosen=chosen)
+        opening = Opening(folder, chosen=chosen, accepted=accepted)
 
         def attempt() -> None:
             self._app = opening.attempt()
@@ -203,6 +206,8 @@ class RatureApplication(Adw.Application):
             self._show_missing_file_message()
         except DataFolderUnreachableError:
             self._show_unreachable_folder_message()
+        except DataFromFutureError as error:
+            self._show_data_from_future_message(error)
         else:
             if self._failing_window is None:
                 self._present_window()
@@ -272,6 +277,85 @@ class RatureApplication(Adw.Application):
             % self._data_folder(),
             _("Choose a Folder…"),
             self._choose_folder,
+        )
+
+    def _show_data_from_future_message(self, error: DataFromFutureError) -> None:
+        # SPECIFICATION.md §3.6 situation 2. An AdwAlertDialog, unlike the
+        # other messages: it stacks four buttons that do not fit on a line.
+        window = self._failing_window
+        if window is None:
+            self._hold_without_window()
+        try_again, aside, anyway, leave = "try-again", "aside", "anyway", "quit"
+
+        def show_again() -> None:
+            self._show_data_from_future_message(error)
+
+        def on_response(response: str) -> None:
+            _logger.debug("answer to the data from the future message: %s", response)
+            if response == try_again:
+                self._try_again()
+            elif response == aside:
+                self._confirm_way_out(show_again)
+            elif response == anyway:
+                self._confirm_use_anyway(error, show_again)
+            else:
+                self._release_after_dialogs()
+                self.quit()
+
+        alert(
+            window,
+            _("The data file is dated in the future."),
+            [
+                _(
+                    "It is dated %(file_date)s, but this device says %(today)s. "
+                    "The clock of one of your devices may be wrong: "
+                    "set it, then try again."
+                )
+                % {
+                    "file_date": date_with_year(error.latest_day),
+                    "today": date_with_year(error.today),
+                },
+                _("Nothing was taken from this file: %s")
+                % storage.main_file_path(data_dir=self._data_folder()),
+            ],
+            # Stacked, the last response comes first.
+            [
+                (leave, _("Quit")),
+                (anyway, _("Use Anyway")),
+                (aside, _("Set Aside")),
+                (try_again, _("Try Again")),
+            ],
+            on_response,
+            # As _show_blocking_message: never quit on Escape while running.
+            close_response=leave if window is None else try_again,
+            default=try_again,
+        )
+
+    def _confirm_use_anyway(
+        self, error: DataFromFutureError, show_again: Callable[[], None]
+    ) -> None:
+        cancel, confirm = 0, 1
+        window = self._failing_window
+
+        def on_choice(choice: int) -> None:
+            if choice != confirm:
+                show_again()
+            elif window is None:
+                self._open_data(accepted=error.reach)
+            else:
+                self._settle(lambda: window.app.use_data_from_future(error.reach))
+
+        self._ask(
+            _("Use this file anyway?"),
+            _(
+                "The current day may end now, and Rature will ask again "
+                "at each start until %s."
+            )
+            % date_with_year(error.latest_day),
+            [_("Cancel"), _("Use Anyway")],
+            cancel_button=cancel,
+            default_button=cancel,
+            on_choice=on_choice,
         )
 
     def _choose_folder(self) -> None:
